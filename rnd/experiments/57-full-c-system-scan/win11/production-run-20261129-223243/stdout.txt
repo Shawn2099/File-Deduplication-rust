@@ -1,0 +1,548 @@
+-------------------------------MESSAGES--------------------------------
+Properly saved to file ⁨686115⁩ cache entries.
+---------------------------END OF MESSAGES-----------------------------
+-------------------------------WARNINGS--------------------------------
+Cannot open dir ⁨C:\PerfLogs⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\System Volume Information⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\$Recycle.Bin\S-1-5-18⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Program Files\WindowsApps⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Packages⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Whesvc⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\aamtest⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\CodexSandboxOffline⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\CodexSandboxOnline⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\LiveKernelReports⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\ModemLogs⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\Prefetch⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\ServiceState⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SystemTemp⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\WUModels⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\AAMTest\runtime\.prefect⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Diagnosis⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\SmsRouter⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\ssh\logs⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\appcompat\AIDD⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\appcompat\appraiser⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\appcompat\Backup⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\appcompat\Programs⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\appcompat\UA⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\PLA\Reports⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\PLA\Rules⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\PLA\Templates⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\Provisioning\Autopilot⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\security\audit⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\security\cap⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\ServiceProfiles\LocalService⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\ServiceProfiles\NetworkService⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\config⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\Configuration⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\DriverState⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\ias⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\MsDtc⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\networklist⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\SleepStudy⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\sru⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\Tasks⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\WDI⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\WebThreatDefSvc⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\config⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\Configuration⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\Msdtc⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\NetworkList⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\sru⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\Tasks⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Crypto\SystemKeys⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Network\Downloader⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Provisioning\AssetCache⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Search\Data⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\AppRepository⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\CapabilityAccessManager⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\LfSvc⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\Models⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\PackagedEventProviders⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\Power Efficiency Diagnostics⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\SystemData⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\wfp⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\WindowsApps⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\WSAIFabric⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Certificates⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Clean Store⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Features⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\LocalCopy⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Models⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Network Inspection System⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Quarantine⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Scans⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Support⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\.prefect\.sdk_telemetry⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\Com\dmp⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\drivers\DriverData⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\LogFiles\WMI⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\Recovery\Settings⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\spool\PRINTERS⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\spool\SERVERS⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\System32\wbem\MOF⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\Com\dmp⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\SysWOW64\Recovery\Settings⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Crypto\PCPKSP\WindowsAIK⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Crypto\PCPKSP\WindowsEK⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Definition Updates\Backup⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows Defender\Definition Updates\Default⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\Microsoft\Windows\Models\StartMenuProviderRanking⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Windows\Resources\Themes\aero\VSCache⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Dedup-Development\experiments\16-advanced-filesystem-cache-performance\data\PermissionProbes\Inaccessible⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\WER\ReportArchive\AppCrash_dwm.exe_ecccedb5cbe59ddbb935d1ba65a2d2302b63e6aa_28914939_8aa634fb-4101-4845-a30c-05a767e477a4⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\WER\ReportArchive\AppCrash_RustDesk.exe_7f9632150fbaec4176864d7a647b5a2d684ec3a_268a0b09_6d9ad806-cf59-43db-a46d-45d72e28c7c6⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\WER\ReportArchive\NonCritical_setup.exe_4320bc2ed92c11cc536ae48b12a6b376ad63e6_00000000_67c88781-c118-40d1-b682-73db4d7cc259⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\ProgramData\Microsoft\Windows\WER\ReportArchive\NonCritical_Update;_a1c9ac61ba70f78c1085fac66ac71f4a496ef_00000000_56549612-23a1-48f5-a184-454c6fb39298⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\aam_lab_wsc\lab\case_qs62p9cr\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\aam_lab_wsc\lab\case_stfmb8nj\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\aam_lab_wsc\lab\case_uzpx84l7\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_0al0q2sk\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_0bu7u1yg\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_0o17op5i\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_0oi98ghf\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_0sr78tx0\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_155qjjma\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_1i01lzb5\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_1kd00sas\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_1qfc730w\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_2hnxxipg\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_3ka2zjxv\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_3xopi_xu\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_40iclet_\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_41f7_y0l\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_4hwtvk4i\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_4l2jkpxd\source\FY26-27\Audit⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_4lcceky7\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_5fj24_az\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_5rgqeue2\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_5u3mnekq\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_5yu9oqy5\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_657c6yh0\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_69o92l07\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_6ahswwnv\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_6tw_2bom\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_7lqj6ks7\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_7tdtcnpv\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_7ury6ngc\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_8czitar1\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ac55o5l5\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_asz71n85\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_b2b31r4f\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_b9aynx2v\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_bk9c2rbp\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_bo5485fy\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_bosgwquy\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_capbcc68\source\FY26-27\Audit⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_cnmd0zd0\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_cqr21z5j\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ctp8fix0\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_cue9n668\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_cze44h1a\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_d079whmo\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_dda4tm61\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_dox1rcog\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_dwpw1sa8\source\FY26-27\Audit⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_dy9c2of4\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_efe1l74v\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_eij7froy\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_erce4q9k\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_f14qybai\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_f3gnotza\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_f6jezz8v\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_f7o4wy2c\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_f_yvf08f\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_gvhf0owj\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_gywjk3qw\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_hgj2eqgb\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_hl9w0om9\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_h_ccshvy\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_i0_wr5ky\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_i442_qqu\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_i8rdkaqd\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ichxhbcc\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_iqtlmpkz\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ivde9uoy\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ivqybaqa\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_j25dribv\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_jd7uebcg\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_jxpb04g0\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_k0ymk02n\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_lqrkmk2m\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_lvao3eg2\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_n8517ret\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_nx71lhg7\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_o482jqnb\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_o5v1x1zn\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_odli9r1r\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_oj1j3vuk\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ombzz2vi\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_oyna1_4r\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_pn4qgvrr\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_pufrmsxp\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_q9ai6z73\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_qibk2q_2\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_qmx185jn\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_qwlorwr8\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_qxikqgra\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_r1raq31b\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_rcz29h6e\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_rlxpxd60\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_rup12doz\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_rw1p4did\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_rylp6rrz\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_se5cqln2\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_t9eil3q2\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_tbeakl4f\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_tyvlou8i\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_u5xnq62f\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_umlr09vu\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_utw0aq8a\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_v20vp8y6\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_vct0hd2p\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_vu0uezdu\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_vurfbbv3\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_vwrtzlzs\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_vzp75an2\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_wg_y0ix0\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_wxk_mrhv\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_wxr3a_3n\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_xfmmmzig\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_xlc3hxtb\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_xsax1lxu\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_xvfz7liu\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_y5716fqk\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_yekvisbo\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ykrkkkzl\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_ym9c___q\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_zba7io11\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case_zp6ugau9\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__1ld2leo\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__4vv1iwo\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__7b46ows\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__de933b7\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__h80ajax\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__jb97ibr\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Cannot open dir ⁨C:\Users\malliath\AppData\Local\Temp\opencode\aam_lab\case__krs8te6\source\FY26-26\B⁩, reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\aam_bt_fast\test_a_renamed_service_account0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\aam_bt_fast\test_it_can_run_twice0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\aam_bt_fast\test_without_an_account_only_s0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\r9_base_213635\test_a_renamed_service_account0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\r9_base_213635\test_it_can_run_twice0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\r9_base_213635\test_without_an_account_only_s0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\tmp.z8juuCDtOh\test_a_renamed_service_account0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\tmp.z8juuCDtOh\test_it_can_run_twice0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\tmp.z8juuCDtOh\test_without_an_account_only_s0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\basetemp_p3\run1\test_a_renamed_service_account0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\basetemp_p3\run1\test_it_can_run_twice0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\basetemp_p3\run1\test_without_an_account_only_s0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\bt\full\test_a_renamed_service_account0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\bt\full\test_it_can_run_twice0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\bt\full\test_without_an_account_only_s0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\run_fast\basetmp\test_a_renamed_service_account0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\run_fast\basetmp\test_it_can_run_twice0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Temp\claude\b4bcf21203d17516\f88d2ea1-6afd-419d-b364-37539bb75e5a\scratchpad\run_fast\basetmp\test_without_an_account_only_s0\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\restore\MachineGuid.txt⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\ssh_host_ed25519_key.pub⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\Panther\UnattendGC\setuperr.log⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\ssh_host_ecdsa_key.pub⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\administrators_authorized_keys⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\ssh_host_ed25519_key⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\ssh_host_ecdsa_key⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\ssh_host_rsa_key.pub⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\Tasks\MATLAB R2026b Startup Accelerator.job⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\AAMTest\secrets\aam-gcs-key.json⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\ssh\ssh_host_rsa_key⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\be336112586782c78f4f6799ae994b21_fce8394c8fd8a9a9_7fa38bc400dbe285_0_0.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_0_0.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_0_1.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_1_0.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_1_1.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_6477cf9eff8ba6d9_0_0.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_6477cf9eff8ba6d9_0_1.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_7cfc38087b62621f_0_0.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalCache\Local\NVIDIA Corporation\NV_Cache\be336112586782c78f4f6799ae994b21_fce8394c8fd8a9a9_9d301330b705843f_0_0.0.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\PLA\System\System Performance.xml⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\WinSxS\amd64_microsoft-windows-n..n_service_datastore_31bf3856ad364e35_10.0.26100.5074_none_6d225e1ae5e011b3\dnary.xsd⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\Microsoft\Protect\Recovery\Recovery.dat⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\Microsoft\Protect\Recovery\Recovery.dat.LOG1⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\SMI\Store\Machine\SCHEMA.DAT.LOG2⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\Settings\settings.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\Settings\settings.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\Settings\settings.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\Settings\settings.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\SystemAppData\Helium\User.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\SystemAppData\Helium\User.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\SystemAppData\Helium\User.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\SystemAppData\Helium\UserClasses.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\SystemAppData\Helium\UserClasses.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\SystemAppData\Helium\UserClasses.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\SystemAppData\Helium\User.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\SystemAppData\Helium\User.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\DumpStack.log.tmp⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\PLA\System\System Diagnostics.xml⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\be336112586782c78f4f6799ae994b21_fce8394c8fd8a9a9_7fa38bc400dbe285_0_0.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_0_0.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_0_1.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_1_0.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_1_1.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_6477cf9eff8ba6d9_0_0.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_6477cf9eff8ba6d9_0_1.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\Logs\waasmedic\waasmedic.20261125_065037_517.etl⁩", reason ⁨The system cannot find the file specified. (os error 2)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_7cfc38087b62621f_0_0.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\WebCache\WebCacheV01.jfm⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\Settings\settings.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\Settings\settings.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\Settings\settings.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\SystemAppData\Helium\User.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\SystemAppData\Helium\UserClasses.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\SystemAppData\Helium\UserClasses.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\SystemAppData\Helium\UserClasses.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalCache\Local\NVIDIA Corporation\NV_Cache\be336112586782c78f4f6799ae994b21_fce8394c8fd8a9a9_9d301330b705843f_0_0.0.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Roaming\ai.opencode.desktop\Network\Cookies⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Google\Chrome\User Data\Default\Safe Browsing Network\Safe Browsing Cookies⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\LocalState\EBWebView\Default\Network\Cookies⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Roaming\Codex\web\Codex\Default\Partitions\codex-browser-app\Network\Cookies⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\LocalCache\Roaming\Codex\web\Codex\Default\Network\Cookies⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\Settings\settings.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\User.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\User.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\User.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\UserClasses.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\Panther\UnattendGC\diagerr.xml⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Google\Chrome\User Data\Safe Browsing\UrlMalBin_v5.store.13440444899761016⁩", reason ⁨The system cannot find the file specified. (os error 2)⁩
+Unable to check hash of file "⁨C:\Windows\Panther\UnattendGC\diagwrn.xml⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Google\Chrome\User Data\Safe Browsing\UrlBilling_v5.store.13440444899758206⁩", reason ⁨The system cannot find the file specified. (os error 2)⁩
+Unable to check hash of file "⁨C:\Windows\Panther\windlp.state-old.xml⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\Panther\windlp.state.xml⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\Microsoft\Protect\Recovery\Recovery.dat{cd4dde05-bf0b-11f1-bd3c-6c4b9025705f}.TM.blf⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\SMI\Store\Machine\SCHEMA.DAT{2ad838c8-efea-11ee-a54d-000d3a94eaa1}.TM.blf⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\Settings\settings.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\HardwareEvents.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Intel-GFX-Info%4Application.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Intel-GFX-Info%4System.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Internet Explorer.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Key Management Service.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AAD%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AI-Platform%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppLocker%4EXE and DLL.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppLocker%4MSI and Script.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppLocker%4Packaged app-Deployment.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppLocker%4Packaged app-Execution.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppReadiness%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppXDeployment-Server%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppXDeploymentServer%4Restricted.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Application-Experience%4Program-Compatibility-Assistant.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Application-Experience%4Program-Compatibility-Troubleshooter.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Application-Experience%4Program-Inventory.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Application-Experience%4Steps-Recorder.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Audio%4CaptureMonitor.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-BackgroundTaskInfrastructure%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-CloudFiles-Filter%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-CloudRestoreLauncher%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-CloudStore%4Initialization.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Containers-BindFlt%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Containers-Wcifs%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Crypto-DPAPI%4BackUpKeySvc.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Crypto-NCrypt%4CertInUse.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Crypto-NCrypt%4KeyMgmt.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Autopilot.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Enrollment.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Sync.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceSetupManager%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Dhcp-Client%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Dhcpv6-Client%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Diagnosis-Scheduled%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Diagnosis-Scripted%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Diagnosis-Scripted%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DiskDiagnosticDataCollector%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DriverProxy%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Fault-Tolerant-Heap%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-FileHistory-Core%4WHC.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-HotspotAuth%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-IKE%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-ApphelpCache%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-Boot%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-CPU-Starvation%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-Dump%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-EventTracing%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-IO%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-LiveDump%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-PRM%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-PnP%4Driver Watchdog.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-Power%4Thermal-Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-StoreMgr%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-WDI%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-WHEA%4Errors.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-KernelStreaming%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-LanguagePackSetup%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-MF-FrameServer%4Camera_DeviceMFT.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-MUI%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-MUI%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-McmSvc%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-McmSvc%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-McmSvc-V2%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-McmSvc-V2%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Autopilot.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4Diagnostics.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-ModernDeployment-Diagnostics-Provider%4ManagementService.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-NcdAutoSetup%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Ntfs%4WHC.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-PowerShell%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Program-Compatibility-Assistant%4CompatAfterUpgrade.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Provisioning-Diagnostics-Provider%4AutoPilot.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Provisioning-Diagnostics-Provider%4ManagementService.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-PushNotification-Platform%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-ReadyBoost%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Resource-Exhaustion-Detector%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Resource-Exhaustion-Resolver%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-RestartManager%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SMBServer%4Audit.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Security-Mitigations%4UserMode.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Security-SPP-UX-Notifications%4ActionCenter.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Shell-ConnectedAccountState%4ActionCenter.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Shell-Core%4ActionCenter.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Shell-Core%4LogonTasksChannel.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SmbClient%4Audit.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SmbClient%4Security.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StateRepository%4Restricted.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Storage-ClassPnP%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StorageSpaces-Driver%4Diagnostic.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StorageSpaces-Driver%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StorageSpaces-ManagementAgent%4WHC.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StorageVolume%4Diagnostic.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StorageVolume%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Storsvc%4Diagnostic.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-TWinUI%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-TZSync%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-TerminalServices-LocalSessionManager%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-UAC%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-User Device Registration%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-User-Loader%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-UserPnp%4ActionCenter.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-UserPnp%4DeviceInstall.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-VPN%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WER-Diag%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WER-PayloadHealth%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WFP%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WLAN-AutoConfig%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WPD-ClassInstaller%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WPD-MTPClassDriver%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WerKernel%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Win32k%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WinINet-Config%4ProxyConfigChanged.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Windows Defender%4WHC.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Windows Firewall With Advanced Security%4ConnectionSecurity.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Windows Firewall With Advanced Security%4FirewallDiagnostics.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WindowsBackup%4ActionCenter.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Wlpasvc-eSIM-Provisioning-V2%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WorkFolders%4WHC.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\OneApp_IGCC.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\OpenSSH%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\OpenSSH%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Parameters.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Plugin-Passkey-Providers%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Synced-Passkey-Provider%4Operatonal.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\Settings\settings.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\UserClasses.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\Settings\settings.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\OpenAI.Codex_2p2nqsd0c76g0\SystemAppData\Helium\UserClasses.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\System32\wbem\AutoRecover\1851B6AAD95F56F9899BD2919466444D.mof⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\Settings\settings.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_0_1.1.toc⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\ntuser.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\ntuser.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\System32\Microsoft\Protect\Recovery\Recovery.dat{cd4dde05-bf0b-11f1-bd3c-6c4b9025705f}.TMContainer00000000000000000001.regtrans-ms⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\Microsoft\Protect\Recovery\Recovery.dat{cd4dde05-bf0b-11f1-bd3c-6c4b9025705f}.TMContainer00000000000000000002.regtrans-ms⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\SMI\Store\Machine\SCHEMA.DAT{2ad838c8-efea-11ee-a54d-000d3a94eaa1}.TMContainer00000000000000000001.regtrans-ms⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\SMI\Store\Machine\SCHEMA.DAT{2ad838c8-efea-11ee-a54d-000d3a94eaa1}.TMContainer00000000000000000002.regtrans-ms⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\WebCache\V01.log⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\WebCache\V01tmp.log⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\UsrClass.dat.LOG2⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\UsrClass.dat.LOG1⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_0_1.1.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_10f3c7973726b3a6_1_1.1.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\ProgramData\NVIDIA Corporation\NV_Cache\f859c43aafb77d6f4c64a17a5634ecf8_fce8394c8fd8a9a9_6477cf9eff8ba6d9_0_0.1.bin⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\security\database\secedit.sdb⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Client-Licensing-Platform%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppID%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppModel-Runtime%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppXDeployment%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Application-Experience%4Program-Telemetry.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppxPackaging%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Audio%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Audio%4PlaybackManager.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Biometrics%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Bits-Client%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-CloudStore%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-CodeIntegrity%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Crypto-DPAPI%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Crypto-NCrypt%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-DeviceSetupManager%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Diagnosis-DPS%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Diagnosis-PCW%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Diagnostics-Performance%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-HelloForBusiness%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-Cache%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-Clipboard%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-PnP%4Configuration.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-ShimEngine%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Known Folders API Service.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-LiveId%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-MF-FrameServer%4Camera_FrameServer.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-NCSI%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-NTLM%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-NetworkProfile%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-PCI%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Perflib%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Provisioning-Diagnostics-Provider%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-PushNotification-Platform%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Security-LessPrivilegedAppContainer%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Security-Mitigations%4KernelMode.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Shell-Core%4AppDefaults.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Shell-Core%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-ShellCommon-StartLayoutPopulation%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-TaskScheduler%4Maintenance.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-TerminalServices-LocalSessionManager%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Time-Service%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-USBVideo%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-UniversalTelemetryClient%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-VolumeSnapshot-Driver%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WMI-Activity%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Wcmsvc%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WinRM%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Windows Firewall With Advanced Security%4Firewall.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WindowsSystemAssessmentTool%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WindowsUpdateClient%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Winlogon%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Setup.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppReadiness%4Admin.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-PnP%4Device Management.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Kernel-WHEA%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Partition%4Diagnostic.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Privacy-Auditing%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SMBClient%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Storage-Storport%4Health.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StorageManagement%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-User Profile Service%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-WebAuthN%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\NTUSER.DAT⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Ntfs%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SMBServer%4Connectivity.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SMBServer%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\UsrClass.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-StateRepository%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\System.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-AppXDeploymentServer%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-Windows Defender%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Application.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-SmbClient%4Connectivity.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Microsoft-Windows-PowerShell%4Operational.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Windows\System32\winevt\Logs\Windows PowerShell.evtx⁩", reason ⁨Access is denied. (os error 5)⁩
+Unable to check hash of file "⁨C:\Users\malliath\AppData\Local\Microsoft\Windows\WebCache\WebCacheV01.dat⁩", reason ⁨The process cannot access the file because it is being used by another process. (os error 32)⁩
+---------------------------END OF WARNINGS-----------------------------

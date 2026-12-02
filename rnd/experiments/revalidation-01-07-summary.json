@@ -1,0 +1,172 @@
+﻿{
+    "version":  "Corrected read-only revalidation 01â€“07",
+    "experiment01":  {
+                         "full_min1_groups":  4,
+                         "full_min1_items":  9,
+                         "default_groups":  1,
+                         "default_items":  3
+                     },
+    "experiment02":  {
+                         "value":  [
+                                       {
+                                           "method":  "HASH",
+                                           "groups":  1,
+                                           "reported_items":  3,
+                                           "false_positive_groups":  0,
+                                           "expected_nonempty_sha256_groups":  1,
+                                           "exact_expected_groups_found":  1,
+                                           "missing_expected_groups":  0,
+                                           "all_paths_in_dataset":  true,
+                                           "all_sizes_match_disk":  true
+                                       },
+                                       {
+                                           "method":  "SIZE",
+                                           "groups":  2,
+                                           "reported_items":  6,
+                                           "false_positive_groups":  2,
+                                           "expected_nonempty_sha256_groups":  1,
+                                           "exact_expected_groups_found":  0,
+                                           "missing_expected_groups":  1,
+                                           "all_paths_in_dataset":  true,
+                                           "all_sizes_match_disk":  true
+                                       },
+                                       {
+                                           "method":  "NAME",
+                                           "groups":  1,
+                                           "reported_items":  2,
+                                           "false_positive_groups":  1,
+                                           "expected_nonempty_sha256_groups":  1,
+                                           "exact_expected_groups_found":  0,
+                                           "missing_expected_groups":  1,
+                                           "all_paths_in_dataset":  true,
+                                           "all_sizes_match_disk":  true
+                                       },
+                                       {
+                                           "method":  "SIZE_NAME",
+                                           "groups":  1,
+                                           "reported_items":  2,
+                                           "false_positive_groups":  1,
+                                           "expected_nonempty_sha256_groups":  1,
+                                           "exact_expected_groups_found":  0,
+                                           "missing_expected_groups":  1,
+                                           "all_paths_in_dataset":  true,
+                                           "all_sizes_match_disk":  true
+                                       }
+                                   ],
+                         "Count":  4
+                     },
+    "experiment03":  {
+                         "exit_code":  0,
+                         "physical_volumes":  1,
+                         "groups":  1,
+                         "members":  3
+                     },
+    "experiment06":  {
+                         "experiment":  "06-recursive-and-exclusions-verified",
+                         "corpus_file_count":  8,
+                         "tests":  [
+                                       {
+                                           "name":  "recursive",
+                                           "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-p\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\recursive.json\"",
+                                           "exit_code":  0,
+                                           "groups":  2,
+                                           "items":  8,
+                                           "skip_tmp_reported":  true,
+                                           "excluded_dir_reported":  true,
+                                           "wildcard_target_reported":  true,
+                                           "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\recursive.json",
+                                           "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\recursive.stdout.txt",
+                                           "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\recursive.stderr.txt"
+                                       },
+                                       {
+                                           "name":  "not-recursive",
+                                           "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-R\" \"-p\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\not-recursive.json\"",
+                                           "exit_code":  0,
+                                           "groups":  1,
+                                           "items":  2,
+                                           "skip_tmp_reported":  true,
+                                           "excluded_dir_reported":  false,
+                                           "wildcard_target_reported":  false,
+                                           "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\not-recursive.json",
+                                           "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\not-recursive.stdout.txt",
+                                           "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\not-recursive.stderr.txt"
+                                       },
+                                       {
+                                           "name":  "excluded-dir",
+                                           "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-e\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\\excluded_dir\" \"-p\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-dir.json\"",
+                                           "exit_code":  0,
+                                           "groups":  1,
+                                           "items":  6,
+                                           "skip_tmp_reported":  true,
+                                           "excluded_dir_reported":  false,
+                                           "wildcard_target_reported":  true,
+                                           "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-dir.json",
+                                           "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-dir.stdout.txt",
+                                           "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-dir.stderr.txt"
+                                       },
+                                       {
+                                           "name":  "excluded-ext-bare",
+                                           "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-P\" \"tmp\" \"-p\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-bare.json\"",
+                                           "exit_code":  0,
+                                           "groups":  2,
+                                           "items":  7,
+                                           "skip_tmp_reported":  false,
+                                           "excluded_dir_reported":  true,
+                                           "wildcard_target_reported":  true,
+                                           "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-bare.json",
+                                           "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-bare.stdout.txt",
+                                           "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-bare.stderr.txt"
+                                       },
+                                       {
+                                           "name":  "excluded-ext-dot",
+                                           "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-P\" \".tmp\" \"-p\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-dot.json\"",
+                                           "exit_code":  0,
+                                           "groups":  2,
+                                           "items":  7,
+                                           "skip_tmp_reported":  false,
+                                           "excluded_dir_reported":  true,
+                                           "wildcard_target_reported":  true,
+                                           "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-dot.json",
+                                           "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-dot.stdout.txt",
+                                           "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-ext-dot.stderr.txt"
+                                       },
+                                       {
+                                           "name":  "excluded-wildcard",
+                                           "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-E\" \"*/tmp/*\" \"-p\" \"C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-wildcard.json\"",
+                                           "exit_code":  0,
+                                           "groups":  2,
+                                           "items":  7,
+                                           "skip_tmp_reported":  true,
+                                           "excluded_dir_reported":  true,
+                                           "wildcard_target_reported":  false,
+                                           "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-wildcard.json",
+                                           "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-wildcard.stdout.txt",
+                                           "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation3\\raw\\excluded-wildcard.stderr.txt"
+                                       }
+                                   ],
+                         "bare_and_dot_extension_same":  true
+                     },
+    "experiment07":  {
+                         "engine":  "Czkawka 12.0.2",
+                         "hash_type":  "BLAKE3",
+                         "json_file_item_keys":  [
+                                                     "hash",
+                                                     "modified_date",
+                                                     "path",
+                                                     "size"
+                                                 ],
+                         "items":  4,
+                         "groups":  2,
+                         "all_paths_exist":  true,
+                         "all_reported_sizes_match":  true,
+                         "modified_date_matches_filesystem_unix_seconds":  true,
+                         "all_hashes_are_64_hex_and_uniform_per_group":  true,
+                         "compact_and_pretty_semantically_equal":  true,
+                         "compact_is_single_line":  true,
+                         "human_text_contains_full_hash_values":  false,
+                         "stdout_suppressed_with_N":  false,
+                         "console_results_present_without_N":  true,
+                         "messages_suppressed_results_still_present":  true
+                     },
+    "superseded_first_pass":  "revalidation-01-07-first-pass-summary.json includes malformed multiple-root and uppercase -P helper invocations; corrected results are recorded in the experiment-specific revalidation folders."
+}

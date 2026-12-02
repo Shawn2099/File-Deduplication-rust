@@ -1,0 +1,348 @@
+# ClearVault CA
+## PRD Addendum — UI Details, Clarifications and Decisions
+
+**Companion document:** *ClearVault_CA_Product_Requirements_Document.md*  
+**Purpose:** This addendum records decisions and UI requirements discussed after the original PRD was created. It is intended to be read together with the original PRD, not as a replacement for it.
+
+**Product:** ClearVault CA  
+**Developed by:** Innovizta Technologies  
+**Status:** Addendum to the consolidated PRD
+
+---
+
+# 1. How to Use This Addendum
+
+The original PRD remains the primary description of ClearVault CA's purpose, screens, product rules and intended user experience.
+
+This addendum:
+- records decisions made after the original PRD;
+- makes previously discussed UI details more explicit;
+- fills gaps identified during the PRD review;
+- clarifies the behaviour expected from certain controls and application states.
+
+If a topic is not changed or expanded here, continue to follow the original PRD.
+
+---
+
+# 2. Duplicate Results — Sorting
+
+Sorting must be available on both:
+- **Page 3 — Current Scan Results**;
+- **Page 4 — Previous Scan Results**.
+
+Sorting is separate from searching and filtering. Changing the sort order changes only the order in which matching duplicate groups are displayed. It must not change the scan data, remove groups or alter active filters.
+
+## 2.1 Sorting options
+
+Provide a simple **Sort by** dropdown with these options:
+
+1. **File Name (A–Z)** — alphabetical ascending order.
+2. **File Name (Z–A)** — alphabetical descending order.
+3. **File Size (Largest First)** — largest duplicate groups first.
+4. **File Size (Smallest First)** — smallest duplicate groups first.
+5. **Number of Copies (Most First)** — groups containing the greatest number of copies first.
+6. **Number of Copies (Fewest First)** — groups containing the fewest copies first.
+
+## 2.2 Default sorting
+
+The default sorting order is **File Name (A–Z)**.
+
+The selected sorting option should be visible to the user. Sorting should be easy to change without opening an advanced settings panel.
+
+## 2.3 Sorting and group behaviour
+
+- Sorting applies to duplicate groups, not to individual file paths inside a group.
+- The copies within a group should remain together.
+- Sorting must work alongside search and filters.
+- Applying or clearing a filter must not unexpectedly reset the selected sorting order.
+- The same sorting choices should be available in Current Scan Results and Previous Scan Results.
+
+The intention is to help users review large result sets in the order most useful to them without making the results screen complicated.
+
+---
+
+# 3. Application Launch Behaviour
+
+The launch destination depends on whether the computer has an active lifetime licence or is still using the trial.
+
+## 3.1 Trial computer
+
+When the application is operating under the trial:
+- show the Trial Welcome screen every time the application launches;
+- show the trial scan counter on that welcome screen;
+- provide the option to continue into ClearVault CA;
+- keep the counter limited to the Trial Welcome screen and Licence Management.
+
+When both trial scans have been used, show the Trial Exhausted screen on application launch. The user can continue into the application to explore its screens and access saved results, but cannot start another scan until a licence is activated.
+
+## 3.2 Activated computer
+
+When the application has an active lifetime licence:
+- open directly to **Start New Scan (Page 1)**;
+- do not automatically begin a scan;
+- do not show the trial welcome screen or trial counter;
+- keep Previous Scan Results accessible through the main menu.
+
+Previously completed scan results must remain available according to the Previous Scan Results rules in the original PRD. Opening the application or arriving at Start New Scan must not discard those saved results.
+
+---
+
+# 4. Settings — Restore Defaults Confirmed for Version 1
+
+Restore Defaults is confirmed as part of the first release.
+
+## 4.1 Placement and interaction
+
+- Place **Restore Defaults** at the bottom of the Settings experience, consistent with the existing Settings design.
+- Selecting it opens a confirmation dialog.
+- The user can keep current settings or confirm the reset.
+
+Suggested dialog:
+
+**Restore Default Settings?**
+
+“This will reset your application preferences to their original values. Your licence and saved scan results will not be affected.”
+
+Actions:
+- **Keep Current Settings**
+- **Restore Defaults**
+
+## 4.2 What Restore Defaults resets
+
+Restore Defaults resets user-configurable preferences to their original application defaults, including the agreed settings such as:
+- built-in scan protections enabled;
+- Balanced scan performance;
+- Light appearance;
+- Diagnostic Logging disabled;
+- removal of user-added custom excluded-folder preferences, subject to the final product's confirmation wording.
+
+The interface should make clear that custom preferences will be reset.
+
+## 4.3 What Restore Defaults must not affect
+
+Restoring defaults must not:
+- deactivate or alter the lifetime licence;
+- change the licensed organisation name;
+- erase the licence ID or activation state;
+- delete the latest saved completed scan;
+- delete previously generated reports;
+- reset or replenish trial scans;
+- change the application's product identity.
+
+The confirmation message must distinguish resetting preferences from deleting user data or changing licence status.
+
+---
+
+# 5. Settings — Diagnostic Log Export Confirmed for Version 1
+
+Diagnostic log export is confirmed for the first release.
+
+The Diagnostics section should contain:
+
+1. **Enable Diagnostic Logging** — toggle, OFF by default.
+2. **Open Logs Folder** — opens the folder containing application logs.
+3. **Export Diagnostic Logs** — creates a ZIP archive containing relevant diagnostic logs for the user to share with Innovizta Technologies support.
+
+## 5.1 Export interaction
+
+- The user starts the export manually.
+- The application asks where to save the ZIP file.
+- The export should show a clear progress or completion state where appropriate.
+- On success, show a confirmation that the diagnostic archive was created.
+- If export fails, show a clear error and an appropriate retry option.
+- Do not export logs automatically or send them to support without the user's action.
+
+## 5.2 User-facing privacy explanation
+
+Before or during export, provide a concise explanation that diagnostic logs may contain technical details such as file paths or application activity relevant to troubleshooting.
+
+The user should be able to choose whether and where to share the exported ZIP. Exporting the archive does not itself send it to Innovizta Technologies.
+
+Keep this feature simple. Do not expose log levels, retention controls or developer-oriented settings to ordinary users.
+
+---
+
+# 6. Additional UI Requirements Clarified During Review
+
+The following requirements were discussed or identified as missing from the original PRD and should be treated as part of the complete UI specification.
+
+## 6.1 Page 1 — Location selection combinations
+
+The location-selection screen must support combinations of multiple location types in one scan, including:
+- multiple internal drives;
+- internal drives together with USB/removable drives;
+- internal drives together with network locations;
+- multiple custom folders;
+- multiple custom folders together with selected drives;
+- combinations of internal, removable, network and custom-folder locations.
+
+Users must be able to see and review the complete set of selected locations before starting the scan.
+
+The user must not be forced to choose only one drive or one custom folder.
+
+## 6.2 Page 2 — Visual consistency
+
+The Scan Progress screen must follow the same design language as the other application screens, particularly Page 1:
+- consistent typography;
+- consistent spacing;
+- consistent blue accent and neutral backgrounds;
+- consistent button styling;
+- clear, readable progress information.
+
+The progress screen should remain simple and should show only metrics that are reliably available, as specified in the original PRD.
+
+## 6.3 Page 3 and Page 4 — File path presentation
+
+The file paths should be comfortable to read, with an intended design size of approximately **15–16 px**.
+
+- Use a subtle folder/file icon alongside the path where appropriate.
+- The icon must not compete visually with the path.
+- Long paths wrap naturally.
+- Do not truncate paths with ellipses.
+- The full wrapped path area remains clickable.
+- Preserve the single-click, double-click, right-click and hover behaviour specified in the original PRD.
+
+## 6.4 Results action bar
+
+On both Current Scan Results and Previous Scan Results:
+- keep the bottom action bar accessible;
+- do not let it cover result rows;
+- ensure the results content can scroll independently as needed;
+- avoid nested scrollbars;
+- preserve comfortable spacing around the last visible result.
+
+## 6.5 Windows desktop window controls
+
+The application is a Windows desktop GUI. Its overall window should support familiar Windows controls:
+- Minimise;
+- Maximise;
+- Restore;
+- Close.
+
+The application window should be resizable. Its content must remain usable when the window dimensions change.
+
+The close action during an active scan must follow the confirmation behaviour in the original PRD.
+
+## 6.6 Resizing and display scaling
+
+The UI should remain readable and usable at common desktop window sizes and Windows display scaling settings.
+
+In particular:
+- controls should not overlap;
+- text should not be clipped;
+- long paths should wrap;
+- cards and content areas should adapt to available space;
+- fixed action bars should not obscure content;
+- scrolling should remain predictable.
+
+The design should be reviewed at the intended desktop reference size of 1920 × 1080 and at smaller resizable window sizes.
+
+## 6.7 Keyboard and focus behaviour
+
+The desktop UI should support ordinary keyboard interaction:
+- Tab to move between controls;
+- Enter to activate the focused action where appropriate;
+- Escape to close or dismiss a dialog where safe;
+- visible keyboard focus indication.
+
+Essential actions must not depend only on hover behaviour.
+
+---
+
+# 7. Additional Application States to Include in the UI Inventory
+
+The following states should be represented in the design inventory and handled in the product experience. They do not all need to be separate full pages; many can be compact messages or dialogs.
+
+## 7.1 Scanning and location states
+
+- Selected folder cannot be accessed.
+- Selected drive becomes disconnected during scanning.
+- Scan is interrupted.
+- Scan fails.
+- Scan completes with no duplicate files found.
+
+## 7.2 Results states
+
+- Search returns no matching results.
+- Filters return no matching duplicate groups.
+- A file path from a saved scan no longer exists or cannot be opened.
+- PDF report generation fails.
+- Excel report generation fails.
+- Report generation succeeds.
+
+## 7.3 Settings and diagnostics states
+
+- Restore Defaults confirmation.
+- Settings saved confirmation.
+- Diagnostic log export in progress, if the export takes noticeable time.
+- Diagnostic log export succeeded.
+- Diagnostic log export failed.
+- Folder selection for custom exclusions.
+- Administrator authorisation required when disabling built-in protection.
+
+Messages should be concise, understandable and appropriate to the situation. Ordinary access problems should not be presented as catastrophic failures.
+
+---
+
+# 8. About and Product Identity — Clarification
+
+The original PRD identifies Innovizta Technologies as the developer. This addendum clarifies the intended separation of identities:
+
+- **Product:** ClearVault CA.
+- **Developer/publisher:** Innovizta Technologies.
+- **Licensed organisation:** The customer organisation entered during licence activation.
+
+The licensed organisation name is used in activated PDF and Excel reports. Innovizta Technologies is the developer identity and should not replace the customer's organisation name in those reports.
+
+Innovizta Technologies should be identified in the About page and appropriate installer/publisher information. It should not be added prominently to every application screen.
+
+The Third-Party Licences link remains discreetly accessible from About. The Czkawka Core MIT notice is a compliance item, not a marketing element. The full required notice must be included in the distributed application.
+
+---
+
+# 9. Updated Decisions Register
+
+This register records the decisions added or clarified after the original PRD.
+
+| Area | Confirmed decision |
+|---|---|
+| Results sorting | Six options: filename A–Z, filename Z–A, largest size first, smallest size first, most copies first, fewest copies first |
+| Default sorting | File Name (A–Z) |
+| Sorting availability | Both Current Scan Results and Previous Scan Results |
+| Sorting and filters | Sorting changes group order only; it does not change the result set |
+| Activated launch | Open directly to Start New Scan; do not start scanning automatically |
+| Trial launch | Show Trial Welcome on every launch while trial remains active; show Trial Exhausted after both scans are used |
+| Restore Defaults | Included in Version 1 |
+| Restore Defaults scope | Resets preferences only; does not affect licence, organisation identity, trial count or saved scan results |
+| Diagnostic log export | Included in Version 1 |
+| Diagnostic export destination | User chooses where to save the ZIP |
+| Diagnostic export sharing | User exports manually; no automatic sending |
+| File path typography | Approximately 15–16 px, readable and fully visible |
+| Results action bar | Remains accessible without covering result content |
+| Windows window controls | Minimise, Maximise, Restore and Close |
+| Keyboard support | Tab, Enter, Escape where appropriate, and visible focus states |
+| Developer identity | Innovizta Technologies |
+| Customer report identity | Organisation name entered during licence activation |
+
+---
+
+# 10. Combined Product Context
+
+Read this addendum together with the original **ClearVault_CA_Product_Requirements_Document.md**.
+
+The original PRD describes the product, primary screens, trial and licence rules, scanning behaviour, results, reports, settings, About page and product boundaries.
+
+This addendum extends that baseline with:
+- the final sorting choices and default;
+- activated-user launch behaviour;
+- confirmed Version 1 Restore Defaults behaviour;
+- confirmed Version 1 diagnostic log export;
+- additional location-selection combinations;
+- more precise file-path and results action-bar presentation;
+- Windows window controls, resizing and keyboard behaviour;
+- additional UI states;
+- a clarified identity distinction between ClearVault CA, Innovizta Technologies and the licensed customer organisation.
+
+Together, the two documents form the current product requirements context for ClearVault CA. They describe what the user should see, what each part should do and why the product behaves that way, without prescribing the technical implementation.
+
+**ClearVault CA identifies. The organisation decides.**

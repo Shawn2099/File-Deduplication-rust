@@ -1,0 +1,22 @@
+﻿[
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\data\\size_64MiB\\payload-a.bin",
+        "size":  67108864,
+        "sha256":  "1a96f127c5b3c1931a15a4c08225737e6399a9d76c69924154591833cc10738b"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\data\\size_64MiB\\renamed-payload.bin",
+        "size":  67108864,
+        "sha256":  "1a96f127c5b3c1931a15a4c08225737e6399a9d76c69924154591833cc10738b"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\data\\size_256MiB\\payload-a.bin",
+        "size":  268435456,
+        "sha256":  "4f5049b3889e2b75963b4007242693a20f12108e8891d4f90e31bcd6a089e4d4"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\data\\size_256MiB\\renamed-payload.bin",
+        "size":  268435456,
+        "sha256":  "4f5049b3889e2b75963b4007242693a20f12108e8891d4f90e31bcd6a089e4d4"
+    }
+]

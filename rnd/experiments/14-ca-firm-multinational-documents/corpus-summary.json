@@ -1,0 +1,18 @@
+﻿{
+    "root":  "C:\\Dedup-Development\\experiments\\14-ca-firm-multinational-documents\\data",
+    "file_count":  3445,
+    "total_bytes":  1719787,
+    "total_mb":  1.64,
+    "jurisdictions":  [
+                          "Australia",
+                          "Hong Kong",
+                          "India",
+                          "Mauritius",
+                          "Saudi Arabia",
+                          "Singapore",
+                          "UAE",
+                          "UK",
+                          "USA"
+                      ],
+    "document_types":  100
+}

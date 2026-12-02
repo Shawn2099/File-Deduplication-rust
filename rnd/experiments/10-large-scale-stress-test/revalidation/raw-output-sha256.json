@@ -1,0 +1,50 @@
+﻿[
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-0.json",
+        "Hash":  "61D8FF8C2B63FF6ADB2812FD9093C6DDFE25686CA6B8D490615F61A60BFCEB1E"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-0.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-0.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-1.json",
+        "Hash":  "61D8FF8C2B63FF6ADB2812FD9093C6DDFE25686CA6B8D490615F61A60BFCEB1E"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-1.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-1.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-2.json",
+        "Hash":  "61D8FF8C2B63FF6ADB2812FD9093C6DDFE25686CA6B8D490615F61A60BFCEB1E"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-2.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-2.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-4.json",
+        "Hash":  "61D8FF8C2B63FF6ADB2812FD9093C6DDFE25686CA6B8D490615F61A60BFCEB1E"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-4.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\10-large-scale-stress-test\\revalidation\\raw\\threads-4.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    }
+]

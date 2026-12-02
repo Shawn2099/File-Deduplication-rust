@@ -1,0 +1,269 @@
+﻿[
+    {
+        "experiment":  "01-basic-detection",
+        "name":  "full-min1",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\01-basic-detection\\data -m 1 -s HASH -t BLAKE3 -H -p C:\\Dedup-Development\\experiments\\01-basic-detection\\revalidation\\raw\\full-min1.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.145,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\01-basic-detection\\revalidation\\raw\\full-min1.json",
+                            "valid":  true,
+                            "groups":  4,
+                            "items":  9
+                        }
+                    ]
+    },
+    {
+        "experiment":  "01-basic-detection",
+        "name":  "default-minimum",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\01-basic-detection\\data -H -p C:\\Dedup-Development\\experiments\\01-basic-detection\\revalidation\\raw\\default-minimum.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.132,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\01-basic-detection\\revalidation\\raw\\default-minimum.json",
+                            "valid":  true,
+                            "groups":  1,
+                            "items":  3
+                        }
+                    ]
+    },
+    {
+        "experiment":  "02-false-positive-testing",
+        "name":  "search-HASH",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\02-false-positive-testing\\data -m 1 -s HASH -t BLAKE3 -H -p C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-HASH.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.131,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-HASH.json",
+                            "valid":  true,
+                            "groups":  1,
+                            "items":  3
+                        }
+                    ]
+    },
+    {
+        "experiment":  "02-false-positive-testing",
+        "name":  "search-SIZE",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\02-false-positive-testing\\data -m 1 -s SIZE -t BLAKE3 -H -p C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-SIZE.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.086,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-SIZE.json",
+                            "valid":  true,
+                            "groups":  6,
+                            "items":  6
+                        }
+                    ]
+    },
+    {
+        "experiment":  "02-false-positive-testing",
+        "name":  "search-NAME",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\02-false-positive-testing\\data -m 1 -s NAME -t BLAKE3 -H -p C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-NAME.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.065,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-NAME.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  2
+                        }
+                    ]
+    },
+    {
+        "experiment":  "02-false-positive-testing",
+        "name":  "search-SIZE_NAME",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\02-false-positive-testing\\data -m 1 -s SIZE_NAME -t BLAKE3 -H -p C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-SIZE_NAME.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.067,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\02-false-positive-testing\\revalidation\\raw\\search-SIZE_NAME.json",
+                            "valid":  true,
+                            "groups":  8,
+                            "items":  9
+                        }
+                    ]
+    },
+    {
+        "experiment":  "03-cross-drive-scanning",
+        "name":  "multi-root-same-volume",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\data\\driveC C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\data\\driveE C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\data\\driveF -m 1 -s HASH -t BLAKE3 -H -p C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation\\raw\\multi-root-same-volume.json -N -W",
+        "exit_code":  2,
+        "wall_seconds":  0.038,
+        "stdout_bytes":  0,
+        "stderr_bytes":  207,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation\\raw\\multi-root-same-volume.json",
+                            "valid":  false,
+                            "groups":  0,
+                            "items":  0
+                        }
+                    ]
+    },
+    {
+        "experiment":  "06-recursive-and-exclusions",
+        "name":  "recursive",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data -m 1 -s HASH -H -p C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\recursive.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.13,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\recursive.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  8
+                        }
+                    ]
+    },
+    {
+        "experiment":  "06-recursive-and-exclusions",
+        "name":  "nonrecursive",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data -m 1 -s HASH -H -R -p C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\nonrecursive.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.13,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\nonrecursive.json",
+                            "valid":  true,
+                            "groups":  1,
+                            "items":  2
+                        }
+                    ]
+    },
+    {
+        "experiment":  "06-recursive-and-exclusions",
+        "name":  "excluded-directory",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data -m 1 -s HASH -H -e C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data\\excluded_dir -p C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\excluded-directory.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.132,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\excluded-directory.json",
+                            "valid":  true,
+                            "groups":  1,
+                            "items":  6
+                        }
+                    ]
+    },
+    {
+        "experiment":  "06-recursive-and-exclusions",
+        "name":  "excluded-extension",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data -m 1 -s HASH -H -P C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\tmp -p C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\excluded-extension.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.13,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\tmp",
+                            "valid":  false,
+                            "groups":  0,
+                            "items":  0
+                        },
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\excluded-extension.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  8
+                        }
+                    ]
+    },
+    {
+        "experiment":  "06-recursive-and-exclusions",
+        "name":  "wildcard",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data -m 1 -s HASH -H -E */tmp/* -p C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\wildcard.json -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.13,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation\\raw\\wildcard.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  7
+                        }
+                    ]
+    },
+    {
+        "experiment":  "07-json-output-and-metadata",
+        "name":  "all-file-formats",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\data -m 1 -s HASH -t BLAKE3 -H -C C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\compact.json -p C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\pretty.json -f C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\human.txt -N -W",
+        "exit_code":  0,
+        "wall_seconds":  0.131,
+        "stdout_bytes":  0,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\compact.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  4
+                        },
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\pretty.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  4
+                        }
+                    ]
+    },
+    {
+        "experiment":  "07-json-output-and-metadata",
+        "name":  "console-results",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\data -m 1 -s HASH -H -p C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\console.json -W",
+        "exit_code":  0,
+        "wall_seconds":  0.133,
+        "stdout_bytes":  925,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\console.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  4
+                        }
+                    ]
+    },
+    {
+        "experiment":  "07-json-output-and-metadata",
+        "name":  "messages-suppressed",
+        "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\data -m 1 -s HASH -H -M -p C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\messages-suppressed.json -W",
+        "exit_code":  0,
+        "wall_seconds":  0.13,
+        "stdout_bytes":  925,
+        "stderr_bytes":  0,
+        "outputs":  [
+                        {
+                            "path":  "C:\\Dedup-Development\\experiments\\07-json-output-and-metadata\\revalidation\\raw\\messages-suppressed.json",
+                            "valid":  true,
+                            "groups":  2,
+                            "items":  4
+                        }
+                    ]
+    }
+]

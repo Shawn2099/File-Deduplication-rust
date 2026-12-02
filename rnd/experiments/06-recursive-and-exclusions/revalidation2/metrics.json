@@ -1,0 +1,38 @@
+﻿[
+    {
+        "name":  "bare-extension",
+        "token":  "tmp",
+        "exit_code":  0,
+        "skip_tmp_present":  false,
+        "paths":  [
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\excluded_dir\\should_not_appear.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\excluded_dir\\nested\\also_excluded.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\root.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\a\\dup.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\tmp\\wildcard_excluded.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\a\\b\\dup.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\a\\b\\c\\dup.txt"
+                  ],
+        "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation2\\raw\\bare-extension.stdout.txt",
+        "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation2\\raw\\bare-extension.stderr.txt",
+        "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation2\\raw\\bare-extension.json"
+    },
+    {
+        "name":  "dot-extension",
+        "token":  ".tmp",
+        "exit_code":  0,
+        "skip_tmp_present":  false,
+        "paths":  [
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\excluded_dir\\should_not_appear.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\excluded_dir\\nested\\also_excluded.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\root.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\a\\dup.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\tmp\\wildcard_excluded.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\a\\b\\dup.txt",
+                      "C:\\dedup-development\\experiments\\06-recursive-and-exclusions\\data\\a\\b\\c\\dup.txt"
+                  ],
+        "stdout_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation2\\raw\\dot-extension.stdout.txt",
+        "stderr_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation2\\raw\\dot-extension.stderr.txt",
+        "json_path":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\revalidation2\\raw\\dot-extension.json"
+    }
+]

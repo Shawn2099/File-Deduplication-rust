@@ -1,0 +1,90 @@
+﻿{
+    "experiment":  "04-large-file-performance",
+    "host":  {
+                 "os_caption":  "Microsoft Windows 11 Home",
+                 "os_version":  "10.0.26300",
+                 "os_build":  "26300",
+                 "cpu_name":  "Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz",
+                 "logical_cpus":  8,
+                 "physical_cores":  4,
+                 "ram_gb":  23.9,
+                 "disk_model":  "KINGSTON SA400S37240G",
+                 "disk_media":  "Fixed hard disk media",
+                 "disk_size_gb":  223.6,
+                 "filesystem":  "NTFS",
+                 "powershell":  "5.1.26100.9818",
+                 "czkawka_version":  "czkawka 12.0.2\r\ncommit: unknown\r\ndate:   unknown",
+                 "czkawka_sha256":  "EB7C2009D2DD49CF5202ACBD65370CAECE0A3F819B9515E727CEDB1EC088ED1A"
+             },
+    "measurements":  [
+                         {
+                             "size_mb":  64,
+                             "files":  2,
+                             "total_mb":  128,
+                             "wall_s":  3.558,
+                             "cpu_s":  0.062,
+                             "cpu_pct":  0.2,
+                             "peak_ram_mb":  14,
+                             "peak_private_mb":  5.1,
+                             "read_mb":  128,
+                             "read_mbps":  36,
+                             "exit":  0,
+                             "groups_found":  1,
+                             "throughput_mb_per_s":  36
+                         },
+                         {
+                             "size_mb":  256,
+                             "files":  2,
+                             "total_mb":  512,
+                             "wall_s":  3.58,
+                             "cpu_s":  0.484,
+                             "cpu_pct":  1.7,
+                             "peak_ram_mb":  14,
+                             "peak_private_mb":  5.1,
+                             "read_mb":  512,
+                             "read_mbps":  143,
+                             "exit":  0,
+                             "groups_found":  1,
+                             "throughput_mb_per_s":  143
+                         },
+                         {
+                             "size_mb":  512,
+                             "files":  2,
+                             "total_mb":  1024,
+                             "wall_s":  15.423,
+                             "cpu_s":  0.875,
+                             "cpu_pct":  0.7,
+                             "peak_ram_mb":  14,
+                             "peak_private_mb":  5.1,
+                             "read_mb":  1024,
+                             "read_mbps":  66.4,
+                             "exit":  0,
+                             "groups_found":  1,
+                             "throughput_mb_per_s":  66.4
+                         },
+                         {
+                             "size_mb":  1024,
+                             "files":  2,
+                             "total_mb":  2048,
+                             "wall_s":  15.449,
+                             "cpu_s":  1.297,
+                             "cpu_pct":  1,
+                             "peak_ram_mb":  14,
+                             "peak_private_mb":  5.1,
+                             "read_mb":  2048,
+                             "read_mbps":  132.6,
+                             "exit":  0,
+                             "groups_found":  1,
+                             "throughput_mb_per_s":  132.6
+                         }
+                     ],
+    "combined":  {
+                     "wall_s":  6.555,
+                     "cpu_s":  3.078,
+                     "cpu_pct":  5.9,
+                     "peak_ram_mb":  20.3,
+                     "read_mb":  3712.1,
+                     "read_mbps":  566.3,
+                     "exit":  0
+                 }
+}

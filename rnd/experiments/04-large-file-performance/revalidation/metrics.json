@@ -1,0 +1,39 @@
+﻿{
+    "experiment":  "04-large-file-performance-verified",
+    "engine":  "czkawka 12.0.2\r\ncommit: unknown\r\ndate:   unknown",
+    "cache_disabled":  true,
+    "thread_number":  0,
+    "data_source":  "generated",
+    "files":  4,
+    "total_bytes":  671088640,
+    "ground_truth":  "Independent SHA-256",
+    "measurements":  [
+                         {
+                             "size_each_mib":  64,
+                             "total_bytes":  134217728,
+                             "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\data\\size_64MiB\" -m 1 -s HASH -t BLAKE3 -T 0 -H -N -W -p \"C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\raw\\size-64MiB.json\"",
+                             "exit_code":  0,
+                             "wall_seconds":  0.201,
+                             "group_count":  1,
+                             "item_count":  2,
+                             "paths_match_expected":  true,
+                             "sizes_match_disk":  true,
+                             "sha256_pair_equal":  true,
+                             "blake3_uniform":  true
+                         },
+                         {
+                             "size_each_mib":  256,
+                             "total_bytes":  536870912,
+                             "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\data\\size_256MiB\" -m 1 -s HASH -t BLAKE3 -T 0 -H -N -W -p \"C:\\Dedup-Development\\experiments\\04-large-file-performance\\revalidation\\raw\\size-256MiB.json\"",
+                             "exit_code":  0,
+                             "wall_seconds":  1.267,
+                             "group_count":  1,
+                             "item_count":  2,
+                             "paths_match_expected":  true,
+                             "sizes_match_disk":  true,
+                             "sha256_pair_equal":  true,
+                             "blake3_uniform":  true
+                         }
+                     ],
+    "historical_run_04_dataset_status":  "The earlier Run.ps1 deleted its generated data after finishing. Its preserved JSON and metrics are historical but not independently reconstructable from retained source files."
+}

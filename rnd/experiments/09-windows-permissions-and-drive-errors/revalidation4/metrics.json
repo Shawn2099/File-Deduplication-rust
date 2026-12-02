@@ -1,0 +1,33 @@
+﻿{
+    "experiment":  "09-windows-permissions-and-drive-errors-verified",
+    "acl_test":  "deny rule applied but read remained possible",
+    "runs":  [
+                 {
+                     "name":  "missing-generated-root",
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\data\\not-present\" -m 1 -s HASH -H -N -W -p \"C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\raw\\missing-generated-root.json\"",
+                     "exit_code":  0,
+                     "json_exists":  true,
+                     "json_valid":  true,
+                     "group_count":  0,
+                     "stdout_bytes":  1814,
+                     "stderr_bytes":  0,
+                     "stdout_path":  "C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\raw\\missing-generated-root.stdout.txt",
+                     "stderr_path":  "C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\raw\\missing-generated-root.stderr.txt"
+                 },
+                 {
+                     "name":  "unwritable-result-path",
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\data\\accessible\" -m 1 -s HASH -H -N -W -p \"C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\absent-output-directory\\result.json\"",
+                     "exit_code":  0,
+                     "json_exists":  false,
+                     "json_valid":  false,
+                     "group_count":  0,
+                     "stdout_bytes":  4253,
+                     "stderr_bytes":  133,
+                     "stdout_path":  "C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\raw\\unwritable-result-path.stdout.txt",
+                     "stderr_path":  "C:\\Dedup-Development\\experiments\\09-windows-permissions-and-drive-errors\\revalidation4\\raw\\unwritable-result-path.stderr.txt"
+                 }
+             ],
+    "all_generated_data_only":  true,
+    "original_acl_changed":  false,
+    "interpretation":  "Record exit status and both streams; exit 0 with an empty JSON object can still accompany a critical diagnostic for a missing scan root."
+}

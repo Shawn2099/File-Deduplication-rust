@@ -1,0 +1,31 @@
+﻿{
+    "host":  "DESKTOP-N7II2M6",
+    "scan_root":  "C:\\",
+    "engine":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe",
+    "engine_version":  "czkawka 12.0.2\r\ncommit: unknown\r\ndate:   unknown",
+    "engine_sha256":  "eb7c2009d2dd49cf5202acbd65370caece0a3f819b9515e727cedb1ec088ed1a",
+    "command":  "czkawka_cli.exe dup -d C:\\ -m 1 -s HASH -t BLAKE3 -T 0 -p full-c-pretty.json -N -W",
+    "task_name":  "Dedup-FullC-Production-20261129-223243",
+    "task_start_method":  "Windows Task Scheduler",
+    "registered_local":  "2026-11-29T22:32:44.2952055+05:30",
+    "started_local":  "2026-11-29T22:32:47.3113292+05:30",
+    "initial_free_bytes":  3252781056,
+    "minimum_free_bytes":  2147483648,
+    "sample_seconds":  15,
+    "cache_enabled":  true,
+    "cache_directory":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\win11\\production-cache",
+    "json_format":  "pretty",
+    "result_path":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\win11\\production-run-20261129-223243\\full-c-pretty.json",
+    "worker_config":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\production-task-worker-config.json",
+    "scheduled_action_length":  163,
+    "destructive_options_used":  false,
+    "outputs":  [
+                    "full-c-pretty.json",
+                    "metrics.csv",
+                    "status.json",
+                    "stdout.txt",
+                    "stderr.txt",
+                    "run.json",
+                    "system-groups.json"
+                ]
+}

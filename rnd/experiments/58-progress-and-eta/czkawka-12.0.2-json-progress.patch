@@ -1,0 +1,121 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 28873e3..9e3fe2b 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1654,6 +1654,7 @@ dependencies = [
+  "humansize",
+  "indicatif",
+  "log",
++ "serde_json",
+ ]
+ 
+ [[package]]
+diff --git a/czkawka_cli/Cargo.toml b/czkawka_cli/Cargo.toml
+index b4944d7..8cbea39 100644
+--- a/czkawka_cli/Cargo.toml
++++ b/czkawka_cli/Cargo.toml
+@@ -18,6 +18,7 @@ indicatif = "0.18"
+ crossbeam-channel = { version = "0.5", features = [] }
+ ctrlc = { version = "3.4", features = ["termination"] }
+ humansize = "2.1"
++serde_json = "1"
+ 
+ [features]
+ default = []
+diff --git a/czkawka_cli/src/commands.rs b/czkawka_cli/src/commands.rs
+index 6ccfb4b..438205c 100644
+--- a/czkawka_cli/src/commands.rs
++++ b/czkawka_cli/src/commands.rs
+@@ -54,6 +54,12 @@ const LONG_VERSION: &str = concat!(
+ )]
+ #[cfg_attr(not(feature = "no_colors"), clap(styles = CLAP_STYLING))]
+ pub struct Args {
++    #[clap(
++        long,
++        global = true,
++        help = "Emit newline-delimited JSON progress events to stderr"
++    )]
++    pub json_progress: bool,
+     #[command(subcommand)]
+     pub command: Commands,
+ }
+diff --git a/czkawka_cli/src/main.rs b/czkawka_cli/src/main.rs
+index 9da8226..eb72531 100644
+--- a/czkawka_cli/src/main.rs
++++ b/czkawka_cli/src/main.rs
+@@ -37,7 +37,7 @@ use crate::commands::{
+     Args, BadExtensionsArgs, BadNamesArgs, BiggestFilesArgs, BrokenFilesArgs, CommonCliItems, DMethod, DuplicatesArgs, EmptyFilesArgs, EmptyFoldersArgs, ExifRemoverArgs,
+     InvalidSymlinksArgs, SDMethod, SameMusicArgs, SimilarImagesArgs, SimilarVideosArgs, TemporaryArgs, VideoOptimizerArgs, validate_file_sizes,
+ };
+-use crate::progress::connect_progress;
++use crate::progress::{connect_progress, connect_progress_json};
+ 
+ mod commands;
+ mod parsers;
+@@ -56,7 +56,7 @@ fn main() {
+         use clap::CommandFactory;
+         Args::command().debug_assert();
+     }
+-    let command = Args::parse().command;
++    let Args { command, json_progress } = Args::parse();
+ 
+     let config_cache_path_set_result = set_config_cache_path("Czkawka", "Czkawka");
+     setup_logger(true, "czkawka_cli", filtering_messages);
+@@ -100,7 +100,11 @@ fn main() {
+     })
+     .expect("Error setting Ctrl-C handler");
+ 
+-    connect_progress(&progress_receiver);
++    if json_progress {
++        connect_progress_json(&progress_receiver);
++    } else {
++        connect_progress(&progress_receiver);
++    }
+ 
+     let cli_output = calculate_thread.join().expect("Failed to join calculation thread");
+ 
+diff --git a/czkawka_cli/src/progress.rs b/czkawka_cli/src/progress.rs
+index 9458059..9cd4939 100644
+--- a/czkawka_cli/src/progress.rs
++++ b/czkawka_cli/src/progress.rs
+@@ -3,6 +3,8 @@ use std::time::Duration;
+ use crossbeam_channel::Receiver;
+ use czkawka_core::common::progress_data::{ProgressData, ToolStage};
+ use indicatif::{ProgressBar, ProgressStyle};
++use serde_json::json;
++use std::io::Write;
+ 
+ pub(crate) fn connect_progress(progress_receiver: &Receiver<ProgressData>) {
+     let mut pb = ProgressBar::new(1);
+@@ -33,6 +35,31 @@ pub(crate) fn connect_progress(progress_receiver: &Receiver<ProgressData>) {
+     pb.finish_and_clear();
+ }
+ 
++pub(crate) fn connect_progress_json(progress_receiver: &Receiver<ProgressData>) {
++    let stderr = std::io::stderr();
++    let mut output = stderr.lock();
++    while let Ok(progress_data) = progress_receiver.recv() {
++        let display = progress_data.to_display();
++        let event = json!({
++            "type": "progress",
++            "stage": format!("{:?}", progress_data.stage),
++            "label": display.label,
++            "is_indeterminate": progress_data.stage.is_indeterminate(),
++            "entries_checked": progress_data.entries_checked,
++            "entries_to_check": progress_data.entries_to_check,
++            "bytes_checked": progress_data.bytes_checked,
++            "bytes_to_check": progress_data.bytes_to_check,
++            "stage_progress_percent": display.current_progress,
++            "overall_progress_percent": display.all_progress,
++        });
++        if let Err(error) = writeln!(output, "{event}") {
++            drop(output);
++            log::error!("Failed to write JSON progress event: {error}");
++            break;
++        }
++    }
++}
++
+ pub(crate) fn get_progress_spinner() -> ProgressBar {
+     let pb = ProgressBar::new_spinner();
+     pb.enable_steady_tick(Duration::from_millis(120));

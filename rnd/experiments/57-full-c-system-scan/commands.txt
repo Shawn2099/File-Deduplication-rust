@@ -1,0 +1,9 @@
+Windows 11 host:
+  .\engine\czkawka_cli.exe dup -d C:\ -m 1 -s HASH -t BLAKE3 -T 2 -H -C <workspace-owned-unique-result.json> -N -W
+  Process environment: CZKAWKA_CACHE_PATH=<workspace-owned-test-folder>\engine-data
+
+Server 2016 host (SSH alias innoviztawinserver2016):
+  C:\Windows\Temp\dedup-fullc-20261129\czkawka_cli.exe dup -d C:\ -m 1 -s HASH -t BLAKE3 -T 2 -H -C C:\Windows\Temp\dedup-fullc-20261129\full-c.json -N -W
+  Process environment: CZKAWKA_CACHE_PATH=C:\Windows\Temp\dedup-fullc-20261129\engine-data
+
+Both scans are read-only. Output JSON is a result artifact, not a scanned source file. Only groups with protected-system paths will be included in the human-readable summary.

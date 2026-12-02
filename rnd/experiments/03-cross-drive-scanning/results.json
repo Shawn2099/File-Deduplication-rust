@@ -1,0 +1,34 @@
+﻿{
+    "experiment":  "03-cross-drive-scanning",
+    "corpus":  {
+                   "root":  "C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\data",
+                   "files":  6,
+                   "bytes":  22831
+               },
+    "scans":  {
+                  "combined":  {
+                                   "exit_code":  0,
+                                   "wall_seconds":  0.15,
+                                   "cpu_seconds":  0.047,
+                                   "peak_ram_mb":  14,
+                                   "groups_found":  1
+                               },
+                  "missing_drive":  {
+                                        "exit_code":  0,
+                                        "wall_seconds":  0.079,
+                                        "stderr":  {
+
+                                                   }
+                                    },
+                  "overlapping":  {
+                                      "exit_code":  11,
+                                      "wall_seconds":  0.111,
+                                      "groups_found":  1
+                                  }
+              },
+    "cross_drive_group_found":  true,
+    "cross_drive_group_member_count":  3,
+    "drive_letters_present_in_paths":  [
+                                           "C:"
+                                       ]
+}

@@ -1,0 +1,41 @@
+# Rust
+/target/
+**/target/
+build/
+**/*.rs.bk
+*.pdb
+*.rlib
+*.rmeta
+.cargo-cache/
+
+# Binaries & archives
+*.exe
+*.dll
+*.so
+*.dylib
+*.bin
+*.iso
+*.zip
+*.7z
+
+# Logs, caches & temp test artifacts
+logs/
+*.log
+cache/
+_probe*/
+probe-case/
+raw/
+data/
+generated-data/
+runs/
+run-*/
+PermissionProbes/
+__pycache__/
+first-pass-serialization-bug.json
+full-c-pretty.json
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,48 @@
+﻿{
+    "experiment":  "06-recursive-and-exclusions",
+    "corpus":  {
+                   "root":  "C:\\Dedup-Development\\experiments\\06-recursive-and-exclusions\\data",
+                   "files":  8,
+                   "bytes":  6954
+               },
+    "scans":  {
+                  "recursive":  {
+                                    "exit_code":  0,
+                                    "wall_seconds":  0.17,
+                                    "groups_found":  2,
+                                    "files_in_groups":  8
+                                },
+                  "nonrecursive":  {
+                                       "exit_code":  0,
+                                       "wall_seconds":  0.112,
+                                       "groups_found":  1,
+                                       "files_in_groups":  2
+                                   },
+                  "excluded_dir":  {
+                                       "exit_code":  0,
+                                       "wall_seconds":  0.121,
+                                       "groups_found":  1,
+                                       "excluded_path_leaked":  0
+                                   },
+                  "excluded_ext":  {
+                                       "exit_code":  0,
+                                       "wall_seconds":  0.155,
+                                       "groups_found":  2
+                                   },
+                  "wildcard":  {
+                                   "exit_code":  0,
+                                   "wall_seconds":  0.15,
+                                   "groups_found":  2,
+                                   "wildcard_path_leaked":  0
+                               },
+                  "overlapping":  {
+                                      "exit_code":  0,
+                                      "wall_seconds":  0.155,
+                                      "groups_found":  2
+                                  }
+              },
+    "recursive_found_nested":  true,
+    "nonrecursive_only_toplevel":  true,
+    "exclusion_effective":  true,
+    "wildcard_effective":  true
+}

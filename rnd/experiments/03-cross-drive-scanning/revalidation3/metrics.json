@@ -1,0 +1,22 @@
+﻿{
+    "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe \"dup\" \"-d\" \"C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-a\" \"-d\" \"C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-b\" \"-d\" \"C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-c\" \"-m\" \"1\" \"-s\" \"HASH\" \"-t\" \"BLAKE3\" \"-H\" \"-N\" \"-W\" \"-p\" \"C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\raw\\multi-root.json\"",
+    "directories":  [
+                        "C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-a",
+                        "C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-b",
+                        "C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-c"
+                    ],
+    "physical_volume_count":  1,
+    "exit_code":  0,
+    "wall_seconds":  0.133,
+    "groups":  1,
+    "members":  3,
+    "paths":  [
+                  "C:\\dedup-development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-a\\renamed-0.dat",
+                  "C:\\dedup-development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-b\\renamed-1.dat",
+                  "C:\\dedup-development\\experiments\\03-cross-drive-scanning\\revalidation3\\fixture\\root-c\\renamed-2.dat"
+              ],
+    "json_path":  "C:\\Dedup-Development\\experiments\\03-cross-drive-scanning\\revalidation3\\raw\\multi-root.json",
+    "stdout_bytes":  0,
+    "stderr_bytes":  0,
+    "conclusion":  "Three-root duplicate detection verified on generated C: directories. This is not physical cross-volume evidence."
+}

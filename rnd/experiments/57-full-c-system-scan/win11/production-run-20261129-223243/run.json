@@ -1,0 +1,23 @@
+﻿{
+    "host":  "DESKTOP-N7II2M6",
+    "scan_root":  "C:\\",
+    "engine_version":  "czkawka 12.0.2\r\ncommit: unknown\r\ndate:   unknown",
+    "engine_sha256":  "eb7c2009d2dd49cf5202acbd65370caece0a3f819b9515e727cedb1ec088ed1a",
+    "command":  "czkawka_cli.exe dup -d C:\\ -m 1 -s HASH -t BLAKE3 -T 0 -p full-c-pretty.json -N -W",
+    "started_utc":  "2026-11-29T17:02:44.7830906Z",
+    "finished_utc":  "2026-11-29T18:25:49.7425408Z",
+    "duration_seconds":  4985,
+    "engine_exit_code":  null,
+    "status":  "failed_or_incomplete",
+    "error":  "Czkawka exit code ; see stdout.txt/stderr.txt.",
+    "result_bytes":  204207885,
+    "result_sha256":  null,
+    "result_format":  "pretty JSON",
+    "cache_enabled":  true,
+    "cache_directory":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\win11\\production-cache",
+    "threads_requested":  0,
+    "minimum_free_bytes":  2147483648,
+    "system_cpu_metric_method":  "Approximate: delta of summed process CPU time / elapsed / logical processor count",
+    "system_disk_io_metrics":  "Unavailable: Windows performance counters were inaccessible in the preceding run",
+    "engine_pid":  25392
+}

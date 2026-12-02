@@ -1,0 +1,6 @@
+﻿{
+    "run_directory":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\win11\\run-20261129-213948",
+    "sample_seconds":  15,
+    "minimum_free_bytes":  2147483648,
+    "task_name":  "Dedup-FullC-Monitor-20261129-213948"
+}

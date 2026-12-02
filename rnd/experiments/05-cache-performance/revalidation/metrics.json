@@ -1,0 +1,880 @@
+﻿{
+    "experiment":  "05-cache-performance-revalidation",
+    "files":  41,
+    "total_bytes":  12681001,
+    "sha256_ground_truth_groups":  19,
+    "prime":  {
+                  "name":  "prime-cache",
+                  "cache_enabled":  true,
+                  "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\prime-cache.json\"",
+                  "exit_code":  0,
+                  "wall_seconds":  0.216,
+                  "json_valid":  true,
+                  "group_count":  19,
+                  "membership":  [
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                     ],
+                                     [
+                                         "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                     ]
+                                 ],
+                  "cache_files":  [
+                                      {
+                                          "Name":  "cache_duplicates_Blake3_120.bin",
+                                          "Length":  5757
+                                      },
+                                      {
+                                          "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                                          "Length":  5757
+                                      },
+                                      {
+                                          "Name":  "czkawka_cli.log",
+                                          "Length":  0
+                                      }
+                                  ]
+              },
+    "runs":  [
+                 {
+                     "name":  "nocache-1",
+                     "cache_enabled":  false,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -H -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\nocache-1.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.168,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  {
+
+                                     }
+                 },
+                 {
+                     "name":  "warmcache-1",
+                     "cache_enabled":  true,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\warmcache-1.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.169,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  [
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cleaning_timestamps.json",
+                                             "Length":  264
+                                         },
+                                         {
+                                             "Name":  "czkawka_cli.log",
+                                             "Length":  0
+                                         }
+                                     ]
+                 },
+                 {
+                     "name":  "nocache-2",
+                     "cache_enabled":  false,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -H -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\nocache-2.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.15,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  {
+
+                                     }
+                 },
+                 {
+                     "name":  "warmcache-2",
+                     "cache_enabled":  true,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\warmcache-2.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.172,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  [
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cleaning_timestamps.json",
+                                             "Length":  264
+                                         },
+                                         {
+                                             "Name":  "czkawka_cli.log",
+                                             "Length":  0
+                                         }
+                                     ]
+                 },
+                 {
+                     "name":  "nocache-3",
+                     "cache_enabled":  false,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -H -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\nocache-3.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.146,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  {
+
+                                     }
+                 },
+                 {
+                     "name":  "warmcache-3",
+                     "cache_enabled":  true,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\warmcache-3.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.171,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  [
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cleaning_timestamps.json",
+                                             "Length":  264
+                                         },
+                                         {
+                                             "Name":  "czkawka_cli.log",
+                                             "Length":  0
+                                         }
+                                     ]
+                 },
+                 {
+                     "name":  "nocache-4",
+                     "cache_enabled":  false,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -H -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\nocache-4.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.147,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  {
+
+                                     }
+                 },
+                 {
+                     "name":  "warmcache-4",
+                     "cache_enabled":  true,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\warmcache-4.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.168,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  [
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cleaning_timestamps.json",
+                                             "Length":  264
+                                         },
+                                         {
+                                             "Name":  "czkawka_cli.log",
+                                             "Length":  0
+                                         }
+                                     ]
+                 },
+                 {
+                     "name":  "nocache-5",
+                     "cache_enabled":  false,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -H -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\nocache-5.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.151,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  {
+
+                                     }
+                 },
+                 {
+                     "name":  "warmcache-5",
+                     "cache_enabled":  true,
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\05-cache-performance\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\05-cache-performance\\revalidation\\raw\\warmcache-5.json\"",
+                     "exit_code":  0,
+                     "wall_seconds":  0.168,
+                     "json_valid":  true,
+                     "group_count":  19,
+                     "membership":  [
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_1_b.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_99_new.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_2_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_3_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_4_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_5_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_6_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_7_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_8_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_9_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_10_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_11_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_12_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_13_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_14_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_15_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_16_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_17_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_18_b.bin"
+                                        ],
+                                        [
+                                            "c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_a.bin|c:\\dedup-development\\experiments\\05-cache-performance\\data\\pair_19_b.bin"
+                                        ]
+                                    ],
+                     "cache_files":  [
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                                             "Length":  5757
+                                         },
+                                         {
+                                             "Name":  "cleaning_timestamps.json",
+                                             "Length":  264
+                                         },
+                                         {
+                                             "Name":  "czkawka_cli.log",
+                                             "Length":  0
+                                         }
+                                     ]
+                 }
+             ],
+    "all_runs_same_membership":  true,
+    "ground_truth_membership_confirmed":  true,
+    "warm_cache_median_seconds":  0.169,
+    "disabled_cache_median_seconds":  0.15,
+    "note":  "Single-host, small corpus results include OS file cache and process startup; use distributions as directional only."
+}

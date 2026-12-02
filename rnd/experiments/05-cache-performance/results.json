@@ -1,0 +1,80 @@
+﻿{
+    "experiment":  "05-cache-performance",
+    "corpus":  {
+                   "root":  "C:\\Dedup-Development\\experiments\\05-cache-performance\\data",
+                   "files":  40,
+                   "bytes":  12380000
+               },
+    "scans":  {
+                  "cold":  {
+                               "exit_code":  0,
+                               "wall_seconds":  0.263,
+                               "cpu_seconds":  0.047,
+                               "peak_ram_mb":  12.6,
+                               "read_mb":  12.1,
+                               "groups_found":  20
+                           },
+                  "warm1":  {
+                                "exit_code":  0,
+                                "wall_seconds":  0.337,
+                                "cpu_seconds":  0.047,
+                                "peak_ram_mb":  12.7,
+                                "read_mb":  0,
+                                "groups_found":  20
+                            },
+                  "restart":  {
+                                  "exit_code":  0,
+                                  "wall_seconds":  0.279,
+                                  "cpu_seconds":  0.031,
+                                  "peak_ram_mb":  12.6,
+                                  "read_mb":  0,
+                                  "groups_found":  20
+                              },
+                  "nocache":  {
+                                  "exit_code":  0,
+                                  "wall_seconds":  0.238,
+                                  "cpu_seconds":  0.031,
+                                  "peak_ram_mb":  28.7,
+                                  "read_mb":  11.8,
+                                  "groups_found":  20
+                              },
+                  "modified":  {
+                                   "exit_code":  0,
+                                   "wall_seconds":  0.212,
+                                   "cpu_seconds":  0.031,
+                                   "peak_ram_mb":  12.5,
+                                   "read_mb":  0,
+                                   "groups_found":  19,
+                                   "modified_file_still_paired":  false
+                               },
+                  "added":  {
+                                "exit_code":  0,
+                                "wall_seconds":  7.392,
+                                "cpu_seconds":  0.047,
+                                "peak_ram_mb":  14.8,
+                                "read_mb":  0.3,
+                                "groups_found":  19,
+                                "new_file_grouped":  true
+                            }
+              },
+    "cache_speedup_cold_to_warm":  0.78,
+    "cache_files":  [
+                        {
+                            "Name":  "cache_duplicates_Blake3_120.bin",
+                            "Length":  6051,
+                            "LastWriteTimeUtc":  "\/Date(1795956840069)\/"
+                        },
+                        {
+                            "Name":  "cache_duplicates_Blake3_prehash_120.bin",
+                            "Length":  6051,
+                            "LastWriteTimeUtc":  "\/Date(1795956839773)\/"
+                        },
+                        {
+                            "Name":  "cleaning_timestamps.json",
+                            "Length":  264,
+                            "LastWriteTimeUtc":  "\/Date(1795956832079)\/"
+                        }
+                    ],
+    "cache_correct_after_modify":  true,
+    "cache_correct_after_add":  true
+}

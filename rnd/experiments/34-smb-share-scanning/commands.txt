@@ -1,0 +1,40 @@
+Target discovery (read-only):
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=8 innoviztawinserver2016 'cmd /c "net share"'
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=8 innoviztawinserver2016 'cmd /c "dir C:\lan_dest_test"'
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=8 innoviztawinserver2016 'cmd /c "dir C:\lan_dest_test\CHAOS_SUITE /s"'
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016 'cmd /c "dir \\10.10.153.208\aam_test\CHAOS_SUITE\FY25-26"'
+
+Stage and run the already-inspected workspace binary:
+  scp.exe -o BatchMode=yes -o ConnectTimeout=10 .\engine\czkawka_cli.exe innoviztawinserver2016:C:/Windows/Temp/czkawka_cli_dedup_test.exe
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016 'C:\Windows\Temp\czkawka_cli_dedup_test.exe dup -d C:\lan_dest_test\CHAOS_SUITE\FY25-26 -m 1 -s HASH -t BLAKE3 -T 2 -p C:\Windows\Temp\nas-dedup-readonly.json -N -W'
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016 'C:\Windows\Temp\czkawka_cli_dedup_test.exe dup -d C:\lan_dest_test -m 1 -s HASH -t BLAKE3 -T 2 -p C:\Windows\Temp\nas-target-readonly.json -N -W'
+  ssh.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016 'C:\Windows\Temp\czkawka_cli_dedup_test.exe dup -d \\10.10.153.208\aam_test\DedupValidation_Codex_20261129_1918 -m 1 -s HASH -t BLAKE3 -T 2 -p C:\Windows\Temp\nas-dedup-positive.json -N -W'
+
+Generated fixture creation (server-side, only under unique AAM test folder):
+  New-Item -ItemType Directory -Path 'C:\lan_dest_test\DedupValidation_Codex_20261129_1918\A','C:\lan_dest_test\DedupValidation_Codex_20261129_1918\B'
+  fsutil.exe file createnew 'C:\lan_dest_test\DedupValidation_Codex_20261129_1918\A\copy-a.bin' 65536
+  fsutil.exe file createnew 'C:\lan_dest_test\DedupValidation_Codex_20261129_1918\B\copy-b.bin' 65536
+  Get-FileHash 'C:\lan_dest_test\DedupValidation_Codex_20261129_1918\A\copy-a.bin' -Algorithm SHA256
+  Get-FileHash 'C:\lan_dest_test\DedupValidation_Codex_20261129_1918\B\copy-b.bin' -Algorithm SHA256
+
+Scanner (run on Server 2016; read-only scan through the SMB UNC path):
+  C:\Windows\Temp\czkawka_cli_dedup_test.exe dup -d \\10.10.153.208\aam_test\DedupValidation_Codex_20261129_1918 -m 1 -s HASH -t BLAKE3 -T 2 -p C:\Windows\Temp\nas-dedup-positive.json -N -W
+
+Retrieve evidence:
+  scp.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016:C:/Windows/Temp/nas-dedup-readonly.json experiments/34-smb-share-scanning/raw/server2016-chaos-suite.json
+  scp.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016:C:/Windows/Temp/nas-target-readonly.json experiments/34-smb-share-scanning/raw/server2016-aam-test-share.json
+  scp.exe -o BatchMode=yes -o ConnectTimeout=10 innoviztawinserver2016:C:/Windows/Temp/nas-dedup-positive.json experiments/34-smb-share-scanning/raw/server2016-smb-positive.json
+
+Cleanup (after fixture presence checks):
+  Remove-Item -LiteralPath 'C:\lan_dest_test\DedupValidation_Codex_20261129_1918' -Recurse -Force
+  Remove-Item -LiteralPath 'C:\Windows\Temp\czkawka_cli_dedup_test.exe','C:\Windows\Temp\nas-dedup-readonly.json','C:\Windows\Temp\nas-target-readonly.json','C:\Windows\Temp\nas-dedup-positive.json' -Force
+
+Cache audit/cleanup (after user approval, filenames/size/timestamps only):
+  Get-ChildItem -LiteralPath C:\Users\Administrator\AppData\Local\Qarmin\Czkawka\cache | Select-Object Name,Length,LastWriteTime
+  $f=Get-Item -LiteralPath 'C:\Users\Administrator\AppData\Local\Qarmin\Czkawka\cache\cache_duplicates_Blake3_120.bin'
+  if ($f.Name -ne 'cache_duplicates_Blake3_120.bin' -or $f.Length -ne 1) { throw 'Cache file identity differs; refusing cleanup' }
+  Remove-Item -LiteralPath 'C:\Users\Administrator\AppData\Local\Qarmin\Czkawka\cache\cache_duplicates_Blake3_120.bin' -Force
+  Test-Path 'C:\Users\Administrator\AppData\Local\Qarmin\Czkawka\cache\cache_duplicates_Blake3_120.bin'  # false
+  Test-Path 'C:\Users\Administrator\AppData\Local\Qarmin\Czkawka\cache\czkawka_cli.log'  # true; left untouched
+
+No `-D`, `-Q`, or `-y` option was used.

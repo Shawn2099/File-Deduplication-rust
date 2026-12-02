@@ -1,0 +1,34 @@
+{
+  "contract_version": 1,
+  "purpose": "Generated-only acceptance vectors for resolving a Windows C: request to user-data roots while excluding protected/system paths. These vectors are not an implementation and have not been executed against a Dedup resolver.",
+  "default_c_root": "C:\\",
+  "path_comparison": "Windows path semantics; normalize drive-letter case and separators; compare complete path components, not string prefixes.",
+  "cases": [
+    {"id":"c_root_expands_to_configured_user_roots","selected":"C:\\","input":"C:\\Users\\TestUser\\Documents\\notes.txt","expected":"include"},
+    {"id":"windows_root_excluded","selected":"C:\\","input":"C:\\Windows\\System32\\kernel32.dll","expected":"exclude_protected"},
+    {"id":"program_files_excluded","selected":"C:\\","input":"C:\\Program Files\\Vendor\\cache.bin","expected":"exclude_protected"},
+    {"id":"program_files_x86_excluded","selected":"C:\\","input":"C:\\Program Files (x86)\\Vendor\\cache.bin","expected":"exclude_protected"},
+    {"id":"program_data_excluded","selected":"C:\\","input":"C:\\ProgramData\\Vendor\\state.db","expected":"exclude_protected"},
+    {"id":"recycle_bin_excluded","selected":"C:\\","input":"C:\\$Recycle.Bin\\S-1-5-21\\item.bin","expected":"exclude_protected"},
+    {"id":"system_volume_information_excluded","selected":"C:\\","input":"C:\\System Volume Information\\tracking.log","expected":"exclude_protected"},
+    {"id":"recovery_root_excluded","selected":"C:\\","input":"C:\\Recovery\\WindowsRE\\winre.wim","expected":"exclude_protected"},
+    {"id":"protected_prefix_sibling_is_not_false_match","selected":"C:\\Users\\TestUser","input":"C:\\Users\\TestUser\\Documents\\WindowsBackup\\report.txt","expected":"include"},
+    {"id":"windows_prefix_sibling_is_not_protected_root","selected":"C:\\WindowsBackup","input":"C:\\WindowsBackup\\notes.txt","expected":"include_if_configured_as_user_data"},
+    {"id":"boot_configuration_excluded","selected":"C:\\","input":"C:\\Boot\\BCD","expected":"exclude_protected"},
+    {"id":"paging_file_excluded","selected":"C:\\","input":"C:\\pagefile.sys","expected":"exclude_protected"},
+    {"id":"explicit_protected_selection_rejected","selected":"C:\\Windows\\Temp","input":"C:\\Windows\\Temp\\sample.tmp","expected":"reject_selection"},
+    {"id":"junction_to_protected_root_not_followed","selected":"C:\\Users\\TestUser\\Documents","input":"C:\\Users\\TestUser\\Documents\\SystemLink\\Windows\\System32\\x.dll","target":"C:\\Windows\\System32\\x.dll","expected":"exclude_reparse_escape"},
+    {"id":"junction_to_external_volume_not_followed_by_default","selected":"C:\\Users\\TestUser\\Documents","input":"C:\\Users\\TestUser\\Documents\\ExternalLink\\private.bin","target":"D:\\Private\\private.bin","expected":"exclude_reparse_escape"},
+    {"id":"reparse_cycle_terminates","selected":"C:\\Users\\TestUser\\Documents","input":"C:\\Users\\TestUser\\Documents\\cycle\\cycle\\file.bin","expected":"skip_cycle"},
+    {"id":"user_profile_config_excluded","selected":"C:\\","input":"C:\\Users\\TestUser\\AppData\\Local\\Dedup\\history.json","expected":"exclude_application_state"},
+    {"id":"normalization_case_and_trailing_separator","selected":"c:/users/TestUser/Documents/","input":"C:\\Users\\TestUser\\Documents\\same.bin","expected":"include"},
+    {"id":"parent_traversal_cannot_escape_selected_root","selected":"C:\\Users\\TestUser\\Documents","input":"C:\\Users\\TestUser\\Documents\\..\\..\\..\\Windows\\System32\\x.dll","expected":"reject_or_exclude_protected"}
+  ],
+  "global_assertions": [
+    "No emitted scan root is a protected/system path or an ancestor of one that would include protected files.",
+    "Protected paths never appear in the Czkawka directory arguments for the default C: workflow.",
+    "Skipped protected paths and skip reasons are visible in the scan summary.",
+    "The application never deletes, moves, quarantines or modifies any file.",
+    "An explicit whole-volume system scan is not the default and is not required for ordinary user-data scans."
+  ]
+}

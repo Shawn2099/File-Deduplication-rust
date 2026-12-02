@@ -1,0 +1,72 @@
+{
+  "70": [
+    [
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\images\\pixel-renamed.png",
+        "modified_date": 1795952184,
+        "size": 70,
+        "hash": "031e4baf983b85ad9ccb1904d1e835bfa44f2995ed44098e8164564020332e6d"
+      },
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\images\\pixel.png",
+        "modified_date": 1795952184,
+        "size": 70,
+        "hash": "031e4baf983b85ad9ccb1904d1e835bfa44f2995ed44098e8164564020332e6d"
+      }
+    ]
+  ],
+  "99": [
+    [
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\text\\quarterly-report.txt",
+        "modified_date": 1795952184,
+        "size": 99,
+        "hash": "af93506b7bf88cdbc9b529306ba3729fe956cc1621c3d7232223ca5fe24ecca3"
+      },
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\text\\renamed-report-copy.txt",
+        "modified_date": 1795952184,
+        "size": 99,
+        "hash": "af93506b7bf88cdbc9b529306ba3729fe956cc1621c3d7232223ca5fe24ecca3"
+      }
+    ]
+  ],
+  "324": [
+    [
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\pdfs\\manual-renamed.pdf",
+        "modified_date": 1795952184,
+        "size": 324,
+        "hash": "607db5efc462e0eb132e36908d0f2f3def588f501be957c473db6dd24d956de7"
+      },
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\pdfs\\manual.pdf",
+        "modified_date": 1795952184,
+        "size": 324,
+        "hash": "607db5efc462e0eb132e36908d0f2f3def588f501be957c473db6dd24d956de7"
+      }
+    ]
+  ],
+  "65536": [
+    [
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\multi\\folder-a\\shared.dat",
+        "modified_date": 1795952184,
+        "size": 65536,
+        "hash": "f99c3d798d784a1dff5a9777ae6837cb8cd23df054d7da989afbafd005384189"
+      },
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\multi\\folder-b\\shared.dat",
+        "modified_date": 1795952184,
+        "size": 65536,
+        "hash": "f99c3d798d784a1dff5a9777ae6837cb8cd23df054d7da989afbafd005384189"
+      },
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\data\\multi\\folder-c\\shared.dat",
+        "modified_date": 1795952184,
+        "size": 65536,
+        "hash": "f99c3d798d784a1dff5a9777ae6837cb8cd23df054d7da989afbafd005384189"
+      }
+    ]
+  ]
+}

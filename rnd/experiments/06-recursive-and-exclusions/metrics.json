@@ -1,0 +1,81 @@
+﻿{
+    "experiment":  "06-recursive-and-exclusions",
+    "host":  {
+                 "os_caption":  "Microsoft Windows 11 Home",
+                 "os_version":  "10.0.26300",
+                 "os_build":  "26300",
+                 "cpu_name":  "Intel(R) Core(TM) i7-7700 CPU @ 3.60GHz",
+                 "logical_cpus":  8,
+                 "physical_cores":  4,
+                 "ram_gb":  23.9,
+                 "disk_model":  "KINGSTON SA400S37240G",
+                 "disk_media":  "Fixed hard disk media",
+                 "disk_size_gb":  223.6,
+                 "filesystem":  "NTFS",
+                 "powershell":  "5.1.26100.9818",
+                 "czkawka_version":  "czkawka 12.0.2\r\ncommit: unknown\r\ndate:   unknown",
+                 "czkawka_sha256":  "EB7C2009D2DD49CF5202ACBD65370CAECE0A3F819B9515E727CEDB1EC088ED1A"
+             },
+    "measurements":  [
+                         {
+                             "scan":  "recursive",
+                             "wall_s":  0.17,
+                             "cpu_s":  0.031,
+                             "cpu_pct":  2.3,
+                             "peak_ram_mb":  17.5,
+                             "read_mb":  0,
+                             "read_mbps":  0.1,
+                             "exit":  0
+                         },
+                         {
+                             "scan":  "nonrecursive",
+                             "wall_s":  0.112,
+                             "cpu_s":  0.031,
+                             "cpu_pct":  3.5,
+                             "peak_ram_mb":  11.9,
+                             "read_mb":  0,
+                             "read_mbps":  0,
+                             "exit":  0
+                         },
+                         {
+                             "scan":  "excluded_dir",
+                             "wall_s":  0.121,
+                             "cpu_s":  0.031,
+                             "cpu_pct":  3.2,
+                             "peak_ram_mb":  11.9,
+                             "read_mb":  0,
+                             "read_mbps":  0.1,
+                             "exit":  0
+                         },
+                         {
+                             "scan":  "excluded_ext",
+                             "wall_s":  0.155,
+                             "cpu_s":  0.031,
+                             "cpu_pct":  2.5,
+                             "peak_ram_mb":  16.1,
+                             "read_mb":  0,
+                             "read_mbps":  0.1,
+                             "exit":  0
+                         },
+                         {
+                             "scan":  "wildcard",
+                             "wall_s":  0.15,
+                             "cpu_s":  0.031,
+                             "cpu_pct":  2.6,
+                             "peak_ram_mb":  16.1,
+                             "read_mb":  0,
+                             "read_mbps":  0.1,
+                             "exit":  0
+                         },
+                         {
+                             "scan":  "overlapping",
+                             "wall_s":  0.155,
+                             "cpu_s":  0.016,
+                             "cpu_pct":  1.3,
+                             "peak_ram_mb":  16,
+                             "read_mb":  0,
+                             "read_mbps":  0.1,
+                             "exit":  0
+                         }
+                     ]
+}

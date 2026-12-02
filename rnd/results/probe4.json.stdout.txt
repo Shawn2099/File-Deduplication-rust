@@ -1,0 +1,27 @@
+16:52:51.403 [0m[34m[INFO][0m czkawka_core::common::logger: Logging to file "C:\Dedup-Development\logs\_probecache\czkawka_cli.log" and terminal
+16:52:51.405 [0m[34m[INFO][0m czkawka_core::common::logger: Czkawka cli version: 12.0.2(<unknown> O <unknown>), release mode, rust 1.94.1 (2026-03-25), os Windows 10.0.26300 (x86_64 64-bit), 8 cpu/threads, features(0): [], app cpu version: x86-64-v1 (SSE2), os cpu version: x86-64-v3 (AVX2)
+16:52:51.407 [0m[34m[INFO][0m czkawka_core::common::config_cache_path: Config folder set to "C:\Users\malliath\AppData\Roaming\Qarmin\Czkawka\config" and cache folder set to "C:\Dedup-Development\logs\_probecache"
+16:52:51.408 [0m[36m[DEBUG][0m czkawka_core::common::threads: Number of threads set to 0 (0 - means that all available threads will be used(8))
+16:52:51.409 [0m[34m[INFO][0m czkawka_core::tools::duplicate::traits: find_duplicates
+16:52:51.409 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: check_files_size
+16:52:51.409 [0m[36m[DEBUG][0m czkawka_core::common::dir_traversal: run(collecting files/dirs)
+16:52:51.430 [0m[36m[DEBUG][0m czkawka_core::common::dir_traversal: Collected 0 files
+16:52:51.430 [0m[36m[DEBUG][0m czkawka_core::common::dir_traversal: run(collecting files/dirs): Done in 20.98ms
+16:52:51.431 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: check_file_size - filtered hard links in 206.4µs, removed 0 hardlinks (0 -> 0)
+16:52:51.431 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: filter_reference_folders_by_size
+16:52:51.431 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: filter_reference_folders_by_size: Done in 3.60µs
+16:52:51.431 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: check_file_size - after calculating size stats/duplicates, found in 0 groups, 0 files with same size | referenced 0 groups, 0 files
+16:52:51.431 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: check_files_size: Done in 22.25ms
+16:52:51.431 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: check_files_hash
+16:52:51.432 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: prehashing
+16:52:51.432 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: prehashing: Done in 3.70µs
+16:52:51.432 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: full_hashing
+16:52:51.432 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: full_hashing: Done in 5.90µs
+16:52:51.432 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: hash_reference_folders
+16:52:51.432 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: hash_reference_folders: Done in 300.00ns
+16:52:51.433 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::core: check_files_hash: Done in 1.01ms
+16:52:51.433 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::traits: delete_files
+16:52:51.433 [0m[36m[DEBUG][0m czkawka_core::tools::duplicate::traits: delete_files: Done in 4.00µs
+16:52:51.433 [0m[34m[INFO][0m czkawka_core::tools::duplicate::traits: find_duplicates: Done in 24.36ms
+16:52:51.433 [0m[36m[DEBUG][0m czkawka_core::common::traits: save_results_to_file_as_json_pretty
+16:52:51.434 [0m[36m[DEBUG][0m czkawka_core::common::traits: save_results_to_file_as_json_pretty: Done in 397.40µs

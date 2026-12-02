@@ -1,0 +1,127 @@
+﻿[
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\1-a.bin",
+        "size":  1,
+        "sha256":  "a9253dc8529dd214e5f22397888e78d3390daa47593e26f68c18f97fd7a3876b"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\1-b.bin",
+        "size":  1,
+        "sha256":  "a9253dc8529dd214e5f22397888e78d3390daa47593e26f68c18f97fd7a3876b"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8-a.bin",
+        "size":  8,
+        "sha256":  "a9e0b20a9a04525bf9d2c22cc01a6c7fcf442d3bdec634646cd19b9afbe6330f"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8-b.bin",
+        "size":  8,
+        "sha256":  "a9e0b20a9a04525bf9d2c22cc01a6c7fcf442d3bdec634646cd19b9afbe6330f"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8191-a.bin",
+        "size":  8191,
+        "sha256":  "bcfb83c7dc5776dddf7fd9c2554d80decce90b7c67bff8b786604eaa541a2368"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8191-b.bin",
+        "size":  8191,
+        "sha256":  "bcfb83c7dc5776dddf7fd9c2554d80decce90b7c67bff8b786604eaa541a2368"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8192-a.bin",
+        "size":  8192,
+        "sha256":  "5dddcff9205d3ddd939c019bea0e2afc369ef4044017f3dddefbcfe4ae4657d4"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8192-b.bin",
+        "size":  8192,
+        "sha256":  "5dddcff9205d3ddd939c019bea0e2afc369ef4044017f3dddefbcfe4ae4657d4"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8193-a.bin",
+        "size":  8193,
+        "sha256":  "c46dfc481ead13640d94e60ff861e9d6fc07450abad0cce90266443a1fce6667"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\boundaries\\8193-b.bin",
+        "size":  8193,
+        "sha256":  "c46dfc481ead13640d94e60ff861e9d6fc07450abad0cce90266443a1fce6667"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\cachecase\\large-a.bin",
+        "size":  300000,
+        "sha256":  "2b66640ef1c76f081bdf5751c02a91a798b44a839092f9463addbe501a0e7926"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\cachecase\\large-b.bin",
+        "size":  300000,
+        "sha256":  "2b66640ef1c76f081bdf5751c02a91a798b44a839092f9463addbe501a0e7926"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\controls\\same-size-different.bin",
+        "size":  32768,
+        "sha256":  "bd144d611432b6a4291345cac5511d08cae9d65300660c94988eaa78eee5e64a"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\dups\\alpha.bin",
+        "size":  32768,
+        "sha256":  "0ca2e7c42633cd86ffd626c2e43c31621ec2ed5e2766d2a209e65072dca54dde"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\dups\\renamed.copy",
+        "size":  32768,
+        "sha256":  "0ca2e7c42633cd86ffd626c2e43c31621ec2ed5e2766d2a209e65072dca54dde"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\dups\\third.dat",
+        "size":  32768,
+        "sha256":  "0ca2e7c42633cd86ffd626c2e43c31621ec2ed5e2766d2a209e65072dca54dde"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\empty\\zero-a",
+        "size":  0,
+        "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\empty\\zero-b",
+        "size":  0,
+        "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\filters\\keep.bin",
+        "size":  32768,
+        "sha256":  "0ca2e7c42633cd86ffd626c2e43c31621ec2ed5e2766d2a209e65072dca54dde"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\filters\\skip.tmp",
+        "size":  32768,
+        "sha256":  "0ca2e7c42633cd86ffd626c2e43c31621ec2ed5e2766d2a209e65072dca54dde"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\filters\\excluded-dir\\inside.bin",
+        "size":  32768,
+        "sha256":  "0ca2e7c42633cd86ffd626c2e43c31621ec2ed5e2766d2a209e65072dca54dde"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\modified\\v1.dat",
+        "size":  1600,
+        "sha256":  "2120baebf0813488823760ad833861bb4aeacb3c892a0508764156946746593a"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\modified\\v2.dat",
+        "size":  1585,
+        "sha256":  "5608f77ce7c02af22a164e5506cd40bdb7766a77a44b7621c7599125784c2353"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\small\\eight.bin",
+        "size":  8,
+        "sha256":  "0abed4d7d7a78d4b5a98ba375a8375969dc0e25d81e060591d69744aac463a4a"
+    },
+    {
+        "path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\data\\small\\one.bin",
+        "size":  1,
+        "sha256":  "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
+    }
+]

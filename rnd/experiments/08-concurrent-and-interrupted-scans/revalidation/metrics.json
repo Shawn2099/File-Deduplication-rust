@@ -1,0 +1,57 @@
+﻿{
+    "experiment":  "08-concurrent-and-interrupted-scans-revalidation",
+    "files":  144,
+    "total_bytes":  9437184,
+    "parallel_processes":  3,
+    "elapsed_seconds":  0.48,
+    "runs":  [
+                 {
+                     "name":  "parallel-1",
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\08-concurrent-and-interrupted-scans\\revalidation\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\08-concurrent-and-interrupted-scans\\revalidation\\raw\\parallel-1.json\"",
+                     "exit_code":  null,
+                     "json_valid":  true,
+                     "groups":  1,
+                     "member_count":  96,
+                     "stdout_bytes":  237,
+                     "stderr_bytes":  0,
+                     "cache_files":  [
+                                         "cache_duplicates_Blake3_120.bin",
+                                         "cache_duplicates_Blake3_prehash_120.bin",
+                                         "czkawka_cli.log"
+                                     ]
+                 },
+                 {
+                     "name":  "parallel-2",
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\08-concurrent-and-interrupted-scans\\revalidation\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\08-concurrent-and-interrupted-scans\\revalidation\\raw\\parallel-2.json\"",
+                     "exit_code":  null,
+                     "json_valid":  true,
+                     "groups":  1,
+                     "member_count":  96,
+                     "stdout_bytes":  237,
+                     "stderr_bytes":  0,
+                     "cache_files":  [
+                                         "cache_duplicates_Blake3_120.bin",
+                                         "cache_duplicates_Blake3_prehash_120.bin",
+                                         "czkawka_cli.log"
+                                     ]
+                 },
+                 {
+                     "name":  "parallel-3",
+                     "command":  "C:\\Dedup-Development\\engine\\czkawka_cli.exe dup -d \"C:\\Dedup-Development\\experiments\\08-concurrent-and-interrupted-scans\\revalidation\\data\" -m 1 -s HASH -t BLAKE3 -T 2 -u -N -W -p \"C:\\Dedup-Development\\experiments\\08-concurrent-and-interrupted-scans\\revalidation\\raw\\parallel-3.json\"",
+                     "exit_code":  null,
+                     "json_valid":  true,
+                     "groups":  1,
+                     "member_count":  96,
+                     "stdout_bytes":  237,
+                     "stderr_bytes":  0,
+                     "cache_files":  [
+                                         "cache_duplicates_Blake3_120.bin",
+                                         "cache_duplicates_Blake3_prehash_120.bin",
+                                         "czkawka_cli.log"
+                                     ]
+                 }
+             ],
+    "all_outputs_complete_and_parseable":  false,
+    "same_membership_counts":  true,
+    "interruption_evidence":  "See ../11-flag-correctness/interrupt-probe.json: terminated live process, no JSON artifact at 150 ms."
+}

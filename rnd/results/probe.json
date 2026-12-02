@@ -1,0 +1,18 @@
+{
+  "21": [
+    [
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\_probe\\a.txt",
+        "modified_date": 1795951082,
+        "size": 21,
+        "hash": "576cb287e7770cd03a95e37a1435ac848af8d10001b2f3cd77dba97bcd5d950c"
+      },
+      {
+        "path": "C:\\dedup-development\\experiments\\01-basic-detection\\_probe\\b.txt",
+        "modified_date": 1795951082,
+        "size": 21,
+        "hash": "576cb287e7770cd03a95e37a1435ac848af8d10001b2f3cd77dba97bcd5d950c"
+      }
+    ]
+  ]
+}

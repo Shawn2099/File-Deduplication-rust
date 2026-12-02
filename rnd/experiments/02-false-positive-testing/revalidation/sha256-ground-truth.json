@@ -1,0 +1,52 @@
+﻿[
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\emp\\empty.json",
+        "size":  0,
+        "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\emp\\empty.txt",
+        "size":  0,
+        "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\ext\\dup.bin",
+        "size":  4096,
+        "sha256":  "d0a342a669ffc310428a3e3c3154f92cb96ce6705c6b9e9dc631ab2891197f65"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\ext\\same-content.json",
+        "size":  4096,
+        "sha256":  "d0a342a669ffc310428a3e3c3154f92cb96ce6705c6b9e9dc631ab2891197f65"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\ext\\same-content.txt",
+        "size":  4096,
+        "sha256":  "d0a342a669ffc310428a3e3c3154f92cb96ce6705c6b9e9dc631ab2891197f65"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\fp-only\\unique.bin",
+        "size":  4096,
+        "sha256":  "bc8181ac2f52629045594d1ffce6946c6720bd41b90e4cfb41e8c8e0a6d60797"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\fpo\\dir-a\\report.txt",
+        "size":  33,
+        "sha256":  "7ee83101dc84a574fc5e61b762290694bd391abf9678a6d138aa3d8006075614"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\fpo\\dir-b\\report.txt",
+        "size":  33,
+        "sha256":  "0d7e30982034834658fe8f15d5bc0c55c296272e1d49eb4fce70c91756ab6200"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\fpo\\dir-c\\notes.md",
+        "size":  36,
+        "sha256":  "6ed7176116b1a94abd1822371603dd134beb9d407d83922b425d1000bf9ab27c"
+    },
+    {
+        "path":  "c:\\dedup-development\\experiments\\02-false-positive-testing\\data\\fpo\\dir-c\\notes.txt",
+        "size":  35,
+        "sha256":  "8144278acee0fa29063bab13e7bf63f032bf7051b211cbbb716c217a9eaee161"
+    }
+]

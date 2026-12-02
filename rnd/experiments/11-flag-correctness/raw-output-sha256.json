@@ -1,0 +1,318 @@
+﻿[
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-BLAKE3.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-BLAKE3.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-BLAKE3.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-CRC32.json",
+        "Hash":  "F1CA972EF320475D32D3B20D098085ADD3975B6899F6B1098C25D112C0309220"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-CRC32.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-CRC32.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-invalid.stderr.txt",
+        "Hash":  "A31CE48304D1BAD3B8AF60C72B809352F0B0F5D73A7EB18A33C4D197E9B2AD80"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-invalid.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-XXH3.json",
+        "Hash":  "778289646910F009478A14368DC40647F30D859A1B701169D29EB41A713DED83"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-XXH3.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\algorithm-XXH3.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\allow-extension.json",
+        "Hash":  "3629BA95CAEDFE740F04DDB9B932E7E7933A1CCDE623CA6B96C39C03187A4DBE"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\allow-extension.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\allow-extension.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-disabled.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-disabled.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-disabled.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-first.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-first.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-first.stdout.txt",
+        "Hash":  "51157F2E87E340562F40EC7CA1EC32D6A93996D283FE02D5CE59FFD568013423"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-reuse.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-reuse.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\cache-reuse.stdout.txt",
+        "Hash":  "8E36E08998672C30A948158DD2B760E03953C1B4B8CF8468E9475E02B11840EE"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exclude-dir.json",
+        "Hash":  "6D8BA52D4F9AEDDEDF60DAEB82ACEFB12A69BA55A08F63B771F7743962A12A89"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exclude-dir.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exclude-dir.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exclude-extension.json",
+        "Hash":  "64A3F82E23F3822C54BCA495B0C00ACDAEC90736FC918F940D35070065E05356"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exclude-extension.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exclude-extension.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exit-found-ignore.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exit-found-ignore.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exit-found-ignore.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exit-found.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exit-found.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\exit-found.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\json-and-console.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\json-and-console.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\json-and-console.stdout.txt",
+        "Hash":  "7F48DAF042696F175205E9688020C1DDED4FB16601DF2FAB79055AE3F357287C"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\json-only.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\json-only.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\json-only.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\link-allow-hardlinks.json",
+        "Hash":  "D307F9E7E33262F6B686D15B9C7828C133591B8F38D44176101060CA2851CCE9"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\link-allow-hardlinks.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\link-allow-hardlinks.stdout.txt",
+        "Hash":  "6382F3ADED4A84548C8B1BA3AB61789804B6F169773FC43D5E204ACF090FDD82"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\link-default.json",
+        "Hash":  "D307F9E7E33262F6B686D15B9C7828C133591B8F38D44176101060CA2851CCE9"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\link-default.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\link-default.stdout.txt",
+        "Hash":  "4150EEFEDBDA0A6A9242A2DBBF85D8345311D6D59D9D4930F812641C8719659C"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-0.stderr.txt",
+        "Hash":  "96BC78C635D075946D8273DADA8CA23C87E8836E3AB25E58C21FEB4C4E2E994E"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-0.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-1.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-1.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-1.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8.json",
+        "Hash":  "D222F54D6B9053395C980A334C18ACEE2EE158D07F3D804A6E29281845B2EE5A"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8191.json",
+        "Hash":  "C1578D0727EFE8F2F0AEEC9B8A64D40DC6BB14E77E12580132421C8D0C8AF557"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8191.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8191.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8192.json",
+        "Hash":  "3400FC019C21CAAE083E7457189F0D5BC2A19EB6FE181016CA894D588C27A41D"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8192.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8192.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8193.json",
+        "Hash":  "5782E2DD35FC701882EDE36C66C6801B0EF741E83978BAD15BBE9DA113F3FFD5"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8193.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-8193.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-9.json",
+        "Hash":  "C1578D0727EFE8F2F0AEEC9B8A64D40DC6BB14E77E12580132421C8D0C8AF557"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-9.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\minimum-9.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-0.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-0.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-0.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-1.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-1.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-1.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-2.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-2.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-2.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-8.json",
+        "Hash":  "7D9D3047505F1D3ABDC36FA82EFA25E2C4813A8E2E5E6151C1B15D6609155E75"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-8.stderr.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+        "Path":  "C:\\Dedup-Development\\experiments\\11-flag-correctness\\raw\\threads-8.stdout.txt",
+        "Hash":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    }
+]
