@@ -1,0 +1,11 @@
+[package]
+name = "licensing"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+domain.workspace = true
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+serde_json.workspace = true
+sha2 = "0.10"
+hex = "0.4"

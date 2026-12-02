@@ -39,3 +39,7 @@ full-c-pretty.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Frontend
+ui/node_modules/
+ui/dist/

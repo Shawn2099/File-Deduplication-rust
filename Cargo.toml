@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/domain",
+    "crates/core-engine",
+    "crates/licensing",
+    "crates/reporting",
+    "crates/keygen-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Innovizta Technologies"]
+license = "PROPRIETARY"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+domain = { path = "crates/domain" }
+core-engine = { path = "crates/core-engine" }
+licensing = { path = "crates/licensing" }
+reporting = { path = "crates/reporting" }

@@ -1,0 +1,9 @@
+[package]
+name = "reporting"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+domain.workspace = true
+rust_xlsxwriter = "0.80"
+zip = "2.2"

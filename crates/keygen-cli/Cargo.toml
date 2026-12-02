@@ -1,0 +1,11 @@
+[package]
+name = "keygen-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+domain.workspace = true
+licensing.workspace = true
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+hex = "0.4"
+serde_json.workspace = true
