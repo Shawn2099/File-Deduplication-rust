@@ -1,7 +1,0 @@
-﻿{
-    "run_directory":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\win11\\production-run-20261129-223243",
-    "cache_directory":  "C:\\Dedup-Development\\experiments\\57-full-c-system-scan\\win11\\production-cache",
-    "task_name":  "Dedup-FullC-Production-20261129-223243",
-    "sample_seconds":  15,
-    "minimum_free_bytes":  2147483648
-}

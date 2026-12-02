@@ -1,3 +1,0 @@
-﻿Hardlink creation failed: Access denied.
-Symbolic link creation failed: Administrator privilege required.
-No D: volume exists in the execution environment.

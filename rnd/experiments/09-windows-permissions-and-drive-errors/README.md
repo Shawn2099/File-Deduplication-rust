@@ -1,5 +1,0 @@
-# Experiment 09 — Missing roots, output errors, and permissions
-
-Only generated test paths were scanned. A nonexistent scan root returned exit 0 and an empty JSON object while stdout included a critical error and warning. A result path whose parent directory did not exist also returned exit 0, created no JSON, and wrote an error to stderr. Thus exit 0 is not sufficient evidence of a successful scan; require existing scan roots, precreated output directories, process completion, and valid fresh JSON.
-
-An explicit deny ACL on a generated test folder did not prevent reads in this process context, so an actual access-denied traversal was not proved. The saved outcome is `deny rule applied but read remained possible`; the generated folder ACL was restored and its file was readable afterwards. See `revalidation4/metrics.json` and `revalidation4/raw/`. `revalidation2/first-pass-serialization-bug.json` is a preserved but invalid first-pass summary containing serialized PowerShell stream objects; use the corrected compact metrics in `revalidation4/`.

@@ -1,8 +1,0 @@
-﻿{
-    "experiment":  "09-windows-permissions-and-drive-errors-revalidation",
-    "safe_generated_roots_only":  true,
-    "runs":  [
-
-             ],
-    "note":  "No original folder ACLs changed. A true Access Denied ACL case was not attempted in this run; D: was not used as a scan root because it is unavailable/inaccessible in this workspace."
-}
