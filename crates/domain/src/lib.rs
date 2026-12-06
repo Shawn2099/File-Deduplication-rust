@@ -1,9 +1,13 @@
 //! Shared domain models, error types, and decoupled service traits for ClearVault CA.
 //!
 //! This crate has zero dependencies on UI frameworks, Tauri, or specific scan/export engines.
+//! Every type that crosses the IPC boundary is mirrored in `ui/src/types/domain.ts`
+//! (snake_case JSON), following the backend contract in `docs/plan/IMPLEMENTATION_PLAN.md`
+//! section 5.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::cmp::Ordering as CmpOrdering;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use thiserror::Error;
@@ -26,30 +30,28 @@ pub enum DomainError {
 
 pub type DomainResult<T> = Result<T, DomainError>;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+/// Scan performance setting (PRD Settings). Maps to the scan thread-pool size in Phase 1
+/// (plan section 4.3 item 5); it never affects caching.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ScanPerformance {
+    Low,
+    #[default]
     Balanced,
-    Fast,
-    LowImpact,
+    High,
 }
 
-impl Default for ScanPerformance {
-    fn default() -> Self {
-        Self::Balanced
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum AppearanceMode {
+    #[default]
     Light,
-}
-
-impl Default for AppearanceMode {
-    fn default() -> Self {
-        Self::Light
-    }
+    Dark,
+    System,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,15 +75,76 @@ impl Default for AppSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DriveInfo {
-    pub path: PathBuf,
-    pub label: String,
-    pub is_system_drive: bool,
-    pub is_removable: bool,
-    pub total_bytes: u64,
-    pub available_bytes: u64,
+// ---------------------------------------------------------------------------
+// Drives and locations (IPC: list_drives, check_locations, get_default_exclusions)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DriveKind {
+    Internal,
+    Removable,
+    Network,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DriveInfo {
+    pub id: String,
+    pub root: PathBuf,
+    pub label: String,
+    pub kind: DriveKind,
+    pub available: bool,
+    pub preselected: bool,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LocationStatus {
+    Ok,
+    Protected,
+    Unreadable,
+    Missing,
+    Cloud,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LocationCheck {
+    pub path: PathBuf,
+    pub status: LocationStatus,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DefaultExclusion {
+    pub path: PathBuf,
+    pub reason: String,
+}
+
+// ---------------------------------------------------------------------------
+// App state (IPC: get_app_state)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LaunchScreen {
+    TrialWelcome,
+    TrialExhausted,
+    SelectLocations,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AppState {
+    pub licence: LicenseState,
+    pub has_previous_scan: bool,
+    pub scan_running: bool,
+    pub launch_screen: LaunchScreen,
+}
+
+// ---------------------------------------------------------------------------
+// Scanning (IPC: start_scan, cancel_scan, events scan-progress / scan-finished)
+// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanConfig {
@@ -91,26 +154,61 @@ pub struct ScanConfig {
     pub performance: ScanPerformance,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Coarse scan stage shown to the user. No percentage in V1 (plan section 5).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ScanStage {
-    Preparing,
-    CollectingFiles,
-    GroupingBySize,
-    HashingPrecheck,
-    HashingFullContent,
-    Finalizing,
+    Collecting,
+    Comparing,
+    Finalising,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Progress reported by a [`DuplicateScanner`] while it runs.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ScanProgress {
     pub stage: ScanStage,
-    pub files_discovered: u64,
+    /// Items processed within the current stage (files found while collecting,
+    /// files hashed while comparing).
     pub files_processed: u64,
-    pub current_path: Option<PathBuf>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScanStarted {
+    pub scan_id: String,
+}
+
+/// Payload of the `scan-progress` event.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScanProgressEvent {
+    pub scan_id: String,
+    pub stage: ScanStage,
+    pub files_processed: u64,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ScanOutcome {
+    Completed,
+    Cancelled,
+    Failed,
+}
+
+/// Payload of the `scan-finished` event.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScanFinishedEvent {
+    pub scan_id: String,
+    pub outcome: ScanOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub has_duplicates: bool,
+}
+
+// ---------------------------------------------------------------------------
+// Scan results (engine output and stored snapshot)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DuplicateFile {
     pub path: PathBuf,
     pub file_name: String,
@@ -119,18 +217,185 @@ pub struct DuplicateFile {
     pub modified_timestamp: Option<i64>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DuplicateGroup {
     pub id: String,
+    /// Display name: the first file name A–Z (case-insensitive) among the copies.
     pub file_name: String,
+    /// Size of one copy.
     pub file_size_bytes: u64,
-    pub recoverable_bytes: u64,
+    /// Space used by extra copies in this group: size × (copies − 1).
+    pub extra_copies_bytes: u64,
+    /// Copies sorted by full path A–Z (case-insensitive).
     pub files: Vec<DuplicateFile>,
 }
 
+impl DuplicateGroup {
+    /// Builds a group with the plan section 2 definitions: files sorted by full path,
+    /// display name chosen A–Z among the copies, extra-copies bytes derived from the count.
+    pub fn new(id: impl Into<String>, file_size_bytes: u64, mut files: Vec<DuplicateFile>) -> Self {
+        files.sort_by(|a, b| cmp_path_ci(&a.path, &b.path));
+        let file_name = display_name(&files);
+        let extra_copies_bytes = file_size_bytes.saturating_mul(extra_copies_of(files.len()));
+        Self {
+            id: id.into(),
+            file_name,
+            file_size_bytes,
+            extra_copies_bytes,
+            files,
+        }
+    }
+
+    pub fn copies(&self) -> usize {
+        self.files.len()
+    }
+
+    /// Copies beyond the first one: copies − 1.
+    pub fn extra_copies(&self) -> u64 {
+        extra_copies_of(self.files.len())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScanResult {
+    pub scan_id: String,
+    pub completed_at_utc: String,
+    pub scanned_roots: Vec<PathBuf>,
+    /// Number of files the engine examined (see the engine adapter for how it is measured).
+    pub total_files_scanned: u64,
+    /// "Files with Duplicates": number of groups.
+    pub total_groups: usize,
+    /// "Extra Copies Found": Σ(copies − 1).
+    pub extra_copies: u64,
+    /// "Space Used by Extra Copies": Σ size × (copies − 1).
+    pub extra_copies_bytes: u64,
+    /// True when the trial limit removed groups from this result.
+    pub trial_limited: bool,
+    pub groups: Vec<DuplicateGroup>,
+}
+
+/// Summary totals derived from a set of groups (plan section 2 definitions).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GroupTotals {
+    pub total_groups: usize,
+    pub extra_copies: u64,
+    pub extra_copies_bytes: u64,
+}
+
+pub fn group_totals(groups: &[DuplicateGroup]) -> GroupTotals {
+    groups
+        .iter()
+        .fold(GroupTotals::default(), |acc, g| GroupTotals {
+            total_groups: acc.total_groups + 1,
+            extra_copies: acc.extra_copies.saturating_add(g.extra_copies()),
+            extra_copies_bytes: acc
+                .extra_copies_bytes
+                .saturating_add(g.file_size_bytes.saturating_mul(g.extra_copies())),
+        })
+}
+
+/// Orders groups by display name A–Z (case-insensitive), then by size, then by id.
+pub fn cmp_groups_by_name(a: &DuplicateGroup, b: &DuplicateGroup) -> CmpOrdering {
+    cmp_str_ci(&a.file_name, &b.file_name)
+        .then(a.file_size_bytes.cmp(&b.file_size_bytes))
+        .then_with(|| a.id.cmp(&b.id))
+}
+
+/// Applies the trial cut (plan section 2): sorts groups by display name A–Z, keeps the
+/// first `max_groups`, recomputes the summary totals from the kept groups and sets
+/// `trial_limited` when anything was removed.
+pub fn apply_trial_limit(mut result: ScanResult, max_groups: usize) -> ScanResult {
+    result.groups.sort_by(cmp_groups_by_name);
+    let cut = result.groups.len() > max_groups;
+    result.groups.truncate(max_groups);
+    let totals = group_totals(&result.groups);
+    result.total_groups = totals.total_groups;
+    result.extra_copies = totals.extra_copies;
+    result.extra_copies_bytes = totals.extra_copies_bytes;
+    result.trial_limited = result.trial_limited || cut;
+    result
+}
+
+fn extra_copies_of(copies: usize) -> u64 {
+    (copies as u64).saturating_sub(1)
+}
+
+fn display_name(files: &[DuplicateFile]) -> String {
+    files
+        .iter()
+        .map(|f| f.file_name.as_str())
+        .min_by(|a, b| cmp_str_ci(a, b))
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Case-insensitive comparison with an exact-match tie-break so the order is total.
+fn cmp_str_ci(a: &str, b: &str) -> CmpOrdering {
+    a.to_lowercase()
+        .cmp(&b.to_lowercase())
+        .then_with(|| a.cmp(b))
+}
+
+fn cmp_path_ci(a: &Path, b: &Path) -> CmpOrdering {
+    cmp_str_ci(&a.to_string_lossy(), &b.to_string_lossy())
+}
+
+// ---------------------------------------------------------------------------
+// Results queries (IPC: get_result_summary, get_filter_options, query_groups)
+// ---------------------------------------------------------------------------
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
+pub enum ResultSource {
+    Current,
+    Previous,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct SkippedSummary {
+    pub count: u64,
+    pub examples: Vec<String>,
+}
+
+/// Output of `get_result_summary`. Field names follow the IPC contract (`groups`,
+/// `extra_bytes`), which shortens the `ScanResult` names.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ResultSummary {
+    pub scanned_at_utc: String,
+    pub roots: Vec<PathBuf>,
+    pub groups: u64,
+    pub extra_copies: u64,
+    pub extra_bytes: u64,
+    pub trial_limited: bool,
+    pub skipped: SkippedSummary,
+    pub changed_during_scan: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct FilterOptions {
+    pub extensions: Vec<String>,
+    pub drives: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum SizeFilter {
+    #[default]
+    #[serde(rename = "any")]
+    Any,
+    #[serde(rename = "lt1mb")]
+    Lt1Mb,
+    #[serde(rename = "1to100mb")]
+    From1MbTo100Mb,
+    #[serde(rename = "100mbto1gb")]
+    From100MbTo1Gb,
+    #[serde(rename = "gt1gb")]
+    Gt1Gb,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum SortBy {
+    #[default]
     FileNameAsc,
     FileNameDesc,
     SizeDesc,
@@ -139,24 +404,45 @@ pub enum SortBy {
     CopiesAsc,
 }
 
-impl Default for SortBy {
-    fn default() -> Self {
-        Self::FileNameAsc
-    }
+/// Input of `query_groups`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GroupQuery {
+    pub source: ResultSource,
+    pub search: String,
+    pub extensions: Vec<String>,
+    pub drives: Vec<String>,
+    pub size: SizeFilter,
+    pub sort: SortBy,
+    pub offset: u64,
+    pub limit: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ScanResult {
-    pub scan_id: String,
-    pub completed_at_utc: String,
-    pub scanned_roots: Vec<PathBuf>,
-    pub total_files_scanned: u64,
-    pub total_groups: usize,
-    pub total_duplicate_files: usize,
-    pub total_recoverable_bytes: u64,
-    pub is_trial_truncated: bool,
-    pub groups: Vec<DuplicateGroup>,
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FileRow {
+    pub id: String,
+    pub path: PathBuf,
+    pub file_name: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GroupRow {
+    pub id: String,
+    pub name: String,
+    pub size_bytes: u64,
+    pub copies: u64,
+    pub files: Vec<FileRow>,
+}
+
+/// Output of `query_groups`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GroupPage {
+    pub total_matching: u64,
+    pub groups: Vec<GroupRow>,
+}
+
+// ---------------------------------------------------------------------------
+// Licensing
+// ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -202,6 +488,10 @@ pub enum ReportFormat {
     Excel,
 }
 
+// ---------------------------------------------------------------------------
+// Service traits
+// ---------------------------------------------------------------------------
+
 /// Decoupled duplicate scanning engine contract.
 pub trait DuplicateScanner: Send + Sync {
     fn list_drives(&self) -> DomainResult<Vec<DriveInfo>>;
@@ -240,8 +530,242 @@ pub trait ReportExporter: Send + Sync {
     ) -> DomainResult<()>;
 }
 
-/// Decoupled atomic persistence for Previous Scan Results.
+/// Decoupled atomic persistence for the last completed scan (Previous Scan Results).
+/// Phase 1 plugs in the SQLite snapshot store behind this trait.
 pub trait ScanHistoryStore: Send + Sync {
     fn load_latest(&self) -> DomainResult<Option<ScanResult>>;
+    /// Replaces the stored snapshot atomically; a failed save keeps the old one.
     fn save_latest(&self, result: &ScanResult) -> DomainResult<()>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(path: &str, size: u64) -> DuplicateFile {
+        let p = PathBuf::from(path);
+        DuplicateFile {
+            file_name: p.file_name().unwrap().to_string_lossy().into_owned(),
+            extension: p
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default(),
+            path: p,
+            size_bytes: size,
+            modified_timestamp: None,
+        }
+    }
+
+    fn group(id: &str, size: u64, paths: &[&str]) -> DuplicateGroup {
+        DuplicateGroup::new(id, size, paths.iter().map(|p| file(p, size)).collect())
+    }
+
+    fn result(groups: Vec<DuplicateGroup>) -> ScanResult {
+        let totals = group_totals(&groups);
+        ScanResult {
+            scan_id: "scan-1".into(),
+            completed_at_utc: "2026-12-06T00:00:00Z".into(),
+            scanned_roots: vec![PathBuf::from(r"D:\")],
+            total_files_scanned: 100,
+            total_groups: totals.total_groups,
+            extra_copies: totals.extra_copies,
+            extra_copies_bytes: totals.extra_copies_bytes,
+            trial_limited: false,
+            groups,
+        }
+    }
+
+    #[test]
+    fn group_display_name_is_first_name_case_insensitive_and_files_sorted_by_path() {
+        let g = group(
+            "g1",
+            10,
+            &[r"C:\a\zeta.txt", r"C:\z\Alpha.txt", r"C:\B\beta.txt"],
+        );
+        assert_eq!(g.file_name, "Alpha.txt");
+        let paths: Vec<_> = g.files.iter().map(|f| f.path.clone()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                PathBuf::from(r"C:\a\zeta.txt"),
+                PathBuf::from(r"C:\B\beta.txt"),
+                PathBuf::from(r"C:\z\Alpha.txt"),
+            ]
+        );
+    }
+
+    #[test]
+    fn extra_copies_maths_for_group_of_three() {
+        let g = group("g1", 1000, &[r"C:\a.bin", r"C:\b.bin", r"C:\c.bin"]);
+        assert_eq!(g.copies(), 3);
+        assert_eq!(g.extra_copies(), 2);
+        assert_eq!(g.extra_copies_bytes, 2000);
+        let totals = group_totals(&[g]);
+        assert_eq!(
+            totals,
+            GroupTotals {
+                total_groups: 1,
+                extra_copies: 2,
+                extra_copies_bytes: 2000
+            }
+        );
+    }
+
+    #[test]
+    fn trial_limit_keeps_first_groups_a_to_z_and_recomputes_totals() {
+        let groups = vec![
+            group("g1", 100, &[r"C:\x\delta.txt", r"C:\y\delta.txt"]),
+            group(
+                "g2",
+                10,
+                &[r"C:\x\Bravo.txt", r"C:\y\bravo.txt", r"C:\z\b.txt"],
+            ),
+            group("g3", 5, &[r"C:\x\alpha.txt", r"C:\y\alpha.txt"]),
+            group("g4", 7, &[r"C:\x\charlie.txt", r"C:\y\charlie.txt"]),
+        ];
+        let limited = apply_trial_limit(result(groups), 2);
+
+        let names: Vec<_> = limited
+            .groups
+            .iter()
+            .map(|g| g.file_name.as_str())
+            .collect();
+        assert_eq!(names, vec!["alpha.txt", "b.txt"]);
+        assert!(limited.trial_limited);
+        assert_eq!(limited.total_groups, 2);
+        // alpha: 1 extra × 5; b.txt group: 2 extra × 10.
+        assert_eq!(limited.extra_copies, 3);
+        assert_eq!(limited.extra_copies_bytes, 5 + 20);
+        assert_eq!(limited.total_files_scanned, 100);
+    }
+
+    #[test]
+    fn trial_limit_ties_break_on_size_then_id() {
+        let groups = vec![
+            group("g3", 20, &[r"C:\a\same.txt", r"C:\b\same.txt"]),
+            group("g2", 10, &[r"C:\c\same.txt", r"C:\d\same.txt"]),
+            group("g1", 20, &[r"C:\e\same.txt", r"C:\f\same.txt"]),
+        ];
+        let limited = apply_trial_limit(result(groups), 10);
+        let ids: Vec<_> = limited.groups.iter().map(|g| g.id.as_str()).collect();
+        assert_eq!(ids, vec!["g2", "g1", "g3"]);
+        assert!(!limited.trial_limited);
+    }
+
+    #[test]
+    fn trial_limit_not_flagged_when_nothing_cut() {
+        let groups = vec![group("g1", 4, &[r"C:\a.txt", r"C:\b.txt"])];
+        let limited = apply_trial_limit(result(groups), 50);
+        assert!(!limited.trial_limited);
+        assert_eq!(limited.total_groups, 1);
+        assert_eq!(limited.extra_copies, 1);
+        assert_eq!(limited.extra_copies_bytes, 4);
+
+        let empty = apply_trial_limit(result(vec![]), 50);
+        assert!(!empty.trial_limited);
+        assert_eq!(empty.total_groups, 0);
+    }
+
+    fn json<T: Serialize>(v: T) -> String {
+        serde_json::to_string(&v).unwrap()
+    }
+
+    #[test]
+    fn enums_serialize_to_contract_strings() {
+        assert_eq!(json(ScanPerformance::Low), r#""low""#);
+        assert_eq!(json(ScanPerformance::Balanced), r#""balanced""#);
+        assert_eq!(json(ScanPerformance::High), r#""high""#);
+        assert_eq!(ScanPerformance::default(), ScanPerformance::Balanced);
+
+        assert_eq!(json(AppearanceMode::Light), r#""light""#);
+        assert_eq!(json(AppearanceMode::Dark), r#""dark""#);
+        assert_eq!(json(AppearanceMode::System), r#""system""#);
+        assert_eq!(AppearanceMode::default(), AppearanceMode::Light);
+
+        assert_eq!(json(DriveKind::Internal), r#""internal""#);
+        assert_eq!(json(DriveKind::Removable), r#""removable""#);
+        assert_eq!(json(DriveKind::Network), r#""network""#);
+
+        assert_eq!(json(LocationStatus::Ok), r#""ok""#);
+        assert_eq!(json(LocationStatus::Protected), r#""protected""#);
+        assert_eq!(json(LocationStatus::Unreadable), r#""unreadable""#);
+        assert_eq!(json(LocationStatus::Missing), r#""missing""#);
+        assert_eq!(json(LocationStatus::Cloud), r#""cloud""#);
+
+        assert_eq!(json(LaunchScreen::TrialWelcome), r#""trial_welcome""#);
+        assert_eq!(json(LaunchScreen::TrialExhausted), r#""trial_exhausted""#);
+        assert_eq!(json(LaunchScreen::SelectLocations), r#""select_locations""#);
+
+        assert_eq!(json(ScanStage::Collecting), r#""collecting""#);
+        assert_eq!(json(ScanStage::Comparing), r#""comparing""#);
+        assert_eq!(json(ScanStage::Finalising), r#""finalising""#);
+
+        assert_eq!(json(ScanOutcome::Completed), r#""completed""#);
+        assert_eq!(json(ScanOutcome::Cancelled), r#""cancelled""#);
+        assert_eq!(json(ScanOutcome::Failed), r#""failed""#);
+
+        assert_eq!(json(ResultSource::Current), r#""current""#);
+        assert_eq!(json(ResultSource::Previous), r#""previous""#);
+
+        assert_eq!(json(SizeFilter::Any), r#""any""#);
+        assert_eq!(json(SizeFilter::Lt1Mb), r#""lt1mb""#);
+        assert_eq!(json(SizeFilter::From1MbTo100Mb), r#""1to100mb""#);
+        assert_eq!(json(SizeFilter::From100MbTo1Gb), r#""100mbto1gb""#);
+        assert_eq!(json(SizeFilter::Gt1Gb), r#""gt1gb""#);
+
+        assert_eq!(json(SortBy::FileNameAsc), r#""file_name_asc""#);
+        assert_eq!(json(SortBy::CopiesAsc), r#""copies_asc""#);
+
+        assert_eq!(json(ReportFormat::Excel), r#""excel""#);
+        assert_eq!(json(ReportFormat::Pdf), r#""pdf""#);
+    }
+
+    #[test]
+    fn scan_finished_reason_is_optional() {
+        let ev = ScanFinishedEvent {
+            scan_id: "s".into(),
+            outcome: ScanOutcome::Completed,
+            reason: None,
+            has_duplicates: true,
+        };
+        assert_eq!(
+            json(&ev),
+            r#"{"scan_id":"s","outcome":"completed","has_duplicates":true}"#
+        );
+        let back: ScanFinishedEvent =
+            serde_json::from_str(r#"{"scan_id":"s","outcome":"failed","has_duplicates":false}"#)
+                .unwrap();
+        assert_eq!(back.reason, None);
+        assert_eq!(back.outcome, ScanOutcome::Failed);
+    }
+
+    #[test]
+    fn drive_info_serializes_with_contract_fields() {
+        let d = DriveInfo {
+            id: "C".into(),
+            root: PathBuf::from(r"C:\"),
+            label: "Local Disk".into(),
+            kind: DriveKind::Internal,
+            available: true,
+            preselected: true,
+            total_bytes: 10,
+            free_bytes: 5,
+        };
+        let v: serde_json::Value = serde_json::to_value(&d).unwrap();
+        let mut keys: Vec<_> = v.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        assert_eq!(
+            keys,
+            vec![
+                "available",
+                "free_bytes",
+                "id",
+                "kind",
+                "label",
+                "preselected",
+                "root",
+                "total_bytes"
+            ]
+        );
+    }
 }

@@ -11,12 +11,12 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-domain = { path = "../crates/domain" }
-core-engine = { path = "../crates/core-engine" }
-licensing = { path = "../crates/licensing" }
-reporting = { path = "../crates/reporting" }
+domain.workspace = true
+core-engine.workspace = true
+licensing.workspace = true
+reporting.workspace = true
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-ed25519-dalek = "2"
+ed25519-dalek = "3"

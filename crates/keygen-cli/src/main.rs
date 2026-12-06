@@ -3,8 +3,9 @@
 
 use domain::{ActivationRequest, ActivationResponse};
 use ed25519_dalek::{SigningKey, VerifyingKey};
+use getrandom::rand_core::UnwrapErr;
+use getrandom::SysRng;
 use licensing::{now_utc_rfc3339, sign_activation_response, verify_activation_signature};
-use rand_core::OsRng;
 use std::env;
 use std::fs;
 use std::path::Path;
@@ -50,9 +51,7 @@ USAGE:
 }
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
-    args.windows(2)
-        .find(|w| w[0] == flag)
-        .map(|w| w[1].clone())
+    args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
 }
 
 fn read_hex_32(spec: &str) -> Result<[u8; 32], String> {
@@ -68,7 +67,7 @@ fn read_hex_32(spec: &str) -> Result<[u8; 32], String> {
 }
 
 fn cmd_generate_keys(args: &[String]) -> Result<(), String> {
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::generate(&mut UnwrapErr(SysRng));
     let verifying_key = signing_key.verifying_key();
 
     let priv_hex = hex::encode(signing_key.to_bytes());
@@ -90,10 +89,9 @@ fn cmd_generate_keys(args: &[String]) -> Result<(), String> {
 }
 
 fn cmd_sign_request(args: &[String]) -> Result<(), String> {
-    let priv_spec = flag_value(args, "--private-key")
-        .ok_or_else(|| "Missing --private-key".to_string())?;
-    let req_path =
-        flag_value(args, "--request").ok_or_else(|| "Missing --request".to_string())?;
+    let priv_spec =
+        flag_value(args, "--private-key").ok_or_else(|| "Missing --private-key".to_string())?;
+    let req_path = flag_value(args, "--request").ok_or_else(|| "Missing --request".to_string())?;
     let org = flag_value(args, "--org").ok_or_else(|| "Missing --org".to_string())?;
 
     let req_json = fs::read_to_string(&req_path)
@@ -114,16 +112,15 @@ fn cmd_sign_request(args: &[String]) -> Result<(), String> {
 }
 
 fn cmd_sign_manual(args: &[String]) -> Result<(), String> {
-    let priv_spec = flag_value(args, "--private-key")
-        .ok_or_else(|| "Missing --private-key".to_string())?;
-    let machine_id = flag_value(args, "--machine-id")
-        .ok_or_else(|| "Missing --machine-id".to_string())?;
+    let priv_spec =
+        flag_value(args, "--private-key").ok_or_else(|| "Missing --private-key".to_string())?;
+    let machine_id =
+        flag_value(args, "--machine-id").ok_or_else(|| "Missing --machine-id".to_string())?;
     let key = flag_value(args, "--key").ok_or_else(|| "Missing --key".to_string())?;
     let org = flag_value(args, "--org").ok_or_else(|| "Missing --org".to_string())?;
 
     let signing_key = SigningKey::from_bytes(&read_hex_32(&priv_spec)?);
-    let resp =
-        sign_activation_response(&signing_key, &machine_id, &key, &org, &now_utc_rfc3339());
+    let resp = sign_activation_response(&signing_key, &machine_id, &key, &org, &now_utc_rfc3339());
 
     emit_response(&resp, flag_value(args, "--out").as_deref())
 }

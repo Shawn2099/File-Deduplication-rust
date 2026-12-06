@@ -48,12 +48,8 @@ pub fn sign_activation_response(
     organisation_name: &str,
     issued_at_utc: &str,
 ) -> ActivationResponse {
-    let payload = canonical_activation_payload(
-        machine_id,
-        licence_key,
-        organisation_name,
-        issued_at_utc,
-    );
+    let payload =
+        canonical_activation_payload(machine_id, licence_key, organisation_name, issued_at_utc);
     let signature = signing_key.sign(&payload);
     ActivationResponse {
         response_version: 1,
@@ -174,8 +170,9 @@ impl FileLicenseStore {
             .map_err(|e| DomainError::Storage(format!("Failed to serialize license state: {e}")))?;
 
         let tmp_path = self.path.with_extension("json.tmp");
-        std::fs::write(&tmp_path, json)
-            .map_err(|e| DomainError::Storage(format!("Failed to write temp license state: {e}")))?;
+        std::fs::write(&tmp_path, json).map_err(|e| {
+            DomainError::Storage(format!("Failed to write temp license state: {e}"))
+        })?;
         std::fs::rename(&tmp_path, &self.path)
             .map_err(|e| DomainError::Storage(format!("Failed to commit license state: {e}")))?;
         Ok(())
@@ -194,7 +191,11 @@ pub struct OfflineLicenseManager {
 }
 
 impl OfflineLicenseManager {
-    pub fn new(verifying_key: VerifyingKey, machine_id: String, initial_state: LicenseState) -> Self {
+    pub fn new(
+        verifying_key: VerifyingKey,
+        machine_id: String,
+        initial_state: LicenseState,
+    ) -> Self {
         Self {
             verifying_key,
             machine_id,
@@ -235,7 +236,10 @@ impl LicenseProvider for OfflineLicenseManager {
     }
 
     fn can_start_scan(&self) -> DomainResult<bool> {
-        Ok(!matches!(self.status()?, LicenseState::TrialExhausted { .. }))
+        Ok(!matches!(
+            self.status()?,
+            LicenseState::TrialExhausted { .. }
+        ))
     }
 
     fn record_completed_trial_scan(&self) -> DomainResult<LicenseState> {
@@ -379,10 +383,8 @@ mod tests {
 
     #[test]
     fn trial_exhausts_after_two_scans_and_persists() {
-        let tmp = std::env::temp_dir().join(format!(
-            "clearvault_lic_test_{}.json",
-            std::process::id()
-        ));
+        let tmp =
+            std::env::temp_dir().join(format!("clearvault_lic_test_{}.json", std::process::id()));
         let _ = std::fs::remove_file(&tmp);
 
         let signing_key = SigningKey::from_bytes(&[9u8; 32]);

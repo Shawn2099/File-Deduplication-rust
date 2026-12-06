@@ -31,3 +31,13 @@ fn main() {
 
     run_with_services(services);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn placeholder_pubkey_decodes_with_ed25519_dalek_3() {
+        assert!(VerifyingKey::from_bytes(&PLACEHOLDER_PUBKEY).is_ok());
+    }
+}
