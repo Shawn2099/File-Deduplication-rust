@@ -16,6 +16,7 @@ Read-only Windows desktop application for exact duplicate-file detection and rep
 cd ui
 npm install
 npm run tauri dev        # run the app
+npm run tauri build      # Windows installer -> target/release/bundle/msi/
 cargo test --workspace   # from the repo root
 ```
 

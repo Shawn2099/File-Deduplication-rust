@@ -178,7 +178,13 @@
   const container = document.getElementById("groups-container");
   container.addEventListener("click", (e) => {
     const row = e.target.closest(".path-row");
-    if (row) { selectedPathKey = `${current[+row.dataset.g].id}-${row.dataset.p}`; renderGroups(); }
+    if (!row) return;
+    // Highlight in place (re-rendering here would swallow the double-click).
+    const on = ["bg-light-surface-variant", "border-l-4", "border-l-light-primary"];
+    container.querySelectorAll(".path-row").forEach((r) => { r.classList.remove(...on); r.classList.add("hover:bg-light-surface-container-low"); });
+    row.classList.add(...on);
+    row.classList.remove("hover:bg-light-surface-container-low");
+    selectedPathKey = `${current[+row.dataset.g].id}-${row.dataset.p}`;
   });
   container.addEventListener("dblclick", (e) => {
     const row = e.target.closest(".path-row");
