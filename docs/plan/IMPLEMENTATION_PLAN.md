@@ -68,17 +68,18 @@ Resolve every path at run time; never assume `C:`.
 - our cancel flag is not set and the search was not stopped;
 - no panic occurred (the scan thread is wrapped in `catch_unwind`).
 
-Otherwise it is Cancelled or Failed (with a reason). This matters because Czkawka returns "no duplicates" for a missing root.
+Otherwise it is Cancelled or Failed (with a reason). This matters because Czkawka treats a missing root as only a warning ("Provided path must exist, ignoring …") and then returns "no duplicates". It sets `critical` only when no valid root remains.
 
 ### 4.3 Adapter work around the unmodified engine
 1. Turn off both caches: `set_use_cache(false)` and `use_prehash_cache = false`. A stale cache could group different files.
 2. Minimum file size 1 byte (zero-byte files excluded).
-3. Hide hard links, so one file with two names is not reported as a duplicate. Verify the Czkawka 12.0.2 setter name against the source before use.
-4. **Path case:** Czkawka may lowercase paths on Windows. Verify with a test. If it does, restore the real case for each result with `dunce::canonicalize` (opens a metadata handle only).
-5. **Performance setting:** run `finder.search` inside a per-scan `rayon::ThreadPool::install`. Low = 2 threads, Balanced = half the logical cores (minimum 2), High = all cores.
+3. Hide hard links: `finder.set_hide_hard_links(true)` (CommonData trait; default false). On Windows Czkawka keys them by the `file-id` crate's high-res file ID.
+4. **Path case:** Czkawka lowercases every root on Windows except the drive letter (`common/path_utils.rs` `normalize_windows_path`), so result paths come back lowercase. Restore the real case for each result path with `dunce::canonicalize` (opens a metadata handle only). UNC roots are left unchanged by Czkawka.
+5. **Performance setting:** run `finder.search` inside a per-scan `rayon::ThreadPool::install` (verified: Czkawka's parallel loops use the current rayon pool and it never builds a global pool; never call its `set_number_of_threads`, which would panic). Low = 2 threads, Balanced = half the logical cores (minimum 2), High = all cores.
 6. **Post-check:** after the engine finishes, re-read each result file's size and modified time with `metadata()`; drop rows whose values changed and count them as "changed during scan". Drop groups left with fewer than 2 copies.
-7. **Skips:** collect Czkawka's warning and error messages; show counts and the first 20 entries; the full list goes to the log.
-8. **Cancel** must take effect during full hashing within 2 seconds; tested with a large generated file.
+7. **Skips:** after search read `finder.get_text_messages()` (`Messages { critical, messages, warnings, errors }`; unreadable files land in `warnings`). Any `critical` means Failed. Collect the warning and error messages; show counts and the first 20 entries; the full list goes to the log.
+8. **Cancel:** Czkawka checks the stop flag after every read chunk during full hashing, and per file during prehash, so cancel takes effect within 2 seconds; test with a large generated file. A stopped search still returns partial groups, so our adapter discards them and reports Cancelled.
+10. **Files examined:** Czkawka keeps no total after search. Count it from `ProgressData.entries_checked` of the last collection-stage progress message.
 9. **Sleep:** call `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` during a scan and release it on every exit path.
 
 ### 4.4 Drives (PRD 5.2)
