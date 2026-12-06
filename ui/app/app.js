@@ -3,6 +3,30 @@
   const T = window.__TAURI__;
   const inTauri = !!(T && T.core);
 
+  // This is an app, not a browser: hide the browser's right-click menu (Back, Refresh, Print,
+  // Save as…) and block its navigation/reload/print shortcuts and the mouse back/forward
+  // buttons, which could leave a page mid-scan. Text boxes keep their Cut/Copy/Paste menu.
+  // Our own menus (e.g. the results row menu) still open: they listen on their elements.
+  if (inTauri) {
+    const editable = (el) => el && el.closest && el.closest("input, textarea, [contenteditable='true']");
+    document.addEventListener("contextmenu", (e) => { if (!editable(e.target)) e.preventDefault(); });
+    document.addEventListener("keydown", (e) => {
+      const k = (e.key || "").toLowerCase();
+      const ctrl = e.ctrlKey || e.metaKey;
+      const block =
+        k === "f5" || k === "f3" || k === "f7" || k === "f12" || k === "browserback" || k === "browserforward" || k === "browserrefresh" ||
+        (e.altKey && (k === "arrowleft" || k === "arrowright" || k === "home")) ||
+        (ctrl && ["r", "p", "s", "u", "f", "g", "j", "h", "n", "t", "o", "l", "+", "=", "-", "0"].includes(k)) ||
+        (ctrl && e.shiftKey && ["i", "j", "c", "r", "delete"].includes(k));
+      if (block) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    const noNavButtons = (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); };
+    window.addEventListener("mouseup", noNavButtons, true);
+    window.addEventListener("mousedown", noNavButtons, true);
+    // Ctrl + mouse wheel would zoom the whole window.
+    window.addEventListener("wheel", (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  }
+
   // Call a Rust command. In a plain browser (design preview) it rejects.
   window.cv = {
     inTauri,
