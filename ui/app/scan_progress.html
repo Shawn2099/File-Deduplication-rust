@@ -264,11 +264,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <!-- A. Overall Progress (Prominent % + Horizontal Bar) -->
             <div class="flex flex-col gap-gutter-md">
               <div class="flex items-baseline justify-between gap-gutter-md">
-                <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Overall progress</span>
+                <span id="scan-step" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Step 1 of 5 · Finding files</span>
                 <span id="scan-percent" class="font-display text-display-lg text-light-primary tabular-nums" data-design-text-token="display-lg">64%</span>
               </div>
 
-              <div id="scan-bar-track" class="w-full h-5 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Overall scan progress">
+              <div id="scan-bar-track" class="w-full h-5 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Progress of the current step">
                 <div id="scan-bar" class="h-full bg-light-primary rounded-full transition-all duration-surface-enter" style="width: 64%;"></div>
               </div>
             </div>
@@ -294,6 +294,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
                 <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Elapsed time</span>
                 <span id="elapsed-time" class="font-display text-2xl font-bold text-light-on-surface tabular-nums">01:39</span>
+                <span id="eta-text" class="hidden font-body text-body-sm text-light-on-surface-variant"></span>
               </div>
             </div>
 

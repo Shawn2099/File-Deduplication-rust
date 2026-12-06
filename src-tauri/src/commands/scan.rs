@@ -75,6 +75,9 @@ fn claim_scan_slot(shared: &Shared) -> IpcResult<(u64, Arc<AtomicBool>, Previous
                 slot.status = ScanStatus {
                     state: "running".into(),
                     stage: Some(ScanStage::Collecting),
+                    step: 1,
+                    step_count: 5,
+                    step_label: "Finding files".into(),
                     ..Default::default()
                 };
                 slot.started = Some(Instant::now());
@@ -374,7 +377,11 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
         // Per-thread; released on every exit path, including a panic unwind.
         let _keep_awake = platform::power::KeepAwake::new();
         let shared = app.state::<Shared>();
+        let tracker = std::sync::Mutex::new(core_engine::progress::StepTracker::new());
         let on_progress = |p: domain::ScanProgress| {
+            // Held until the slot is written so two threads cannot publish out of order.
+            let mut tracker = tracker.lock().unwrap_or_else(|e| e.into_inner());
+            let view = tracker.update(&p);
             let mut slot = shared.lock();
             if slot.generation != generation {
                 return;
@@ -384,6 +391,12 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             }
             slot.status.stage = Some(p.stage);
             slot.status.files_processed = p.files_processed;
+            slot.status.step = view.step;
+            slot.status.step_count = view.step_count;
+            slot.status.step_label = view.step_label.to_string();
+            slot.status.step_percent = view.step_percent;
+            slot.status.count = view.count;
+            slot.status.count_total = view.files_total;
         };
         let store = app.state::<StoreHandle>();
         let end = run_scan_checked(

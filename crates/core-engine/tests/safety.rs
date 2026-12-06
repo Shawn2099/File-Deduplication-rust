@@ -563,3 +563,37 @@ fn cancel_requested_at_finalising_wins_over_saving() {
     assert_eq!(end, ScanEnd::Cancelled);
     assert!(saved.last.lock().unwrap().is_none(), "nothing may be saved");
 }
+
+#[test]
+fn real_scan_reports_steps_in_order_and_never_backwards() {
+    let mut fx = Fixture::new().unwrap();
+    for i in 0..40 {
+        // Distinct payloads in pairs, all the same size, so comparing has real work to do.
+        let body = format!("ClearVault progress payload {:04}", i / 2);
+        fx.write(format!("a/f{i}.dat"), body.as_bytes()).unwrap();
+    }
+    let seen = Mutex::new(Vec::<ScanProgress>::new());
+    let saved = Saved::default();
+    let end = run(
+        &config_for(fx.root(), &[]),
+        Arc::new(AtomicBool::new(false)),
+        &|p| seen.lock().unwrap().push(p),
+        &saved,
+    );
+    assert!(matches!(end, ScanEnd::Completed { .. }));
+    let mut tracker = core_engine::progress::StepTracker::new();
+    let views: Vec<_> = seen.lock().unwrap().iter().map(|p| tracker.update(p)).collect();
+    assert!(views.len() > 1);
+    for w in views.windows(2) {
+        assert!(w[1].step >= w[0].step);
+        if w[1].step == w[0].step {
+            assert!(w[1].step_percent >= w[0].step_percent);
+        }
+    }
+    let steps: Vec<u8> = seen.lock().unwrap().iter().map(|p| p.step).collect();
+    assert_eq!(steps.first(), Some(&1));
+    assert!(steps.contains(&3) && steps.contains(&4), "steps seen: {steps:?}");
+    assert_eq!(views.last().unwrap().step, 5);
+    // The raw messages arrive in step order too.
+    assert!(steps.windows(2).all(|w| w[1] >= w[0]), "raw order: {steps:?}");
+}

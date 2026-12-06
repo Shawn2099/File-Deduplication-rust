@@ -6,6 +6,7 @@
 //!
 //! File-system checks go through [`Checks`] so tests can simulate a vanished drive.
 
+use crate::progress::step_progress;
 use crate::roots::SkippedRoot;
 use domain::{
     group_totals, DomainError, DuplicateFile, DuplicateGroup, DuplicateScanner, ScanConfig,
@@ -14,7 +15,7 @@ use domain::{
 use rayon::prelude::*;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
@@ -206,15 +207,20 @@ fn unchanged(file: &DuplicateFile) -> bool {
 /// after the engine finishes and before `persist`. Fail closed: `Err` means the result
 /// cannot be trusted and the scan ends as Failed (`Internal`). Files are checked in parallel.
 pub fn post_check(result: &mut ScanResult) -> Result<u64, PostCheckError> {
-    post_check_cancellable(result, &AtomicBool::new(false))
+    post_check_cancellable(result, &AtomicBool::new(false), &|_, _| {})
 }
 
 /// [`post_check`] that stops early (with [`PostCheckError::Cancelled`]) when `cancel` is set.
+///
+/// `progress(files_checked, files_total)` is called now and then from worker threads.
 pub fn post_check_cancellable(
     result: &mut ScanResult,
     cancel: &AtomicBool,
+    progress: &(dyn Fn(u64, u64) + Sync),
 ) -> Result<u64, PostCheckError> {
     let groups = std::mem::take(&mut result.groups);
+    let total: u64 = groups.iter().map(|g| g.files.len() as u64).sum();
+    let done = AtomicU64::new(0);
     let checked = std::panic::catch_unwind(AssertUnwindSafe(|| {
         groups
             .into_par_iter()
@@ -223,6 +229,11 @@ pub fn post_check_cancellable(
                     return (None, 0);
                 }
                 let before = group.files.len();
+                let n = done.fetch_add(before as u64, Ordering::Relaxed) + before as u64;
+                // Roughly every 512 files; the order across threads does not matter.
+                if (n - before as u64) / 512 != n / 512 {
+                    progress(n, total);
+                }
                 if group.files.iter().all(unchanged) {
                     return (Some(group), 0);
                 }
@@ -359,7 +370,8 @@ pub fn run_scan_checked(
     }
 
     // Files may have changed while the scan ran: drop them before anything is saved.
-    let changed = match post_check_cancellable(&mut output.result, &cancel) {
+    let on_check = |done: u64, total: u64| on_progress(step_progress(5, done, total, done, total));
+    let changed = match post_check_cancellable(&mut output.result, &cancel, &on_check) {
         Ok(n) => n,
         Err(PostCheckError::Cancelled) => return ScanEnd::Cancelled,
         Err(e) => {

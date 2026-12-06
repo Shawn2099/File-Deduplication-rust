@@ -3,11 +3,6 @@
   if (!cv.inTauri) return;
   clearInterval(simTimer); // stop the mockup's fake progress
 
-  const STAGES = {
-    collecting: ["Finding files in the selected locations…", "Files found"],
-    comparing: ["Comparing file contents…", "Files compared in this stage"],
-    finalising: ["Preparing results…", "Files compared"],
-  };
   const $ = (id) => document.getElementById(id);
   const fmtTime = (ms) => {
     const s = Math.floor(ms / 1000);
@@ -16,10 +11,10 @@
     return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
   };
 
-  // No percentage is known in advance: show the moving bar.
-  updateScanProgress({ percent: undefined, stage: STAGES.collecting[0] });
+  // Step 1 has no known total: show the moving bar.
+  updateScanProgress({ percent: undefined, stage: "Finding files in the selected locations…" });
   $("stage-files-card").classList.remove("hidden");
-  $("stage-files-label").textContent = STAGES.collecting[1];
+  $("stage-files-label").textContent = "Files found";
   $("stage-files-count").textContent = "0 files";
   $("elapsed-time").textContent = "00:00";
 
@@ -29,6 +24,7 @@
   function showCard(html) {
     document.querySelector("main").innerHTML = html;
     document.querySelector("footer").classList.add("hidden");
+    lockMenu(false);
   }
 
   // state_no_duplicate_files_found
@@ -89,16 +85,50 @@
   }
 
   let stopping = false;
+  // The step only rises and the bar never moves back, even if a poll arrives late.
+  let shownStep = 0, shownPercent = 0;
+  // Time left (steps 3-4 only): from the pace within the step, smoothed, and shown only
+  // while the recent estimates agree with each other.
+  let etaStep = 0, etaStart = 0, etaSmooth = null, etaRecent = [], etaLast = 0, etaText = "";
+  function etaFor(st, percent) {
+    if (st.step !== etaStep) { etaStep = st.step; etaStart = st.elapsed_ms; etaSmooth = null; etaRecent = []; etaText = ""; }
+    const inStep = st.elapsed_ms - etaStart;
+    if ((st.step !== 3 && st.step !== 4) || inStep < 15000 || percent < 5 || percent >= 99) return "";
+    if (st.elapsed_ms - etaLast < 1000) return etaText;
+    etaLast = st.elapsed_ms;
+    const left = (inStep * (100 - percent)) / percent / 1000; // seconds
+    etaSmooth = etaSmooth === null ? left : etaSmooth * 0.8 + left * 0.2;
+    etaRecent.push(etaSmooth);
+    if (etaRecent.length > 8) etaRecent.shift();
+    const lo = Math.min(...etaRecent), hi = Math.max(...etaRecent);
+    if (etaRecent.length < 5 || hi > lo * 1.5 + 30) return (etaText = "");
+    const min = Math.max(1, Math.round(etaSmooth / 60));
+    return (etaText = etaSmooth < 60 ? "About a minute left" : `About ${min} min left`);
+  }
+
+  function showStep(st) {
+    if (!(st.step >= shownStep)) return; // stale
+    if (st.step > shownStep) { shownStep = st.step; shownPercent = 0; }
+    const determinate = typeof st.step_percent === "number";
+    if (determinate) shownPercent = Math.max(shownPercent, st.step_percent);
+    $("scan-step").textContent = `Step ${st.step} of ${st.step_count} · ${st.step_label}`;
+    updateScanProgress({ percent: determinate ? shownPercent : undefined });
+    if (!stopping) $("scan-stage").textContent = st.step === 1 ? "Finding files in the selected locations…" : `${st.step_label}…`;
+    $("stage-files-label").textContent = st.step === 1 ? "Files found" : "Files checked in this step";
+    const of = st.step === 1 || !st.count_total ? "" : ` of ${st.count_total.toLocaleString()}`;
+    $("stage-files-count").textContent = `${st.count.toLocaleString()}${of} files`;
+    const eta = etaFor(st, shownPercent);
+    const etaEl = $("eta-text");
+    etaEl.textContent = eta;
+    etaEl.classList.toggle("hidden", !eta);
+  }
+
   async function poll() {
     let st;
     try { st = await cv.invoke("scan_status"); } catch (e) { return setTimeout(poll, 500); }
     $("elapsed-time").textContent = fmtTime(st.elapsed_ms);
     if (st.state === "running") {
-      const [text, label] = STAGES[st.stage] || STAGES.collecting;
-      if (!stopping) $("scan-stage").textContent = text;
-      $("stage-files-label").textContent = label;
-      const total = st.stage === "collecting" ? "" : ` of ${st.files_found.toLocaleString()}`;
-      $("stage-files-count").textContent = `${st.files_processed.toLocaleString()}${total} files`;
+      showStep(st);
       return setTimeout(poll, 300);
     }
     if (st.state === "completed") {
@@ -136,8 +166,17 @@
   });
   // Menu "Exit" during a scan asks first, like the window close button.
   window.close = () => openCloseScanDialog();
-  // Leaving through the menu during a scan cancels it.
-  document.querySelectorAll('#app-menu-dropdown a').forEach((a) => a.addEventListener("click", () => { markCancelled(); cv.invoke("cancel_scan"); }));
+  // The menu is locked while a scan runs: use Cancel Scan to stop it. It unlocks when the
+  // scan ends (results, no-duplicates or failure card).
+  const menuBtn = $("app-menu-btn");
+  function lockMenu(locked) {
+    if (!menuBtn) return;
+    menuBtn.disabled = locked;
+    menuBtn.classList.toggle("opacity-50", locked);
+    menuBtn.classList.toggle("cursor-not-allowed", locked);
+    menuBtn.title = locked ? "Menu is unavailable while scanning. Use Cancel Scan to stop." : "";
+  }
+  lockMenu(true);
 
   poll();
 })();

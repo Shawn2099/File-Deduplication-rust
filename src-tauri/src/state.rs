@@ -26,6 +26,15 @@ pub struct ScanStatus {
     pub stage: Option<ScanStage>,
     pub files_processed: u64,
     pub files_found: u64,
+    /// Fixed progress steps (plan Phase 5): 1..=`step_count`, never goes backwards.
+    pub step: u8,
+    pub step_count: u8,
+    pub step_label: String,
+    /// `null` = indeterminate (step 1).
+    pub step_percent: Option<u8>,
+    /// Files done in the step, and files in the step's work set (0 = unknown).
+    pub count: u64,
+    pub count_total: u64,
     pub elapsed_ms: u64,
     pub error: Option<String>,
     pub has_duplicates: bool,

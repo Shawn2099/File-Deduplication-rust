@@ -2,7 +2,7 @@
 
 use crate::drives;
 use crate::params::exclusion_set;
-use crate::progress::map_progress;
+use crate::progress::{map_progress, step_progress};
 use crate::results::{build_groups, files_scanned_estimate};
 use crossbeam_channel::unbounded;
 use czkawka_core::common::config_cache_path::set_config_cache_path;
@@ -13,7 +13,7 @@ use czkawka_core::common::traits::Search;
 use czkawka_core::tools::duplicate::{DuplicateEntry, DuplicateFinder, DuplicateFinderParameters};
 use domain::{
     group_totals, DomainError, DomainResult, DriveInfo, DuplicateScanner, ScanConfig, ScanOutput,
-    ScanProgress, ScanResult, ScanStage,
+    ScanProgress, ScanResult,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -123,10 +123,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
 
         ensure_czkawka_paths_initialized();
 
-        on_progress(ScanProgress {
-            stage: ScanStage::Collecting,
-            files_processed: 0,
-        });
+        on_progress(step_progress(1, 0, 0, 0, 0));
 
         // `excluded_folders` is the complete, already-resolved protection list (plan 4.1);
         // `use_built_in_protections` is informational and adds nothing here.
@@ -172,7 +169,9 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
                     if matches!(pd.stage, ToolStage::CollectingFiles(_)) {
                         max_collected = max_collected.max(pd.entries_checked as u64);
                     }
-                    on_progress(map_progress(&pd));
+                    if let Some(p) = map_progress(&pd) {
+                        on_progress(p);
+                    }
                 }
                 max_collected
             });
@@ -210,10 +209,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
         // change within the same second (czkawka only reports whole seconds).
         let nanos = modified_nanos_of(&results_map);
 
-        on_progress(ScanProgress {
-            stage: ScanStage::Finalising,
-            files_processed: 0,
-        });
+        on_progress(step_progress(5, 0, 0, 0, 0));
 
         let (groups, files_in_groups) = build_groups(results_map, &nanos, &|p| {
             !excluded.is_empty() && protections.is_excluded(p)
