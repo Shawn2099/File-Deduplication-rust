@@ -9,7 +9,6 @@ license.workspace = true
 domain.workspace = true
 ed25519-dalek = "3"
 hex = "0.4"
-platform = { path = "../platform" }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"

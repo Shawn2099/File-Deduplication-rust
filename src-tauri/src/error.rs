@@ -55,7 +55,8 @@ pub const MSG_INVALID_ACTIVATION_RESPONSE: &str =
     "The activation response could not be verified. Please check the response supplied by the ClearVault team.";
 pub const MSG_WRONG_COMPUTER: &str =
     "This activation response was issued for a different computer. Please contact the ClearVault team.";
-pub const MSG_INVALID_ORGANISATION: &str = "Please enter your organisation name.";
+pub const MSG_INVALID_ORGANISATION: &str =
+    "Please enter your organisation name (up to 120 characters, without the | character).";
 pub const MSG_LICENCE_NOT_SAVED: &str =
     "The licence could not be saved on this computer. Please try again.";
 

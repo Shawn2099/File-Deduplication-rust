@@ -83,6 +83,7 @@
       $("offline-key-error").classList.remove("hidden");
       keyError("offline-licence-key");
     } else if (e.code === "invalid_input") {
+      $("offline-org-error").textContent = e.message;
       $("offline-org-error").classList.remove("hidden");
     } else {
       errorDialog("Could not create the request", e.message || "Please try again.");

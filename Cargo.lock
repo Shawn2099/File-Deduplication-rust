@@ -3672,7 +3672,6 @@ dependencies = [
  "domain",
  "ed25519-dalek",
  "hex",
- "platform",
  "serde",
  "serde_json",
  "sha2 0.10.9",

@@ -300,14 +300,15 @@ pub fn split_selection(raw: Vec<String>) -> (Vec<PathBuf>, Vec<SkippedLocation>)
 pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     // Trial used up (or an unusable licence): no scan, whatever else is wrong with the request.
     let licensing = app.state::<AppServices>().licensing.clone();
-    if !licensing.can_start_scan() {
-        return Err(match licensing.info().status {
-            LicenceStatus::Invalid => ErrorCode::LicenceInvalid.into(),
-            _ => ErrorCode::TrialExhausted.into(),
-        });
+    let licence = licensing.info();
+    match licence.status {
+        LicenceStatus::Trial | LicenceStatus::Licensed => {}
+        LicenceStatus::Invalid => return Err(ErrorCode::LicenceInvalid.into()),
+        LicenceStatus::TrialExhausted => return Err(ErrorCode::TrialExhausted.into()),
     }
     // On the trial only the first groups A-Z are kept (cut when the scan is stored).
-    let trial_limit = licensing.trial_group_limit();
+    let trial_limit =
+        (licence.status == LicenceStatus::Trial).then_some(licence.max_groups_per_scan);
     let (roots, invalid) = split_selection(roots);
     if roots.is_empty() {
         return Err(ErrorCode::NoLocations.into());

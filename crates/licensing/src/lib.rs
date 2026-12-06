@@ -132,7 +132,10 @@ pub fn parse_response(text: &str) -> Result<ActivationResponse, LicenceError> {
 
 fn clean_organisation(org: &str) -> Result<String, LicenceError> {
     let org = org.trim();
-    if org.is_empty() || org.chars().count() > MAX_ORG_CHARS || org.chars().any(char::is_control) {
+    if org.is_empty() || org.chars().count() > MAX_ORG_CHARS || org.chars().any(char::is_control)
+        // `|` separates the fields of the signed payload.
+        || org.contains('|')
+    {
         return Err(LicenceError::InvalidOrganisation);
     }
     Ok(org.to_string())
@@ -535,6 +538,10 @@ mod tests {
         );
         assert_eq!(
             r.mgr.create_request(&key(), "   ").unwrap_err(),
+            LicenceError::InvalidOrganisation
+        );
+        assert_eq!(
+            r.mgr.create_request(&key(), "A | B").unwrap_err(),
             LicenceError::InvalidOrganisation
         );
         assert_eq!(

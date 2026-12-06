@@ -211,7 +211,9 @@ impl TrialStore {
     fn save(&self, body: Body) {
         let text = encode(body);
         if let Err(e) = write_atomic(&self.file(), text.as_bytes()) {
+            // No file: no mirror either, or the next launch would read the pair as tampering.
             eprintln!("could not save the trial state: {e}");
+            return;
         }
         if !self.mirror.write(&text) {
             eprintln!("could not save the trial mirror");
@@ -269,7 +271,11 @@ impl TrialStore {
         }
         let mut next = body;
         if now >= body.last_seen + LAST_SEEN_STEP_SECS {
-            next.last_seen = now;
+            // A clock more than a day ahead is not trusted: `last_seen` stays put, so a run
+            // with a wrong future date cannot lock the trial once the clock is fixed.
+            if now <= body.last_seen + ROLLBACK_TOLERANCE_SECS {
+                next.last_seen = now;
+            }
         }
         // Write back when something moved or the two copies differ.
         if next != body || mirror_text.is_none() || mirror_text.as_deref() != Some(&encode(body)) {
@@ -290,7 +296,11 @@ impl TrialStore {
         self.save(Body {
             v: 1,
             scans_used: scans_used.min(self.allowed),
-            last_seen: now.max(prior),
+            last_seen: if now <= prior + ROLLBACK_TOLERANCE_SECS {
+                now.max(prior)
+            } else {
+                prior
+            },
         });
     }
 }
@@ -414,10 +424,36 @@ mod tests {
     fn clock_rollback_over_a_day_counts_as_used() {
         let (store, _m, dir) = setup("rollback");
         store.load(T0);
-        store.load(T0 + 3 * 86400); // time moves on: last_seen advances
-        let r = store.load(T0 + 86400); // two days back
+        store.load(T0 + 86400); // time moves on a day at a time: last_seen advances
+        store.load(T0 + 2 * 86400);
+        let r = store.load(T0); // two days back
         assert!(r.tampered);
         assert_eq!(r.scans_used, 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn unwritable_data_folder_leaves_no_mirror() {
+        let (store, mirror, dir) = setup("nowrite");
+        // A file where the folder should be: the file write fails.
+        std::fs::write(&dir, b"x").unwrap();
+        assert!(!store.load(T0).tampered);
+        assert!(mirror.read().is_none());
+        store.store_count(1, T0);
+        assert!(mirror.read().is_none());
+        let _ = std::fs::remove_file(dir);
+    }
+
+    #[test]
+    fn one_run_with_a_future_clock_does_not_lock_the_trial() {
+        let (store, _m, dir) = setup("future");
+        store.load(T0);
+        let year = 365 * 86400;
+        assert!(!store.load(T0 + year).tampered);
+        store.store_count(1, T0 + year);
+        let r = store.load(T0 + 3600); // clock fixed
+        assert!(!r.tampered);
+        assert_eq!(r.scans_used, 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 
