@@ -17,7 +17,8 @@ use core_engine::{
     prepare_scan, scan_config, PrepareError, ProtectionReason, RootsError, SkipReason, SkippedRoot,
 };
 use domain::{
-    DriveInfo, ScanFailureReason, ScanResult, ScanStage, SkippedLocation, SkippedSummary,
+    DriveInfo, LicenceStatus, ScanFailureReason, ScanResult, ScanStage, SkippedLocation,
+    SkippedSummary,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -188,6 +189,25 @@ fn to_skipped_locations(skipped: &[SkippedRoot]) -> Vec<SkippedLocation> {
         .collect()
 }
 
+/// The result as it is stored: on the trial (`limit` is `Some`) only the first `limit` groups,
+/// sorted A-Z, with the totals recomputed from them and `trial_limited` set when groups were
+/// cut; otherwise the result itself.
+pub fn result_for_storage(
+    result: &ScanResult,
+    limit: Option<usize>,
+) -> std::borrow::Cow<'_, ScanResult> {
+    match limit {
+        Some(max) => std::borrow::Cow::Owned(domain::apply_trial_limit(result.clone(), max)),
+        None => std::borrow::Cow::Borrowed(result),
+    }
+}
+
+/// A trial scan is counted only when it ran to the end and was saved: even one that found no
+/// duplicates; never one that was cancelled or failed.
+pub fn counts_as_trial_scan(end: &ScanEnd) -> bool {
+    matches!(end, ScanEnd::Completed { .. })
+}
+
 /// Saves a finished scan as the new snapshot (one transaction; on error the old one stays).
 pub fn persist_snapshot(
     store: &StoreHandle,
@@ -278,6 +298,16 @@ pub fn split_selection(raw: Vec<String>) -> (Vec<PathBuf>, Vec<SkippedLocation>)
 
 #[tauri::command]
 pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
+    // Trial used up (or an unusable licence): no scan, whatever else is wrong with the request.
+    let licensing = app.state::<AppServices>().licensing.clone();
+    if !licensing.can_start_scan() {
+        return Err(match licensing.info().status {
+            LicenceStatus::Invalid => ErrorCode::LicenceInvalid.into(),
+            _ => ErrorCode::TrialExhausted.into(),
+        });
+    }
+    // On the trial only the first groups A-Z are kept (cut when the scan is stored).
+    let trial_limit = licensing.trial_group_limit();
     let (roots, invalid) = split_selection(roots);
     if roots.is_empty() {
         return Err(ErrorCode::NoLocations.into());
@@ -406,9 +436,14 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             &on_progress,
             &REAL_CHECKS,
             &|result, skipped, changed| {
-                persist_snapshot(&store, result, skipped, changed, &skipped_locations)
+                let stored = result_for_storage(result, trial_limit);
+                persist_snapshot(&store, &stored, skipped, changed, &skipped_locations)
             },
         );
+        // Counted only after the result was saved, and before the UI sees "completed".
+        if counts_as_trial_scan(&end) {
+            licensing.record_completed_scan();
+        }
 
         // The marker goes before the terminal state is published, on every outcome.
         if let Some(dir) = &data {
@@ -699,5 +734,92 @@ mod tests {
             serde_json::to_value(ScanStatus::default()).unwrap()["reason_code"],
             serde_json::Value::Null
         );
+    }
+
+    fn synthetic_result(groups: usize) -> ScanResult {
+        use domain::{group_totals, DuplicateFile, DuplicateGroup};
+        // Names in a scrambled order so that sorting matters.
+        let groups: Vec<DuplicateGroup> = (0..groups)
+            .map(|i| {
+                let n = (i * 37) % groups.max(1);
+                let name = format!("file-{n:03}.pdf");
+                let files = (0..2)
+                    .map(|c| DuplicateFile {
+                        path: PathBuf::from(format!(r"D:\copy{c}\{name}")),
+                        file_name: name.clone(),
+                        extension: "pdf".into(),
+                        size_bytes: 100,
+                        modified_timestamp: None,
+                        modified_nanos: None,
+                    })
+                    .collect();
+                DuplicateGroup::new(format!("grp-{i:05}"), 100, files)
+            })
+            .collect();
+        let totals = group_totals(&groups);
+        ScanResult {
+            scan_id: "scan".into(),
+            completed_at_utc: "2026-12-06T00:00:00Z".into(),
+            scanned_roots: vec![PathBuf::from(r"D:\")],
+            total_files_scanned: 1000,
+            total_groups: totals.total_groups,
+            extra_copies: totals.extra_copies,
+            extra_copies_bytes: totals.extra_copies_bytes,
+            trial_limited: false,
+            groups,
+        }
+    }
+
+    #[test]
+    fn trial_stores_exactly_the_first_50_groups_a_to_z_with_matching_totals() {
+        let store = StoreHandle(Mutex::new(Store::open_in_memory().unwrap()));
+        let result = synthetic_result(80);
+        let stored = result_for_storage(&result, Some(licensing::TRIAL_MAX_GROUPS));
+        persist_snapshot(&store, &stored, 0, 0, &[]).unwrap();
+
+        let loaded = store.lock().load_scan_result().unwrap().unwrap();
+        assert_eq!(loaded.groups.len(), 50);
+        assert_eq!(loaded.total_groups, 50);
+        assert_eq!(loaded.extra_copies, 50);
+        assert_eq!(loaded.extra_copies_bytes, 50 * 100);
+        assert!(loaded.trial_limited);
+        let names: Vec<&str> = loaded.groups.iter().map(|g| g.file_name.as_str()).collect();
+        let mut sorted = names.clone();
+        sorted.sort_by_key(|n| n.to_lowercase());
+        assert_eq!(names, sorted);
+        assert_eq!(names[0], "file-000.pdf");
+        assert_eq!(names[49], "file-049.pdf");
+        // The summary cards read the same 50.
+        let summary = store.lock().summary().unwrap().unwrap();
+        assert_eq!((summary.groups, summary.trial_limited), (50, true));
+    }
+
+    #[test]
+    fn trial_with_few_groups_is_not_marked_limited_and_licensed_is_untouched() {
+        let few = synthetic_result(10);
+        let stored = result_for_storage(&few, Some(50));
+        assert_eq!(stored.groups.len(), 10);
+        assert!(!stored.trial_limited);
+
+        let many = synthetic_result(80);
+        let stored = result_for_storage(&many, None);
+        assert!(matches!(stored, std::borrow::Cow::Borrowed(_)));
+        assert_eq!(stored.groups.len(), 80);
+        assert!(!stored.trial_limited);
+    }
+
+    #[test]
+    fn only_completed_scans_count_towards_the_trial() {
+        let completed = |has_duplicates| ScanEnd::Completed {
+            has_duplicates,
+            skipped_count: 0,
+        };
+        assert!(counts_as_trial_scan(&completed(true)));
+        assert!(counts_as_trial_scan(&completed(false)));
+        assert!(!counts_as_trial_scan(&ScanEnd::Cancelled));
+        assert!(!counts_as_trial_scan(&ScanEnd::Failed {
+            reason: ScanFailureReason::Internal,
+            skipped_count: 0,
+        }));
     }
 }

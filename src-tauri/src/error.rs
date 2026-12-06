@@ -24,6 +24,9 @@ pub enum ErrorCode {
     TrialExhausted,
     LicenceInvalid,
     AccessDenied,
+    InvalidLicenceKey,
+    InvalidActivationResponse,
+    WrongComputer,
 }
 
 pub const MSG_INTERNAL: &str = "Something went wrong. Please try again.";
@@ -46,6 +49,15 @@ pub const MSG_EXPORT_FAILED: &str =
 pub const MSG_TRIAL_EXHAUSTED: &str =
     "Your free trial has ended. Activate ClearVault CA to continue.";
 pub const MSG_LICENCE_INVALID: &str = "This licence could not be verified.";
+pub const MSG_INVALID_LICENCE_KEY: &str =
+    "The licence key you entered could not be verified. Please check the key and try again.";
+pub const MSG_INVALID_ACTIVATION_RESPONSE: &str =
+    "The activation response could not be verified. Please check the response supplied by the ClearVault team.";
+pub const MSG_WRONG_COMPUTER: &str =
+    "This activation response was issued for a different computer. Please contact the ClearVault team.";
+pub const MSG_INVALID_ORGANISATION: &str = "Please enter your organisation name.";
+pub const MSG_LICENCE_NOT_SAVED: &str =
+    "The licence could not be saved on this computer. Please try again.";
 
 pub const MSG_ACCESS_DENIED: &str = "ClearVault CA does not have permission to open this file.";
 
@@ -81,6 +93,9 @@ impl ErrorCode {
             Self::TrialExhausted => MSG_TRIAL_EXHAUSTED,
             Self::LicenceInvalid => MSG_LICENCE_INVALID,
             Self::AccessDenied => MSG_ACCESS_DENIED,
+            Self::InvalidLicenceKey => MSG_INVALID_LICENCE_KEY,
+            Self::InvalidActivationResponse => MSG_INVALID_ACTIVATION_RESPONSE,
+            Self::WrongComputer => MSG_WRONG_COMPUTER,
         }
     }
 }
@@ -135,7 +150,7 @@ impl std::error::Error for IpcError {}
 mod tests {
     use super::*;
 
-    const ALL: [(ErrorCode, &str); 15] = [
+    const ALL: [(ErrorCode, &str); 18] = [
         (ErrorCode::Internal, "internal"),
         (ErrorCode::NotImplemented, "not_implemented"),
         (ErrorCode::InvalidInput, "invalid_input"),
@@ -151,6 +166,12 @@ mod tests {
         (ErrorCode::TrialExhausted, "trial_exhausted"),
         (ErrorCode::LicenceInvalid, "licence_invalid"),
         (ErrorCode::AccessDenied, "access_denied"),
+        (ErrorCode::InvalidLicenceKey, "invalid_licence_key"),
+        (
+            ErrorCode::InvalidActivationResponse,
+            "invalid_activation_response",
+        ),
+        (ErrorCode::WrongComputer, "wrong_computer"),
     ];
 
     #[test]

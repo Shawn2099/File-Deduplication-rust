@@ -53,7 +53,6 @@ pub fn run_with_services(services: AppServices) {
             commands::report::export_excel,
             commands::report::export_pdf,
             commands::report::export_report,
-            commands::licence::get_license_status,
             commands::licence::get_licence_info,
             commands::licence::create_activation_request,
             commands::licence::export_activation_request,

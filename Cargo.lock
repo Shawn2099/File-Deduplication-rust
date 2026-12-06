@@ -853,7 +853,6 @@ version = "0.1.0"
 dependencies = [
  "core-engine",
  "domain",
- "ed25519-dalek",
  "licensing",
  "platform",
  "reporting",
@@ -3673,6 +3672,8 @@ dependencies = [
  "domain",
  "ed25519-dalek",
  "hex",
+ "platform",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "time 0.3.55",

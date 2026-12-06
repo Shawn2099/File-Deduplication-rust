@@ -236,7 +236,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
             <!-- Prominent Trial Counter (Only on Welcome & Licence Management) -->
             <div class="px-gutter-lg py-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col items-start sm:items-end gap-0.5">
-              <span class="font-display text-display-lg-mobile text-light-primary tabular-nums" data-design-text-token="display-lg-mobile">2 of 2 scans remaining</span>
+              <span id="trial-counter" class="font-display text-display-lg-mobile text-light-primary tabular-nums" data-design-text-token="display-lg-mobile">2 of 2 scans remaining</span>
               <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">No time limit • Cancelled scans are not counted</span>
             </div>
           </section>
@@ -346,4 +346,5 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
   <script src="app.js"></script>
   <script src="wire/launch.js"></script>
+  <script src="wire/licence_info.js"></script>
 </body></html>

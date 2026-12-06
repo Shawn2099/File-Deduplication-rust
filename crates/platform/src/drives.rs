@@ -72,6 +72,11 @@ pub fn volume_label(root: &Path) -> Result<String> {
     imp::volume_label(root)
 }
 
+/// Volume serial number of a drive root (part of the licence machine ID).
+pub fn volume_serial(root: &Path) -> Result<u32> {
+    imp::volume_serial(root)
+}
+
 #[cfg(windows)]
 mod imp {
     use super::{BusType, DiskSpace, DriveType};
@@ -262,6 +267,25 @@ mod imp {
         let len = name.iter().position(|&c| c == 0).unwrap_or(name.len());
         Ok(String::from_utf16_lossy(&name[..len]).trim().to_string())
     }
+
+    pub fn volume_serial(root: &Path) -> Result<u32> {
+        let w = root_wide(root)?;
+        let _g = ErrorModeGuard::new();
+        let mut serial = 0u32;
+        // SAFETY: `w` is NUL-terminated; `serial` is a valid out pointer for the call.
+        unsafe {
+            GetVolumeInformationW(
+                PCWSTR(w.as_ptr()),
+                None,
+                Some(&mut serial),
+                None,
+                None,
+                None,
+            )
+        }
+        .map_err(|e| os_err("GetVolumeInformationW", &e))?;
+        Ok(serial)
+    }
 }
 
 #[cfg(not(windows))]
@@ -285,6 +309,9 @@ mod imp {
     pub fn volume_label(_: &Path) -> Result<String> {
         Err(PlatformError::Unsupported)
     }
+    pub fn volume_serial(_: &Path) -> Result<u32> {
+        Err(PlatformError::Unsupported)
+    }
 }
 
 #[cfg(all(test, windows))]
@@ -300,6 +327,7 @@ mod tests {
         let s = disk_space(&c).unwrap();
         assert!(s.total_bytes > 0 && s.free_bytes <= s.total_bytes);
         assert!(volume_label(&c).is_ok());
+        assert!(volume_serial(&c).is_ok());
         // Bus type is best effort (needs a handle on the volume); it must not panic.
         let _ = bus_type(&c);
     }

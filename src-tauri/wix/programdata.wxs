@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Creates %ProgramData%\ClearVaultCA and lets every user modify it, so the trial count and
+  the licence (written by whichever Windows user runs the app) are shared by all users of
+  the computer. PermissionEx ADDS an entry to the folder ACL (the core Permission element would replace it).
+  Referenced from tauri.conf.json (bundle.windows.wix: fragmentPaths + componentRefs).
+  UNTESTED until the first MSI build: verify with  icacls "%ProgramData%\ClearVaultCA"  on a clean machine.
+  The folder is left in place on uninstall (it is only removed when empty), so a reinstall
+  keeps the trial count.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+  <Fragment>
+    <PropertyRef Id="WIX_ACCOUNT_USERS" />
+    <DirectoryRef Id="CommonAppDataFolder">
+      <Directory Id="ClearVaultCADataDir" Name="ClearVaultCA">
+        <Component Id="ClearVaultCADataFolder" Guid="{0C143CAB-6EF8-4315-8ED8-152B0DE452DE}">
+          <CreateFolder>
+            <util:PermissionEx User="[WIX_ACCOUNT_USERS]" GenericRead="yes" GenericWrite="yes" GenericExecute="yes" Delete="yes" Synchronize="yes" />
+          </CreateFolder>
+        </Component>
+      </Directory>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

@@ -305,8 +305,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <ul class="font-body text-body-sm text-light-on-surface-variant space-y-1.5 pl-4 list-disc">
                 <li>Lifetime licence with unlimited scans and full duplicate results.</li>
                 <li>One computer per licence.</li>
-                <li>Internet connection is required for online activation.</li>
-                <li>No regular internet connection is required after successful activation.</li>
+                <li>Activation is offline: you save a request file, the ClearVault team sends back a response, and you import it.</li>
+                <li>No internet connection is needed, before or after activation.</li>
               </ul>
             </section>
 
@@ -323,12 +323,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </a>
 
           <div class="flex flex-wrap items-center gap-gutter-sm">
-            <a href="offline_activation.html" class="h-11 inline-flex items-center justify-center px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change">
-              <span data-design-text-token="body-md">Offline Activation</span>
-            </a>
 
             <button type="button" onclick="activateLicence()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-xl rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
-              <span data-design-text-token="label-lg">Activate Licence</span>
+              <span data-design-text-token="label-lg">Continue</span>
             </button>
           </div>
         </div>
@@ -478,4 +475,5 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
 
   <script src="app.js"></script>
+  <script src="wire/activation.js"></script>
 </body></html>

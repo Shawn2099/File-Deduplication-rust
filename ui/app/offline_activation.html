@@ -253,12 +253,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div class="flex items-center justify-between gap-gutter-sm">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Stage 1 – Generate Activation Request</h2>
                 <button type="button" onclick="generateRequestCode()" class="h-10 inline-flex items-center gap-1.5 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm transition-colors duration-state-change shrink-0">
-                  <span data-design-text-token="label-sm">Generate Request Code</span>
+                  <span data-design-text-token="label-sm">Create Request</span>
                 </button>
               </div>
 
               <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                Send this activation request to the ClearVault team. Our team will provide a corresponding activation response code.
+                Save the request file and send it to the ClearVault team. They will send back an activation response file or text.
               </p>
 
               <div class="flex flex-col gap-1.5">
@@ -266,6 +266,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <input id="offline-org-name" type="text" required oninput="clearOfflineOrgError()" placeholder="Enter your firm or organisation name" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
                 <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Your organisation name is included in the activation request and will appear on your reports after activation.</span>
                 <p id="offline-org-error" class="hidden font-body text-body-sm text-red-700" data-design-text-token="body-sm">Please enter your organisation name.</p>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="offline-licence-key" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Licence Key <span class="text-red-700" aria-hidden="true">*</span></label>
+                <input id="offline-licence-key" type="text" placeholder="CVCA-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 font-mono text-mono-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <p id="offline-key-error" class="hidden font-body text-body-sm text-red-700" data-design-text-token="body-sm">Please enter a valid licence key.</p>
               </div>
 
               <div id="request-output-box" class="hidden p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-sm">
@@ -279,7 +285,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                   <div class="flex items-center gap-gutter-sm">
                     <button type="button" onclick="copyRequestCode()" class="h-9 inline-flex items-center gap-1.5 px-3 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm">
                       <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
-                      <span data-design-text-token="label-sm">Copy Code</span>
+                      <span data-design-text-token="label-sm">Copy Request</span>
                     </button>
                     <button type="button" onclick="exportRequestFile()" class="h-9 inline-flex items-center gap-1.5 px-3 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">
                       <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
@@ -295,17 +301,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div class="flex flex-col gap-1">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Stage 2 – Enter Activation Response</h2>
                 <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                  Once you receive your response code from the ClearVault team, enter it below to activate this computer.
+                  When the ClearVault team sends the response, choose the response file or paste its text below, then select Activate.
                 </p>
               </div>
 
               <div class="flex flex-col gap-1.5">
-                <label for="response-code" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Activation Response Code</label>
-                <input id="response-code" type="text" placeholder="Paste response code from ClearVault support" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 font-mono text-mono-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <label for="response-code" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Activation Response</label>
+                <textarea id="response-code" rows="3" spellcheck="false" placeholder="Paste the response text here, or choose the response file" class="w-full py-2 rounded border border-light-outline-variant bg-light-surface px-3.5 font-mono text-mono-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></textarea>
+                <div><button type="button" id="choose-response-file" class="h-9 inline-flex items-center gap-1.5 px-3 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_open</span><span data-design-text-token="label-sm">Choose Response File</span></button></div>
               </div>
 
               <div id="offline-error" class="hidden p-gutter-sm rounded border border-red-200 bg-red-50 font-body text-body-sm text-red-700" data-design-text-token="body-sm">
-                Please enter a valid activation response code supplied by ClearVault support.
+                Paste the activation response text, or choose the response file.
               </div>
             </section>
 
@@ -501,4 +508,5 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
 
   <script src="app.js"></script>
+  <script src="wire/activation.js"></script>
 </body></html>

@@ -225,7 +225,7 @@ pub enum LaunchScreen {
 pub struct AppState {
     /// Added with licensing in Phase 7; absent from the JSON until then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub licence: Option<LicenseState>,
+    pub licence: Option<LicenceInfo>,
     pub has_previous_scan: bool,
     pub scan_running: bool,
     /// The previous run ended mid-scan (crash, power loss). One-shot: true on the first
@@ -593,23 +593,70 @@ pub enum ScanFailureReason {
 // Licensing
 // ---------------------------------------------------------------------------
 
+/// The label reports carry before a licence is activated.
+pub const TRIAL_REPORT_LABEL: &str = "TRIAL VERSION";
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LicenceStatus {
+    /// Trial with scans left.
+    Trial,
+    /// A valid activated licence for this computer.
+    Licensed,
+    /// Trial scans used up (or the trial data was missing or tampered with).
+    TrialExhausted,
+    /// A saved licence exists but does not verify (damaged, or for another computer).
+    Invalid,
+}
+
+/// Everything the UI and the reports need to know about the licence.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(tag = "status", rename_all = "snake_case")]
-pub enum LicenseState {
-    Trial {
-        scans_used: u8,
-        scans_limit: u8,
-        max_groups_per_scan: usize,
-    },
-    TrialExhausted {
-        scans_used: u8,
-        scans_limit: u8,
-    },
-    Activated {
-        organisation_name: String,
-        licence_key_masked: String,
-        activated_at_utc: String,
-    },
+pub struct LicenceInfo {
+    pub status: LicenceStatus,
+    /// Organisation from the activated licence; `None` unless `status` is `licensed`.
+    pub organisation: Option<String>,
+    /// First 16 hex digits (upper case) of SHA-256 of the signed response; licensed only.
+    pub licence_id: Option<String>,
+    /// `****-****-****-1234`; licensed only.
+    pub licence_key_masked: Option<String>,
+    pub activated_at_utc: Option<String>,
+    pub scans_used: u8,
+    pub scans_allowed: u8,
+    /// Duplicate groups a trial scan keeps.
+    pub max_groups_per_scan: usize,
+}
+
+impl LicenceInfo {
+    pub fn is_licensed(&self) -> bool {
+        self.status == LicenceStatus::Licensed
+    }
+
+    pub fn scans_remaining(&self) -> u8 {
+        self.scans_allowed.saturating_sub(self.scans_used)
+    }
+
+    /// The organisation line for reports: the licensed organisation, else "TRIAL VERSION".
+    pub fn report_label(&self) -> String {
+        match (&self.status, &self.organisation) {
+            (LicenceStatus::Licensed, Some(org)) if !org.trim().is_empty() => org.clone(),
+            _ => TRIAL_REPORT_LABEL.to_string(),
+        }
+    }
+}
+
+/// Why a licence action failed. The UI maps each to its own dialog.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LicenceError {
+    /// The licence key is not in the `CVCA-XXXX-XXXX-XXXX-XXXX` form or its check digit fails.
+    InvalidKey,
+    /// The organisation name is empty, too long or has control characters.
+    InvalidOrganisation,
+    /// The activation response is damaged, forged or not for this key.
+    InvalidResponse,
+    /// The response is valid but was issued for another computer.
+    WrongComputer,
+    /// The licence could not be saved.
+    Storage,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -617,6 +664,9 @@ pub struct ActivationRequest {
     pub request_version: u8,
     pub machine_id: String,
     pub licence_key: String,
+    /// Organisation name to appear on reports; the issuer signs it into the response.
+    #[serde(default)]
+    pub organisation_name: String,
     pub created_at_utc: String,
 }
 
@@ -681,11 +731,20 @@ pub trait DuplicateScanner: Send + Sync {
 
 /// Decoupled licensing & trial management contract.
 pub trait LicenseProvider: Send + Sync {
-    fn status(&self) -> DomainResult<LicenseState>;
-    fn can_start_scan(&self) -> DomainResult<bool>;
-    fn record_completed_trial_scan(&self) -> DomainResult<LicenseState>;
-    fn create_offline_request(&self, licence_key: &str) -> DomainResult<ActivationRequest>;
-    fn activate_offline(&self, response: &ActivationResponse) -> DomainResult<LicenseState>;
+    /// Current licence state. Never fails: unreadable or tampered trial data reads as exhausted.
+    fn info(&self) -> LicenceInfo;
+    /// False once the trial is used up (or the licence is invalid).
+    fn can_start_scan(&self) -> bool;
+    /// `Some(n)` while on the trial (keep only the first `n` groups), `None` when licensed.
+    fn trial_group_limit(&self) -> Option<usize>;
+    /// Counts a completed scan against the trial; a no-op when licensed.
+    fn record_completed_scan(&self);
+    fn create_request(
+        &self,
+        licence_key: &str,
+        organisation: &str,
+    ) -> Result<ActivationRequest, LicenceError>;
+    fn activate(&self, response: &ActivationResponse) -> Result<LicenceInfo, LicenceError>;
 }
 
 /// Decoupled report & diagnostic export contract.

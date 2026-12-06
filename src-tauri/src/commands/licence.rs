@@ -1,47 +1,210 @@
-//! Trial and offline licence activation. Real implementation: Phase 7 (WP7.A).
+//! Trial and offline licence activation (Phase 7).
+//!
+//! Flow: `create_activation_request` / `export_activation_request` (a `.cvreq` file for the
+//! vendor) then `import_activation_response` with the signed answer (file or pasted text).
 
-use crate::error::{ErrorCode, IpcError, IpcResult};
+use crate::error::{
+    ErrorCode, IpcError, IpcResult, MSG_INVALID_ORGANISATION, MSG_LICENCE_NOT_SAVED,
+};
 use crate::state::AppServices;
-use domain::{ActivationRequest, LicenseState};
-use tauri::State;
+use domain::{ActivationRequest, LicenceError, LicenceInfo};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
-#[tauri::command]
-pub fn get_license_status(services: State<'_, AppServices>) -> IpcResult<LicenseState> {
-    services.licensing.status().map_err(|e| {
-        eprintln!("licence status failed: {e}");
-        IpcError::from_code(ErrorCode::Internal)
-    })
+/// Largest response file the app will read.
+const MAX_RESPONSE_BYTES: u64 = 64 * 1024;
+
+/// Maps a licence failure to the code the UI turns into the matching dialog.
+pub fn licence_error(e: LicenceError) -> IpcError {
+    match e {
+        LicenceError::InvalidKey => ErrorCode::InvalidLicenceKey.into(),
+        LicenceError::InvalidOrganisation => {
+            IpcError::new(ErrorCode::InvalidInput, MSG_INVALID_ORGANISATION)
+        }
+        LicenceError::InvalidResponse => ErrorCode::InvalidActivationResponse.into(),
+        LicenceError::WrongComputer => ErrorCode::WrongComputer.into(),
+        LicenceError::Storage => IpcError::internal(MSG_LICENCE_NOT_SAVED),
+    }
 }
 
-/// Licence details for the Licence Management page (organisation, masked key, licence ID).
+/// Licence status for the launch screens, Licence Management and the reports: status
+/// (`trial`, `licensed`, `trial_exhausted`, `invalid`), organisation (licensed only), licence
+/// ID, masked key, and the trial scan counts.
 #[tauri::command]
-pub fn get_licence_info() -> IpcResult<LicenseState> {
-    Err(IpcError::not_implemented())
+pub fn get_licence_info(services: State<'_, AppServices>) -> LicenceInfo {
+    services.licensing.info()
 }
 
 /// Builds the offline activation request for a licence key and organisation name.
 #[tauri::command]
 pub fn create_activation_request(
+    services: State<'_, AppServices>,
     licence_key: String,
     organisation: String,
 ) -> IpcResult<ActivationRequest> {
-    let _ = (licence_key, organisation);
-    Err(IpcError::not_implemented())
+    services
+        .licensing
+        .create_request(&licence_key, &organisation)
+        .map_err(licence_error)
 }
 
 /// Saves the activation request as a `.cvreq` file; returns the saved path or `None` if the
 /// user cancelled the Save dialog.
 #[tauri::command]
-pub async fn export_activation_request() -> IpcResult<Option<String>> {
-    Err(IpcError::not_implemented())
+pub async fn export_activation_request(
+    app: AppHandle,
+    licence_key: String,
+    organisation: String,
+) -> IpcResult<Option<String>> {
+    let request = app
+        .state::<AppServices>()
+        .licensing
+        .create_request(&licence_key, &organisation)
+        .map_err(licence_error)?;
+    let Some(target) = app
+        .dialog()
+        .file()
+        .set_title("Save activation request")
+        .set_file_name("ClearVault_Activation_Request.cvreq")
+        .add_filter("ClearVault activation request", &["cvreq"])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let path = target
+        .into_path()
+        .map_err(|_| IpcError::from(ErrorCode::ExportFailed))?;
+    let json =
+        serde_json::to_vec_pretty(&request).map_err(|_| IpcError::from(ErrorCode::ExportFailed))?;
+    std::fs::write(&path, json).map_err(|e| {
+        eprintln!("could not save the activation request: {e}");
+        IpcError::from(ErrorCode::ExportFailed)
+    })?;
+    Ok(Some(path.to_string_lossy().into_owned()))
 }
 
-/// Applies the signed activation response, given as pasted text or a file path.
+/// Applies the signed activation response. With `text` it is the pasted response; without,
+/// the app asks for the response file (`None` back means the user cancelled).
 #[tauri::command]
-pub fn import_activation_response(
+pub async fn import_activation_response(
+    app: AppHandle,
     text: Option<String>,
-    path: Option<String>,
-) -> IpcResult<LicenseState> {
-    let _ = (text, path);
-    Err(IpcError::not_implemented())
+) -> IpcResult<Option<LicenceInfo>> {
+    let text = match text.filter(|t| !t.trim().is_empty()) {
+        Some(t) => t,
+        None => {
+            let Some(picked) = app
+                .dialog()
+                .file()
+                .set_title("Choose the activation response file")
+                .add_filter("ClearVault activation response", &["cvresp", "json", "txt"])
+                .blocking_pick_file()
+            else {
+                return Ok(None);
+            };
+            let path = picked
+                .into_path()
+                .map_err(|_| IpcError::from(ErrorCode::InvalidActivationResponse))?;
+            read_small_file(&path)?
+        }
+    };
+    let services = app.state::<AppServices>();
+    apply_response_text(services.licensing.as_ref(), &text).map(Some)
+}
+
+fn read_small_file(path: &std::path::Path) -> IpcResult<String> {
+    let bad = || IpcError::from(ErrorCode::InvalidActivationResponse);
+    let meta = std::fs::metadata(path).map_err(|_| bad())?;
+    if !meta.is_file() || meta.len() > MAX_RESPONSE_BYTES {
+        return Err(bad());
+    }
+    std::fs::read_to_string(path).map_err(|_| bad())
+}
+
+/// Parses a response (file contents or pasted text) and activates with it.
+pub fn apply_response_text(
+    licensing: &dyn domain::LicenseProvider,
+    text: &str,
+) -> IpcResult<LicenceInfo> {
+    let response = licensing::parse_response(text).map_err(licence_error)?;
+    licensing.activate(&response).map_err(licence_error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use domain::{LicenceStatus, LicenseProvider};
+    use licensing::store::TrialStore;
+    use licensing::test_keys::test_signing_key;
+    use licensing::{keys, OfflineLicenseManager};
+
+    fn manager(tag: &str) -> (OfflineLicenseManager, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cv-ipc-lic-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mgr = OfflineLicenseManager::new(
+            test_signing_key().verifying_key(),
+            Ok("AAAAAAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD".into()),
+            TrialStore::new(dir.clone(), licensing::memory_mirror(), 2),
+            Box::new(|| 1_800_000_000),
+        );
+        (mgr, dir)
+    }
+
+    #[test]
+    fn errors_map_to_stable_codes() {
+        let code = |e| licence_error(e).code;
+        assert_eq!(code(LicenceError::InvalidKey), ErrorCode::InvalidLicenceKey);
+        assert_eq!(
+            code(LicenceError::InvalidResponse),
+            ErrorCode::InvalidActivationResponse
+        );
+        assert_eq!(code(LicenceError::WrongComputer), ErrorCode::WrongComputer);
+        assert_eq!(
+            code(LicenceError::InvalidOrganisation),
+            ErrorCode::InvalidInput
+        );
+        assert_eq!(code(LicenceError::Storage), ErrorCode::Internal);
+    }
+
+    /// The vendor side (`keygen-cli sign-request`) signs a request written by the app and the
+    /// app imports the pasted text.
+    #[test]
+    fn issue_with_the_test_key_then_import_pasted_text() {
+        let (mgr, dir) = manager("paste");
+        let key = keys::make_key([7; 15]);
+        let req = mgr.create_request(&key, "Rao & Co").unwrap();
+        let resp = licensing::sign_activation_response(
+            &test_signing_key(),
+            &req.machine_id,
+            &req.licence_key,
+            &req.organisation_name,
+            "2026-12-06T09:00:00Z",
+        );
+        let text = serde_json::to_string_pretty(&resp).unwrap();
+        let info = apply_response_text(&mgr, &text).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        assert_eq!(info.organisation.as_deref(), Some("Rao & Co"));
+        // Garbage text and oversized text are "invalid response".
+        for bad in ["", "hello", "{}", &"x".repeat(100_000)] {
+            assert_eq!(
+                apply_response_text(&mgr, bad).unwrap_err().code,
+                ErrorCode::InvalidActivationResponse
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn response_files_over_the_limit_are_refused() {
+        let dir = std::env::temp_dir().join(format!("cv-ipc-file-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let big = dir.join("big.cvresp");
+        std::fs::write(&big, vec![b'x'; 70_000]).unwrap();
+        assert!(read_small_file(&big).is_err());
+        let ok = dir.join("ok.cvresp");
+        std::fs::write(&ok, b"{}").unwrap();
+        assert_eq!(read_small_file(&ok).unwrap(), "{}");
+        assert!(read_small_file(&dir).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

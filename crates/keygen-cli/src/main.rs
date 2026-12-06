@@ -5,6 +5,7 @@ use domain::{ActivationRequest, ActivationResponse};
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use getrandom::rand_core::UnwrapErr;
 use getrandom::SysRng;
+use licensing::keys::{make_key, normalise_key};
 use licensing::{now_utc_rfc3339, sign_activation_response, verify_activation_signature};
 use std::env;
 use std::fs;
@@ -26,6 +27,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
 
     match cmd {
         "generate-keys" => cmd_generate_keys(&args[1..]),
+        "new-key" => cmd_new_key(),
         "sign-request" => cmd_sign_request(&args[1..]),
         "sign-manual" => cmd_sign_manual(&args[1..]),
         "verify" => cmd_verify(&args[1..]),
@@ -44,14 +46,27 @@ ClearVault CA Internal Offline Keygen CLI
 
 USAGE:
   keygen-cli generate-keys [--out-dir <dir>]
-  keygen-cli sign-request --private-key <hex|path> --request <req.json> --org <name> [--out <resp.json>]
-  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <resp.json>]
-  keygen-cli verify       --public-key <hex|path> --response <resp.json>"
+  keygen-cli new-key
+  keygen-cli sign-request --private-key <hex|path> --request <file.cvreq> [--org <name>] [--out <file.cvresp>]
+  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.cvresp>]
+  keygen-cli verify       --public-key <hex|path> --response <file.cvresp>
+
+  --org on sign-request overrides the organisation written in the request.
+  --private-key test uses the built-in TEST key (matches the test public key in the app)."
     );
 }
 
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
     args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone())
+}
+
+/// `test` means the built-in test key (for development only); anything else is hex or a file.
+fn load_signing_key(spec: &str) -> Result<SigningKey, String> {
+    if spec == "test" {
+        eprintln!("WARNING: signing with the built-in TEST key. Never do this for a customer.");
+        return Ok(licensing::test_keys::test_signing_key());
+    }
+    Ok(SigningKey::from_bytes(&read_hex_32(spec)?))
 }
 
 fn read_hex_32(spec: &str) -> Result<[u8; 32], String> {
@@ -88,26 +103,51 @@ fn cmd_generate_keys(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Signs a request: the key must be a valid `CVCA-...` key; the organisation is the override
+/// if given, else the one written in the request.
+fn issue_response(
+    signing_key: &SigningKey,
+    req: &ActivationRequest,
+    org_override: Option<&str>,
+) -> Result<ActivationResponse, String> {
+    let key = normalise_key(&req.licence_key)
+        .ok_or_else(|| "The licence key in the request is not valid.".to_string())?;
+    if req.machine_id.trim().is_empty() {
+        return Err("The request has no machine ID.".into());
+    }
+    let org = org_override.unwrap_or(&req.organisation_name).trim();
+    if org.is_empty() {
+        return Err("No organisation: the request has none and --org was not given.".into());
+    }
+    Ok(sign_activation_response(
+        signing_key,
+        &req.machine_id,
+        &key,
+        org,
+        &now_utc_rfc3339(),
+    ))
+}
+
+fn cmd_new_key() -> Result<(), String> {
+    let mut random = [0u8; 15];
+    getrandom::fill(&mut random).map_err(|e| format!("No random source: {e}"))?;
+    println!("{}", make_key(random));
+    Ok(())
+}
+
 fn cmd_sign_request(args: &[String]) -> Result<(), String> {
     let priv_spec =
         flag_value(args, "--private-key").ok_or_else(|| "Missing --private-key".to_string())?;
     let req_path = flag_value(args, "--request").ok_or_else(|| "Missing --request".to_string())?;
-    let org = flag_value(args, "--org").ok_or_else(|| "Missing --org".to_string())?;
 
     let req_json = fs::read_to_string(&req_path)
         .map_err(|e| format!("Failed reading request '{req_path}': {e}"))?;
     let req: ActivationRequest =
-        serde_json::from_str(&req_json).map_err(|e| format!("Invalid request JSON: {e}"))?;
+        serde_json::from_str(req_json.trim().trim_start_matches('\u{feff}'))
+            .map_err(|e| format!("Invalid request file: {e}"))?;
 
-    let signing_key = SigningKey::from_bytes(&read_hex_32(&priv_spec)?);
-    let resp = sign_activation_response(
-        &signing_key,
-        &req.machine_id,
-        &req.licence_key,
-        &org,
-        &now_utc_rfc3339(),
-    );
-
+    let signing_key = load_signing_key(&priv_spec)?;
+    let resp = issue_response(&signing_key, &req, flag_value(args, "--org").as_deref())?;
     emit_response(&resp, flag_value(args, "--out").as_deref())
 }
 
@@ -119,9 +159,14 @@ fn cmd_sign_manual(args: &[String]) -> Result<(), String> {
     let key = flag_value(args, "--key").ok_or_else(|| "Missing --key".to_string())?;
     let org = flag_value(args, "--org").ok_or_else(|| "Missing --org".to_string())?;
 
-    let signing_key = SigningKey::from_bytes(&read_hex_32(&priv_spec)?);
-    let resp = sign_activation_response(&signing_key, &machine_id, &key, &org, &now_utc_rfc3339());
-
+    let req = ActivationRequest {
+        request_version: 1,
+        machine_id,
+        licence_key: key,
+        organisation_name: org,
+        created_at_utc: now_utc_rfc3339(),
+    };
+    let resp = issue_response(&load_signing_key(&priv_spec)?, &req, None)?;
     emit_response(&resp, flag_value(args, "--out").as_deref())
 }
 
@@ -138,7 +183,8 @@ fn cmd_verify(args: &[String]) -> Result<(), String> {
     let resp: ActivationResponse =
         serde_json::from_str(&resp_json).map_err(|e| format!("Invalid response JSON: {e}"))?;
 
-    verify_activation_signature(&verifying_key, &resp).map_err(|e| e.to_string())?;
+    verify_activation_signature(&verifying_key, &resp)
+        .map_err(|_| "INVALID: the signature does not match.".to_string())?;
     println!("VALID: {} ({})", resp.organisation_name, resp.machine_id);
     Ok(())
 }
@@ -157,6 +203,24 @@ fn emit_response(resp: &ActivationResponse, out: Option<&str>) -> Result<(), Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use domain::{LicenceError, LicenceStatus, LicenseProvider};
+    use licensing::store::TrialStore;
+    use licensing::test_keys::test_signing_key;
+    use licensing::OfflineLicenseManager;
+
+    const MACHINE: &str = "AAAAAAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD";
+
+    fn app(tag: &str, machine: &str) -> (OfflineLicenseManager, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("cv-keygen-{}-{tag}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mgr = OfflineLicenseManager::new(
+            test_signing_key().verifying_key(),
+            Ok(machine.to_string()),
+            TrialStore::new(dir.clone(), licensing::memory_mirror(), 2),
+            Box::new(|| 1_800_000_000),
+        );
+        (mgr, dir)
+    }
 
     #[test]
     fn roundtrip_sign_and_verify() {
@@ -170,5 +234,65 @@ mod tests {
             "2026-12-02T12:00:00Z",
         );
         assert!(verify_activation_signature(&verifying_key, &resp).is_ok());
+    }
+
+    #[test]
+    fn app_request_file_to_keygen_response_file_to_app_import() {
+        let (mgr, dir) = app("full", MACHINE);
+        let key = make_key([9; 15]);
+        let request = mgr.create_request(&key, "Iyer Associates").unwrap();
+        // Through the files the two programs exchange.
+        let req_text = serde_json::to_string_pretty(&request).unwrap();
+        let req: ActivationRequest = serde_json::from_str(&req_text).unwrap();
+        let resp = issue_response(&test_signing_key(), &req, None).unwrap();
+        let resp_text = serde_json::to_string_pretty(&resp).unwrap();
+        let parsed = licensing::parse_response(&resp_text).unwrap();
+        let info = mgr.activate(&parsed).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        assert_eq!(info.organisation.as_deref(), Some("Iyer Associates"));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn org_override_wins_and_a_missing_org_is_refused() {
+        let key = make_key([2; 15]);
+        let mut req = ActivationRequest {
+            request_version: 1,
+            machine_id: MACHINE.into(),
+            licence_key: key,
+            organisation_name: "From Request".into(),
+            created_at_utc: now_utc_rfc3339(),
+        };
+        let resp = issue_response(&test_signing_key(), &req, Some("Override Ltd")).unwrap();
+        assert_eq!(resp.organisation_name, "Override Ltd");
+        req.organisation_name.clear();
+        assert!(issue_response(&test_signing_key(), &req, None).is_err());
+    }
+
+    #[test]
+    fn keygen_refuses_bad_keys_and_the_app_refuses_other_machines() {
+        let mut req = ActivationRequest {
+            request_version: 1,
+            machine_id: MACHINE.into(),
+            licence_key: "CVCA-ABCD-1234".into(),
+            organisation_name: "Org".into(),
+            created_at_utc: now_utc_rfc3339(),
+        };
+        assert!(issue_response(&test_signing_key(), &req, None).is_err());
+
+        req.licence_key = make_key([4; 15]);
+        let resp = issue_response(&test_signing_key(), &req, None).unwrap();
+        let (other, dir) = app("other", "11111111-22222222-33333333-44444444");
+        assert_eq!(other.activate(&resp), Err(LicenceError::WrongComputer));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_response_signed_with_another_key_is_refused_by_the_app() {
+        let (mgr, dir) = app("forged", MACHINE);
+        let req = mgr.create_request(&make_key([5; 15]), "Org").unwrap();
+        let forged = issue_response(&SigningKey::from_bytes(&[3u8; 32]), &req, None).unwrap();
+        assert_eq!(mgr.activate(&forged), Err(LicenceError::InvalidResponse));
+        let _ = fs::remove_dir_all(dir);
     }
 }

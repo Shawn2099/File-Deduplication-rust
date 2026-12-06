@@ -37,10 +37,13 @@ async fn export_report_dialog(app: AppHandle, format: ReportFormat) -> IpcResult
     let path = target
         .into_path()
         .map_err(|_| IpcError::from(ErrorCode::ExportFailed))?;
-    let reporting = app.state::<AppServices>().reporting.clone();
+    let services = app.state::<AppServices>();
+    let reporting = services.reporting.clone();
+    // The licensed organisation, or "TRIAL VERSION" before activation.
+    let label = services.licensing.info().report_label();
     let out = path.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        reporting.export_report(&result, format, "", &out)
+        reporting.export_report(&result, format, &label, &out)
     })
     .await
     .map_err(|_| IpcError::new(ErrorCode::ExportFailed, MSG_EXPORT_FAILED))?

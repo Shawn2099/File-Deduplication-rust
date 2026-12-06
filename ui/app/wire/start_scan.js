@@ -224,6 +224,11 @@
       await cv.invoke("start_scan", { roots });
       location.href = "scan_progress.html";
     } catch (err) {
+      // The trial is used up (or the licence is not valid): the exhausted page explains and offers Activate.
+      if (err && (err.code === "trial_exhausted" || err.code === "licence_invalid")) {
+        location.href = "trial_exhausted.html";
+        return;
+      }
       reset();
       // no_locations, folder_not_accessible, scan_running, previous_scan_stopping: the message is already friendly.
       setError((err && err.message) || String(err));

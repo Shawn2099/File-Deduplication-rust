@@ -2,14 +2,9 @@
 
 use clearvault_ca_lib::{run_with_services, AppServices};
 use core_engine::CzkawkaEngineAdapter;
-use domain::LicenseState;
-use ed25519_dalek::VerifyingKey;
-use licensing::{OfflineLicenseManager, TRIAL_MAX_GROUPS, TRIAL_SCAN_LIMIT};
+use licensing::OfflineLicenseManager;
 use reporting::ClearVaultReportExporter;
 use std::sync::Arc;
-
-// Placeholder verifying key for scaffold; replace with Innovizta Technologies production public key.
-const PLACEHOLDER_PUBKEY: [u8; 32] = [0u8; 32];
 
 /// The privileged helper: sets the machine `ProtectionOff` flag and returns an exit code. It
 /// never reads any other input and touches nothing else.
@@ -42,20 +37,9 @@ fn main() {
     if let Some(code) = helper_exit_code(&args) {
         std::process::exit(code as i32);
     }
-    let verifying_key = VerifyingKey::from_bytes(&PLACEHOLDER_PUBKEY)
-        .unwrap_or_else(|_| panic!("Invalid embedded verifying key"));
-
     let services = AppServices {
         scanner: Arc::new(CzkawkaEngineAdapter::new()),
-        licensing: Arc::new(OfflineLicenseManager::new(
-            verifying_key,
-            "LOCAL-MACHINE-SCAFFOLD".into(),
-            LicenseState::Trial {
-                scans_used: 0,
-                scans_limit: TRIAL_SCAN_LIMIT,
-                max_groups_per_scan: TRIAL_MAX_GROUPS,
-            },
-        )),
+        licensing: Arc::new(OfflineLicenseManager::system()),
         reporting: Arc::new(ClearVaultReportExporter::new()),
     };
 
@@ -81,10 +65,5 @@ mod tests {
                 Some(platform::elevation::EXIT_BAD_ARGS)
             );
         }
-    }
-
-    #[test]
-    fn placeholder_pubkey_decodes_with_ed25519_dalek_3() {
-        assert!(VerifyingKey::from_bytes(&PLACEHOLDER_PUBKEY).is_ok());
     }
 }

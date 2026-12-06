@@ -181,6 +181,8 @@
           <div class="min-w-0 flex-1">${inner}</div>
         </div>`;
     const notes = [];
+    // Trial label: the totals above count only the groups kept (the first 50, A–Z).
+    if (s.trial_limited) notes.push(noteRow(`<span><strong>Trial version:</strong> showing the first 50 duplicate groups (A–Z). The totals above count only these groups. Activate a licence to see every duplicate.</span>`));
     const skipped = (s.skipped && s.skipped.count) || 0;
     if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
     const changed = s.changed_during_scan || 0;

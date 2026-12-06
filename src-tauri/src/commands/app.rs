@@ -1,30 +1,38 @@
 //! Application-level commands: app state, version, exit.
 
 use crate::error::IpcResult;
+use crate::state::AppServices;
 use crate::state::{
     shutdown_scan, take_interrupted_previous, take_settings_recovered, Shared, SHUTDOWN_GRACE,
 };
 use crate::store::{persistence_unavailable, take_snapshot_recovered, with_store};
-use domain::{AppState, LaunchScreen};
+use domain::{AppState, LaunchScreen, LicenceStatus};
 use tauri::{AppHandle, Manager};
 
 /// Launch state for the UI. `interrupted_previous`, `settings_recovered` and
 /// `snapshot_recovered` are one-shot notices: true on the first call after launch only.
 /// `persistence_unavailable` is not one-shot: it stays true for the whole session.
-/// The licence (and the trial screens) join in Phase 7.
+/// `launch_screen`: trial welcome on every trial launch, the exhausted page when the trial
+/// is used up or the licence is invalid, straight to Select Locations when licensed.
 #[tauri::command]
 pub async fn get_app_state(app: AppHandle) -> IpcResult<AppState> {
     let scan_running = app.state::<Shared>().lock().status.state == "running";
-    let has_previous_scan = with_store(app, |s| s.has_snapshot()).await?;
+    let has_previous_scan = with_store(app.clone(), |s| s.has_snapshot()).await?;
+    let licence = app.state::<AppServices>().licensing.info();
+    let launch_screen = match licence.status {
+        LicenceStatus::Trial => LaunchScreen::TrialWelcome,
+        LicenceStatus::TrialExhausted | LicenceStatus::Invalid => LaunchScreen::TrialExhausted,
+        LicenceStatus::Licensed => LaunchScreen::SelectLocations,
+    };
     Ok(AppState {
-        licence: None,
+        licence: Some(licence),
         has_previous_scan,
         scan_running,
         interrupted_previous: take_interrupted_previous(),
         settings_recovered: take_settings_recovered(),
         snapshot_recovered: take_snapshot_recovered(),
         persistence_unavailable: persistence_unavailable(),
-        launch_screen: LaunchScreen::SelectLocations,
+        launch_screen,
     })
 }
 
