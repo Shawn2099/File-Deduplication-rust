@@ -73,14 +73,14 @@
     </div>${startLink}`);
 
   // state_no_duplicate_files_found
-  const noDuplicatesCard = () => cardShell("border-light-outline-variant", `
+  const noDuplicatesCard = (s) => cardShell("border-light-outline-variant", `
     <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-secondary flex items-center justify-center">
       <span class="material-symbols-outlined text-[26px]" aria-hidden="true">check_circle</span>
     </div>
     <div class="flex flex-col gap-1.5 max-w-[420px]">
       <h2 class="font-headline text-headline-md text-light-on-surface">No Duplicate Files Found</h2>
       <p class="font-body text-body-md text-light-on-surface-variant">Your scan is complete. No duplicate files were found in the selected locations.</p>
-    </div>${startLink}`);
+    </div>${(() => { const n = noteRows(s); return n.length ? `<div class="flex flex-col gap-1 w-full text-left">${n.join("")}</div>` : ""; })()}${startLink}`);
 
   // state_search_returned_no_results (sits inside the list)
   const noMatchCard = () => `
@@ -138,26 +138,29 @@
 
   const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
+  // Why a selected location was left out (codes from skipped_locations[].reason).
+  const REASONS = {
+    protected: { count: "protected", why: "Protected location" },
+    cloud: { count: "cloud folder", why: "Cloud folder" },
+    app_data: { count: "app data folder", why: "App data folder" },
+    unavailable: { count: "not available", why: "Drive was not available" },
+    missing: { count: "not found", why: "Folder was not found" },
+    unreadable: { count: "could not be opened", why: "Folder could not be opened" },
+    other: { count: "other", why: "Skipped" },
+  };
+
   function fillSummary(s) {
     const cards = document.querySelectorAll("main section .grid span.font-display");
     cards[0].textContent = s.groups.toLocaleString();
     cards[1].textContent = s.extra_copies.toLocaleString();
     cards[2].textContent = cv.formatBytes(s.extra_bytes);
 
-    const lines = [];
-    const skipped = (s.skipped && s.skipped.count) || 0;
-    if (skipped > 0) lines.push(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`);
-    const changed = s.changed_during_scan || 0;
-    if (changed > 0) lines.push(`${plural(changed, "file", "files")} changed while the scan was running and ${changed === 1 ? "was" : "were"} left out of the results.`);
-    if (lines.length) {
+    const notes = noteRows(s);
+    if (notes.length) {
       const p = document.createElement("div");
       p.id = "results-notes";
       p.className = "flex flex-col gap-1";
-      p.innerHTML = lines.map((l) => `
-        <p class="flex items-center gap-gutter-sm font-body text-body-sm text-light-on-surface-variant">
-          <span class="material-symbols-outlined text-[18px] text-light-outline shrink-0" aria-hidden="true">info</span>
-          <span>${esc(l)}</span>
-        </p>`).join("");
+      p.innerHTML = notes.join("");
       cards[0].closest(".grid").insertAdjacentElement("afterend", p);
     }
 
@@ -168,6 +171,41 @@
         dateEl.textContent = "Last scanned: " + when.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
       }
     }
+  }
+
+  // Note lines under the summary (skipped files, changed files, skipped locations); only counts > 0.
+  function noteRows(s) {
+    const noteRow = (inner) => `
+        <div class="flex items-start gap-gutter-sm font-body text-body-sm text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[18px] text-light-outline shrink-0" aria-hidden="true">info</span>
+          <div class="min-w-0 flex-1">${inner}</div>
+        </div>`;
+    const notes = [];
+    const skipped = (s.skipped && s.skipped.count) || 0;
+    if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
+    const changed = s.changed_during_scan || 0;
+    if (changed > 0) notes.push(noteRow(`<span>${esc(`${plural(changed, "file", "files")} changed during the scan and ${changed === 1 ? "was" : "were"} left out of the results.`)}</span>`));
+    const locs = Array.isArray(s.skipped_locations) ? s.skipped_locations : [];
+    if (locs.length > 0) {
+      const counts = new Map();
+      locs.forEach((l) => {
+        const t = (REASONS[l.reason] || REASONS.other).count;
+        counts.set(t, (counts.get(t) || 0) + 1);
+      });
+      const parts = [...counts].map(([t, n]) => `${n.toLocaleString()} ${t}`).join(", ");
+      const head = `${plural(locs.length, "location was", "locations were")} skipped: ${parts}`;
+      const items = locs.map((l) => `
+          <li class="py-1">
+            <span class="font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]">${esc(String(l.path))}</span>
+            <span class="block text-light-on-surface-variant">${esc((REASONS[l.reason] || REASONS.other).why)}</span>
+          </li>`).join("");
+      notes.push(noteRow(`
+        <details>
+          <summary class="cursor-pointer">${esc(head)}</summary>
+          <ul class="mt-1 pl-gutter-sm max-h-48 overflow-auto">${items}</ul>
+        </details>`));
+    }
+    return notes;
   }
 
   const driveLabel = (d) => (d.startsWith("\\\\") ? `Network ${d}` : `Drive ${d}`);
@@ -511,7 +549,7 @@
       return showState(errorCard(String(e)).replace('onclick="retryResults()"', 'onclick="location.reload()"'), false);
     }
     if (!summary) return showState(noPreviousCard(), false);
-    if (!summary.groups) return showState(noDuplicatesCard(), isHistory);
+    if (!summary.groups) return showState(noDuplicatesCard(summary), isHistory);
     fillSummary(summary);
     let opts = null;
     try { opts = await cv.invoke("get_filter_options", { source }); } catch (_) { /* filters fall back to "All" only */ }

@@ -31,6 +31,123 @@ pub fn save_settings(app: AppHandle, settings: AppSettings) -> IpcResult<()> {
     save_settings_atomic(&app, &settings)
 }
 
+/// Whether built-in protection is on, and why (plan 4.7). Protection is off only when the
+/// user preference is off **and** the machine flag is set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct ProtectionState {
+    pub effective_on: bool,
+    pub user_pref_on: bool,
+    pub machine_flag_off: bool,
+}
+
+/// The one rule for the protection setting; the same one `resolve_protections` applies.
+pub fn combine_protection(user_pref_on: bool, machine_flag_off: bool) -> ProtectionState {
+    ProtectionState {
+        effective_on: user_pref_on || !machine_flag_off,
+        user_pref_on,
+        machine_flag_off,
+    }
+}
+
+/// Reads the machine flag. A read error counts as "flag not set" (protection stays on).
+fn machine_flag_off() -> bool {
+    match platform::registry::read_hklm_dword(
+        platform::registry::CLEARVAULT_KEY,
+        platform::registry::PROTECTION_OFF_VALUE,
+    ) {
+        Ok(v) => v.is_some_and(|v| v != 0),
+        Err(e) => {
+            eprintln!("protection flag could not be read: {e}");
+            false
+        }
+    }
+}
+
+const MSG_PROTECTION_DECLINED: &str =
+    "Administrator permission was not granted, so built-in protection stays on.";
+const MSG_PROTECTION_FAILED: &str =
+    "Could not turn off built-in protection. It stays on. Please try again.";
+/// How long the elevated helper may take once the UAC prompt has been answered.
+const HELPER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Maps the elevated helper's outcome to success or a friendly error. Only exit code 0 is
+/// success; a declined UAC prompt (1223) gets its own message.
+fn helper_outcome(result: platform::Result<u32>) -> IpcResult<()> {
+    match result {
+        Ok(platform::elevation::EXIT_OK) => Ok(()),
+        Err(platform::PlatformError::Os { code, .. })
+            if code == platform::elevation::ERROR_CANCELLED =>
+        {
+            Err(IpcError::new(
+                ErrorCode::AccessDenied,
+                MSG_PROTECTION_DECLINED,
+            ))
+        }
+        other => {
+            eprintln!("protection helper failed: {other:?}");
+            Err(IpcError::internal(MSG_PROTECTION_FAILED))
+        }
+    }
+}
+
+#[tauri::command]
+pub fn get_protection_state(app: AppHandle) -> ProtectionState {
+    combine_protection(
+        load_settings(&app).built_in_protections_enabled,
+        machine_flag_off(),
+    )
+}
+
+/// Turns built-in protection off: relaunches this exe elevated (UAC) to set the machine flag,
+/// and only when that succeeded saves the user preference off. A declined prompt or any
+/// failure leaves everything unchanged.
+#[tauri::command]
+pub async fn set_protection_off(app: AppHandle) -> IpcResult<ProtectionState> {
+    let outcome = tauri::async_runtime::spawn_blocking(|| {
+        platform::elevation::run_elevated_and_wait(
+            &[std::ffi::OsString::from(
+                platform::elevation::PROTECTION_OFF_ARG,
+            )],
+            HELPER_TIMEOUT,
+        )
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
+    helper_outcome(outcome)?;
+    // Trust but verify: the flag must really be set before the preference follows.
+    let flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
+        .await
+        .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
+    if !flag {
+        return Err(IpcError::internal(MSG_PROTECTION_FAILED));
+    }
+    let mut settings = load_settings(&app);
+    settings.built_in_protections_enabled = false;
+    save_settings_atomic(&app, &settings)?;
+    Ok(combine_protection(false, true))
+}
+
+/// Turns built-in protection on. No administrator prompt: setting the preference on is enough
+/// because protection is off only when both the preference and the machine flag say off. The
+/// machine flag is also cleared when this process happens to be elevated already.
+#[tauri::command]
+pub async fn set_protection_on(app: AppHandle) -> IpcResult<ProtectionState> {
+    let mut settings = load_settings(&app);
+    settings.built_in_protections_enabled = true;
+    save_settings_atomic(&app, &settings)?;
+    tauri::async_runtime::spawn_blocking(|| {
+        if platform::elevation::is_elevated().unwrap_or(false) {
+            let _ = platform::registry::delete_hklm_value(
+                platform::registry::CLEARVAULT_KEY,
+                platform::registry::PROTECTION_OFF_VALUE,
+            );
+        }
+        combine_protection(true, machine_flag_off())
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))
+}
+
 fn invalid_input(message: impl Into<String>) -> IpcError {
     IpcError::new(ErrorCode::InvalidInput, message)
 }
@@ -286,6 +403,44 @@ fn reason_text(reason: ProtectionReason) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn protection_is_off_only_when_both_say_off() {
+        for (pref, flag, effective) in [
+            (true, false, true),
+            (true, true, true),
+            (false, false, true),
+            (false, true, false),
+        ] {
+            let state = combine_protection(pref, flag);
+            assert_eq!(state.effective_on, effective, "pref={pref} flag={flag}");
+            assert_eq!(state.user_pref_on, pref);
+            assert_eq!(state.machine_flag_off, flag);
+        }
+    }
+
+    #[test]
+    fn helper_exit_codes_map_to_friendly_results() {
+        use platform::PlatformError;
+        assert!(helper_outcome(Ok(0)).is_ok());
+        for code in [2, 3, 4, 1] {
+            let e = helper_outcome(Ok(code)).unwrap_err();
+            assert_eq!(e.message, MSG_PROTECTION_FAILED);
+        }
+        let declined = helper_outcome(Err(PlatformError::Os {
+            api: "ShellExecuteExW",
+            code: 1223,
+        }))
+        .unwrap_err();
+        assert_eq!(declined.code, ErrorCode::AccessDenied);
+        assert_eq!(declined.message, MSG_PROTECTION_DECLINED);
+        let timeout = helper_outcome(Err(PlatformError::Os {
+            api: "WaitForSingleObject",
+            code: 258,
+        }))
+        .unwrap_err();
+        assert_eq!(timeout.message, MSG_PROTECTION_FAILED);
+    }
 
     fn settings_with(folders: &[&str]) -> AppSettings {
         AppSettings {

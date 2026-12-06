@@ -8,25 +8,69 @@
   customExcludedFolders = [];
   renderCustomFolders();
 
-  // Only one value (built_in_protections_enabled) is stored, so the three skip switches move together.
+  // One master setting drives the three skip switches. Protection is off only when the user
+  // preference is off AND the machine flag (set once through an administrator prompt) is set.
   const SKIP_SWITCHES = ["toggle-system", "toggle-apps", "toggle-recycle"];
   const syncSkipSwitches = (state) => SKIP_SWITCHES.forEach((id) => setSwitchState(id, state));
+  let protectionBusy = false;
+
+  // Warning shown above the switches while protection is effectively off.
+  const warning = document.createElement("div");
+  warning.id = "protection-off-warning";
+  warning.setAttribute("role", "alert");
+  warning.className = "hidden flex items-start gap-gutter-sm p-gutter-md rounded-md border border-red-200 bg-red-50 text-red-700";
+  warning.innerHTML = '<span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">warning</span>' +
+    '<span class="font-body text-body-sm">Built-in protection is off. System and program folders will be included in scans.</span>';
+  const switchBox = document.getElementById("toggle-system").closest(".border");
+  if (switchBox) switchBox.parentNode.insertBefore(warning, switchBox);
+
+  function showProtection(state) {
+    syncSkipSwitches(!!state.effective_on);
+    warning.classList.toggle("hidden", !!state.effective_on);
+    if (loaded) loaded.built_in_protections_enabled = !!state.user_pref_on;
+  }
+
+  async function turnProtectionOn() {
+    syncSkipSwitches(true);
+    warning.classList.add("hidden");
+    try {
+      showProtection(await cv.invoke("set_protection_on"));
+      showToast("Built-in protection is on");
+    } catch (e) {
+      syncSkipSwitches(false);
+      warning.classList.remove("hidden");
+      showToast(String(e));
+    }
+  }
+
   const origProtectedToggle = window.handleProtectedToggle;
   window.handleProtectedToggle = function (id, label) {
-    origProtectedToggle(id, label);
-    // Turning on applies immediately; turning off waits for the confirmation dialog.
-    if (document.getElementById(id).getAttribute("aria-checked") === "true") syncSkipSwitches(true);
+    if (protectionBusy) return;
+    if (document.getElementById(id).getAttribute("aria-checked") === "true") {
+      origProtectedToggle(id, label); // opens the administrator confirmation dialog
+    } else {
+      turnProtectionOn(); // turning on never needs administrator permission
+    }
   };
+  // The Recycle Bin switch belongs to the same setting, so it follows the same rules.
   const origSimpleToggle = window.toggleSimpleSwitch;
   window.toggleSimpleSwitch = function (id) {
+    if (id === "toggle-recycle") return window.handleProtectedToggle(id, "Recycle Bin");
     origSimpleToggle(id);
-    if (id === "toggle-recycle") syncSkipSwitches(document.getElementById(id).getAttribute("aria-checked") === "true");
   };
-  const origConfirmDisable = window.confirmProtectedDisable;
-  window.confirmProtectedDisable = function () {
-    const wasPending = !!pendingProtectedToggleId;
-    origConfirmDisable();
-    if (wasPending) syncSkipSwitches(false);
+  window.confirmProtectedDisable = async function () {
+    if (!pendingProtectedToggleId || protectionBusy) return;
+    protectionBusy = true;
+    cancelProtectedDisable(); // closes the dialog and clears the pending switch
+    showToast("Waiting for Windows to ask for administrator permission...");
+    try {
+      showProtection(await cv.invoke("set_protection_off"));
+      showToast("Built-in protection is off");
+    } catch (e) {
+      showToast(String(e)); // declined or failed: protection stays on
+    } finally {
+      protectionBusy = false;
+    }
   };
 
   const isOn = (id) => document.getElementById(id).getAttribute("aria-checked") === "true";
@@ -37,7 +81,6 @@
 
   function apply(s) {
     // The master "built-in protections" setting drives all three skip switches.
-    ["toggle-system", "toggle-apps", "toggle-recycle"].forEach((id) => setSwitchState(id, !!s.built_in_protections_enabled));
     setSwitchState("toggle-diagnostics", !!s.diagnostic_logging_enabled);
     selectPerformance(s.performance || "balanced");
     selectTheme(s.appearance || "light");
@@ -65,6 +108,7 @@
     }
     const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
+    refreshProtection();
     showToast(perfChanged ? "Saved. Scan performance applies the next time ClearVault CA starts." : okMessage);
     return true;
   }
@@ -134,8 +178,13 @@
     }
   };
 
-  cv.invoke("get_settings").then((s) => {
+  function refreshProtection() {
+    cv.invoke("get_protection_state").then(showProtection).catch((e) => showToast(`Could not check built-in protection: ${e}`));
+  }
+
+  Promise.all([cv.invoke("get_settings"), cv.invoke("get_protection_state")]).then(([s, state]) => {
     loaded = s;
     apply(s);
+    showProtection(state);
   }).catch((e) => showToast(`Could not load settings: ${e}`));
 })();

@@ -8,9 +8,9 @@ use std::path::PathBuf;
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_PATH_NOT_FOUND};
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW, HKEY,
-    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, REG_DWORD, REG_EXPAND_SZ, REG_SZ,
-    REG_VALUE_TYPE,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW,
+    RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ,
+    KEY_SET_VALUE, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
 };
 
 /// `SyncRootManager` (OneDrive, Dropbox, ...) below `HKLM` / `HKCU`.
@@ -238,10 +238,92 @@ pub fn hklm_subkeys(subkey: &str) -> Result<Vec<String>> {
     }
 }
 
-/// Writes a `REG_DWORD` under `HKEY_LOCAL_MACHINE\<subkey>`; needs an elevated process.
-/// Owner: WP2.F.
-pub fn write_hklm_dword(_subkey: &str, _value: &str, _data: u32) -> Result<()> {
-    Err(PlatformError::NotImplemented("registry::write_hklm_dword"))
+/// The ClearVault machine key below `HKLM` (holds the `ProtectionOff` flag).
+pub const CLEARVAULT_KEY: &str = r"SOFTWARE\Innovizta\ClearVaultCA";
+/// The `REG_DWORD` value under [`CLEARVAULT_KEY`]: non-zero turns built-in protection off
+/// (together with the user preference, plan 4.7).
+pub const PROTECTION_OFF_VALUE: &str = "ProtectionOff";
+
+/// Creates (if needed) `hive\subkey` and sets a `REG_DWORD`.
+fn write_dword(hive: HKEY, subkey: &str, value: &str, data: u32) -> Result<()> {
+    let name = wide(subkey);
+    let value_name = wide(value);
+    let mut handle = HKEY::default();
+    // SAFETY: `name` is NUL-terminated and outlives the call; `handle` is a valid out pointer.
+    let status = unsafe {
+        RegCreateKeyExW(
+            hive,
+            PCWSTR(name.as_ptr()),
+            None,
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_SET_VALUE,
+            None,
+            &mut handle,
+            None,
+        )
+    };
+    if status.0 != 0 {
+        return Err(os_err("RegCreateKeyExW", status.0));
+    }
+    let key = Key(handle);
+    let bytes = data.to_le_bytes();
+    // SAFETY: the key is open for writing; the name is NUL-terminated; `bytes` is 4 bytes.
+    let status = unsafe {
+        RegSetValueExW(
+            key.0,
+            PCWSTR(value_name.as_ptr()),
+            None,
+            REG_DWORD,
+            Some(&bytes),
+        )
+    };
+    if status.0 != 0 {
+        return Err(os_err("RegSetValueExW", status.0));
+    }
+    Ok(())
+}
+
+/// Deletes a value under `hive\subkey`. A missing key or value is success.
+fn delete_value(hive: HKEY, subkey: &str, value: &str) -> Result<()> {
+    let name = wide(subkey);
+    let value_name = wide(value);
+    let mut handle = HKEY::default();
+    // SAFETY: `name` is NUL-terminated and outlives the call; `handle` is a valid out pointer.
+    let status = unsafe {
+        RegOpenKeyExW(
+            hive,
+            PCWSTR(name.as_ptr()),
+            None,
+            KEY_SET_VALUE,
+            &mut handle,
+        )
+    };
+    if status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND {
+        return Ok(());
+    }
+    if status.0 != 0 {
+        return Err(os_err("RegOpenKeyExW", status.0));
+    }
+    let key = Key(handle);
+    // SAFETY: the key is open for writing; the name is NUL-terminated.
+    let status = unsafe { RegDeleteValueW(key.0, PCWSTR(value_name.as_ptr())) };
+    if status.0 != 0 && status != ERROR_FILE_NOT_FOUND {
+        return Err(os_err("RegDeleteValueW", status.0));
+    }
+    Ok(())
+}
+
+/// Writes a `REG_DWORD` under `HKEY_LOCAL_MACHINE\<subkey>`, creating the key; needs an
+/// elevated process (otherwise `Err(Os { code: 5 })`). Owner: WP2.F.
+pub fn write_hklm_dword(subkey: &str, value: &str, data: u32) -> Result<()> {
+    write_dword(HKEY_LOCAL_MACHINE, subkey, value, data)
+}
+
+/// Deletes a value under `HKEY_LOCAL_MACHINE\<subkey>`; a missing key or value is `Ok`.
+/// Needs an elevated process. Owner: WP2.F.
+pub fn delete_hklm_value(subkey: &str, value: &str) -> Result<()> {
+    delete_value(HKEY_LOCAL_MACHINE, subkey, value)
 }
 
 /// Every `UserSyncRoots` value under `...\Explorer\SyncRootManager\<provider>` (OneDrive,
@@ -295,6 +377,32 @@ mod tests {
         assert!(!hklm_subkeys(&format!(r"{sub}\ProfileList"))
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn dword_write_and_delete_round_trip_under_hkcu() {
+        let base = format!(r"Software\ClearVaultCA-test-w-{}", std::process::id());
+        assert_eq!(write_dword(HKEY_CURRENT_USER, &base, "Flag", 1), Ok(()));
+        let read = open(HKEY_CURRENT_USER, &base)
+            .unwrap()
+            .map(|k| k.dword("Flag"));
+        assert_eq!(read, Some(Ok(Some(1))));
+        assert_eq!(write_dword(HKEY_CURRENT_USER, &base, "Flag", 0), Ok(()));
+        let read = open(HKEY_CURRENT_USER, &base)
+            .unwrap()
+            .map(|k| k.dword("Flag"));
+        assert_eq!(read, Some(Ok(Some(0))));
+        assert_eq!(delete_value(HKEY_CURRENT_USER, &base, "Flag"), Ok(()));
+        let read = open(HKEY_CURRENT_USER, &base)
+            .unwrap()
+            .map(|k| k.dword("Flag"));
+        assert_eq!(read, Some(Ok(None)));
+        // Deleting again, or from a missing key, is fine.
+        assert_eq!(delete_value(HKEY_CURRENT_USER, &base, "Flag"), Ok(()));
+        let _ = std::process::Command::new("reg")
+            .args(["delete", &format!(r"HKCU\{base}"), "/f"])
+            .output();
+        assert_eq!(delete_value(HKEY_CURRENT_USER, &base, "Flag"), Ok(()));
     }
 
     #[test]

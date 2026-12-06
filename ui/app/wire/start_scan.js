@@ -89,14 +89,19 @@
 
   // ---- Location checks (check_locations) ----------------------------------------------------
 
-  const BAD = ["missing", "unreadable", "invalid"];
+  const BAD = ["missing", "unreadable", "invalid", "unavailable"];
+  const SKIPPED = ["protected", "cloud"]; // shown with a notice, never blocking on their own
   const BADGE = {
     base: "loc-badge px-2.5 py-0.5 rounded font-label text-label-sm whitespace-nowrap",
     error: "bg-light-error-container text-light-on-error-container",
     info: "bg-light-surface-variant text-light-primary",
     warn: "bg-amber-50 border border-amber-200 text-amber-700",
   };
-  const BAD_LABEL = { missing: "Not found", unreadable: "Can't be opened", invalid: "Not valid" };
+  const BAD_LABEL = { missing: "Not found", unreadable: "Can't be opened", invalid: "Not valid", unavailable: "Not available" };
+  const SKIP_INFO = {
+    protected: { label: "Protected", note: "Will be skipped (protected location)" },
+    cloud: { label: "Cloud folder", note: "Will be skipped (cloud folder)" },
+  };
   const customRows = () => [...document.querySelectorAll(".custom-folder-item")];
   let checkSeq = 0;
 
@@ -107,7 +112,8 @@
     let text = "", tone = "", note = "";
     if (c && BAD.includes(c.status)) { text = BAD_LABEL[c.status]; tone = "error"; note = c.message; }
     else if (c && c.status === "nested_in") { text = `Inside ${c.nested_in || "another location"}`; tone = "info"; }
-    else if (c && c.status !== "ok") { text = "Notice"; tone = "warn"; note = c.message; } // statuses added later (protected, cloud): shown, not blocking
+    else if (c && SKIPPED.includes(c.status)) { text = SKIP_INFO[c.status].label; tone = "warn"; note = c.message || SKIP_INFO[c.status].note; }
+    else if (c && c.status !== "ok") { text = "Notice"; tone = "warn"; note = c.message; } // unknown future status: shown, not blocking
     badge.textContent = text;
     badge.className = `${BADGE.base} ${BADGE[tone] || ""} ${text ? "" : "hidden"}`;
     msg.textContent = note || "";
@@ -127,7 +133,9 @@
       for (let i = 0; i < rows.length; i += 64) {
         results = results.concat(await cv.invoke("check_locations", { paths: rows.slice(i, i + 64).map((r) => r.dataset.path) }));
       }
-    } catch (_) {
+    } catch (e) {
+      // Not blocking: start_scan validates again. Just tell the user why no badges appeared.
+      if (mine === checkSeq) setError((e && e.message) || String(e));
       return null;
     }
     if (mine !== checkSeq) return null;
@@ -145,6 +153,7 @@
       return;
     }
     paths.forEach(addFolderRow);
+    setError("");
     updateSummary();
     checkAll();
   };
@@ -188,6 +197,7 @@
       startBtn.removeAttribute("aria-disabled");
     };
     // Re-check right before starting: a folder may have disappeared since it was added.
+    // If the check itself fails, its message is shown and start_scan validates anyway.
     await checkAll();
     const bad = folderRows.filter((r) => BAD.includes(r.dataset.status));
     if (bad.length) {
@@ -198,6 +208,15 @@
       bad[0].scrollIntoView({ block: "center" });
       return;
     }
+    // Nothing left to scan: no drive is selected and every chosen folder will be skipped.
+    if (!roots.length && folderRows.length && folderRows.every((r) => SKIPPED.includes(r.dataset.status))) {
+      reset();
+      setError(folderRows.length === 1
+        ? "This folder will be skipped because it is protected or in a cloud folder. Choose another folder."
+        : "All of your folders will be skipped because they are protected or in cloud folders. Choose other folders.");
+      folderRows[0].scrollIntoView({ block: "center" });
+      return;
+    }
     folderRows.forEach((r) => roots.push(r.dataset.path));
     label.textContent = "Starting…";
     try {
@@ -206,7 +225,7 @@
     } catch (err) {
       reset();
       // no_locations, folder_not_accessible, scan_running, previous_scan_stopping: the message is already friendly.
-      setError(String(err));
+      setError((err && err.message) || String(err));
     }
   });
 
