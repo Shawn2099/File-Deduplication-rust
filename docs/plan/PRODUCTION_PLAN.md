@@ -72,6 +72,28 @@ Tests: path-component matching (`C:\Windows` vs `C:\WindowsApps2`); mock `X\Wind
 
 Exit: plan section 8 safety suite passes; fixture contents, sizes and modified times unchanged after every scan.
 
+#### Phase 2 — changes made along the way (user decisions, 2026-12-06)
+| # | Change | Status |
+|---|---|---|
+| 2.G | **Files are never opened or run.** "Open File" removed from the results menu, `open_file` unregistered. Double-click, Enter and "Show in Windows Explorer" only open Explorer with the file selected. | Done, tested (15730a4) |
+| 2.H | **Skip list from research:** per-volume `DumpStack.log(.tmp)`, `MSOCache`; `AppData\Local\Temp`, `%TEMP%`, `AppData\Local\Packages`. Clutter and disk images never reported: `*.vhd(x)`, `*.vmdk`, `*.vdi`, `*.tmp`, `desktop.ini`, `thumbs.db`, `ehthumbs.db`, `.ds_store`, `~$*`. | Done, tested (00ddf4f) |
+| 2.I | **Three independent protection switches** (Windows system folders, installed applications, Recycle Bin) replace the single master switch. Admin approval (UAC) is needed once per PC, the first time any switch is turned off; turning on never asks. Old `built_in_protections_enabled` migrates. | Done, tested by user (UAC accept) (7f8a141); switch-by-switch check pending |
+| 2.J | **Cloud folders switch** "Skip OneDrive and other cloud folders", on by default, no admin prompt. Detection: SyncRootManager (HKCU+HKLM), `%OneDrive*%`, `HKCU\Software\Microsoft\OneDrive\Accounts\*\UserFolder`; Known-Folder-Move folders covered because they sit under the sync root. Location screen hint under the cloud badge. Verified with a temporary Cloud Filter API sync root (no OneDrive on the dev PC). Known limit: Google Drive "stream" as its own drive letter. | In progress |
+| 2.K | **Menu locked while scanning** (stage 2). Leaving through the menu used to cancel the scan silently. Now the Menu button is disabled with a tooltip until the scan ends; Cancel Scan (with confirm) is the only way out. Close button / Menu Exit already ask first; Alt+F4 or a crash leaves the previous results and shows "Scan Interrupted". | Written, not yet built |
+| 2.L | **App, not browser:** the WebView2 right-click menu (Back, Refresh, Save as, Print) is hidden; F5/Ctrl+R, Alt+←/→, Ctrl+P/S/U/F/N, F12, zoom keys, Ctrl+wheel and mouse back/forward buttons are blocked. Text boxes keep Cut/Copy/Paste; our own row menu still works. (`ui/app/app.js`) | Written, not yet built |
+| 2.M | **Add Folders** confirmed folder-only (Windows folder picker, multi-select); a file path can't be selected. | Checked, no change |
+| 2.N | **Restart is acceptable** for settings that need it (affects Phase 4). | Decision |
+
+#### Manual test pass (next build) — must all pass before Phase 2 merges
+1. Settings: each of the three protection switches toggles alone; no UAC prompt on this PC (flag already set); turning all on removes the red warning and the amber banner on the location screen.
+2. UAC on a PC without the flag: Decline → switch stays on with a message; Accept → off.
+3. Cloud switch: on → a folder inside a cloud root shows "Cloud folder – Will be skipped" + Settings hint; off → no badge, folder scanned. No admin prompt.
+4. During a scan: Menu is greyed out with tooltip; ✕ asks before closing; Cancel Scan asks; Menu unlocks on results / no-duplicates / failure screens.
+5. During a scan: right-click shows no browser menu; F5, Ctrl+R, Alt+←, mouse back button do nothing; the scan keeps going.
+6. Results: right-click row → only "Show in Windows Explorer" and "Copy Full Path"; search box right-click still offers Cut/Copy/Paste; Ctrl+C/Ctrl+V work in the search box.
+7. Alt+F4 mid-scan → next start shows "Scan Interrupted", previous results kept.
+8. Regression: protected badges (C:\Windows, Temp), clutter files absent from results, skipped-locations note.
+
 #### WP2.0 contract (frozen; signatures change only by agreement)
 All stubs compile and **fail closed** (return `Err`, or "protected"/"excluded"). Owners replace bodies only; they do not rename or re-type items. Shared Cargo edits (core-engine already depends on `platform` and `thiserror`) are done.
 
@@ -103,7 +125,11 @@ Tests: 1,000,000-row split on a synthetic 2.5M-row result; formula-injection nam
 
 Exit: totals match across screen, Excel and PDF; scripts render correctly; 200,000-row Excel in under 20 s.
 
+**Spike gate result (2026-12-06): PASS.** krilla 0.8.2 + rustybuzz 0.20.1 + unicode-bidi 0.3.18 + unicode-script + unicode-segmentation, own pipeline, `draw_glyphs`. Malayalam (conjuncts, chillus), Hindi, Tamil, Arabic (joined, RTL, digits), Hebrew, Chinese, Japanese, Korean, mixed Latin+Arabic paths and long wrapped paths render correctly (matches Edge reference). Windows fonts (Segoe UI, Nirmala, YaHei, Yu Gothic, Malgun) all fsType 0x0008, so subset embedding is allowed. One page with 5 fonts = 65 KB. Lessons: force LTR base direction for file names (as Explorer does); put Common characters (digits, punctuation, spaces) in Segoe UI. Copy/paste of Indic text depends on the PDF reader (PyMuPDF good, pypdf garbles some), so the report promises correct display, not perfect copy/paste. Still to check: Acrobat and Edge viewer. WebView2 print fallback not needed. Spike code: scratchpad `pdfspike/`.
+
 ### Phase 4 — Engine flags and per-scan threads (`feat/p4-engine`)
+> **Changed 2026-12-06:** the user accepts an app restart for settings. Keep the start-up thread pool (`apply_performance`); do **not** build a per-scan pool. Phase 4 is reduced to the flags in `params.rs` with tests, and the Settings toast says "applies after restart". The per-scan pool bullet below is dropped.
+
 - All czkawka settings in one `params.rs` function, each asserted by a unit test: Hash + BLAKE3, prehash cache off, cache off, min size 1, hide hard links, recursive, no reference folders, no dry run, no trash, no JSON save, delete method none, no extension filter, no outdated-cache deletion. Confirm `set_config_cache_path` writes nothing with caches off; drop it if it does.
 - Replace `apply_performance` with a per-scan `rayon::ThreadPoolBuilder::new().num_threads(n).stack_size(DEFAULT_WORKER_THREAD_SIZE)` and `pool.install(|| finder.search(..))`. Plan 4.3: Low = 2, Balanced = half the cores (min 2), High = all. Never call `set_number_of_threads`; remove the startup hook. Applies to the next scan, no restart; the Settings toast changes accordingly.
 - Tests: thread count probe inside the pool; two scans with different settings back to back; flags read back via `get_cd()`. Manual: change Low → High, scan without restarting, CPU use changes.
@@ -114,6 +140,7 @@ Exit: totals match across screen, Excel and PDF; scripts render correctly; 200,0
 - Never backwards: step index only rises; within a step percent = max(previous, floor(100 × done / total)), capped at 99 until the step ends; shrinking totals ignored; zero-work steps complete at once. The UI also keeps the maximum shown and eases the bar with a CSS transition.
 - Display: "Step 3 of 5 · Quick comparison", real bar on steps 3–5, moving bar with "N files found" on step 1, elapsed time throughout. No overall percent (no honest weights). No word "hashing" on screen.
 - Tests: scripted progress sequences (out of order, shrinking, zero totals) give monotonic output; 5,000-file corpus shows real percentages; manual: 10 scans with no backward movement.
+- **Added 2026-12-06 (user saw the moving placeholder bar on a 22-lakh-file C: scan):** rough "About N min left" on steps 3–4 only, after ≥15 s in the step and ≥5 % progress, smoothed, hidden when unreliable, always worded "About". Started early, in parallel with Phase 2 wrap-up. Manual pass also checks: menu lock (2.K) and browser-key blocking (2.L) still hold on the new progress page.
 
 ### Phase 6 — Crash hardening and performance (`feat/p6-hardening`)
 
