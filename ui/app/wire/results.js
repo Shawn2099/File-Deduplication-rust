@@ -204,22 +204,24 @@
     else if (action === "copy-path") navigator.clipboard.writeText(p).then(() => showToast("Full path copied to clipboard"));
   };
 
-  // Report menu: Excel works, PDF is shown as not available in this preview.
-  const pdfBtn = document.querySelector('#report-menu button[onclick*="PDF"]');
-  pdfBtn.disabled = true;
-  pdfBtn.classList.add("opacity-50", "cursor-not-allowed");
-  pdfBtn.querySelector(".text-body-sm").textContent = "Coming soon.";
+  // Report menu: PDF and Excel.
   window.exportReport = async function (format) {
     document.getElementById("report-menu").classList.add("hidden");
     document.getElementById("create-report-btn").setAttribute("aria-expanded", "false");
-    if (format !== "Excel") return;
+    if (format !== "Excel" && format !== "PDF") return;
+    showToast("Creating report…");
     try {
-      const saved = await cv.invoke("export_excel");
-      if (saved) showToast(`Excel report saved: ${saved}`);
+      const saved = await cv.invoke(format === "PDF" ? "export_pdf" : "export_excel");
+      if (saved) showToast(`${format} report saved: ${saved}`);
+      else document.getElementById("results-toast").classList.add("hidden");
     } catch (e) {
-      showToast(`Excel report failed: ${e}`);
+      showToast(`${format} report failed: ${e}`);
     }
   };
+
+  // Clear Filters also returns to page 1.
+  const originalReset = window.resetFilters;
+  if (originalReset) window.resetFilters = function () { page = 0; return originalReset.apply(this, arguments); };
 
   // Hide the mockup's demo data while the real results load.
   DUPLICATE_GROUPS.length = 0;
@@ -231,5 +233,5 @@
     if (!result) return showEmpty("No Previous Scan Available", "Run a scan to see duplicate files here.");
     if (!result.groups.length) return showEmpty("No Duplicate Files Found", "Your last scan found no duplicate files in the selected locations.");
     load(result);
-  });
+  }).catch(() => showEmpty("Could not load results", "Run a new scan to see duplicate files here."));
 })();

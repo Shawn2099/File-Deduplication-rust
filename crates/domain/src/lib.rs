@@ -54,7 +54,8 @@ pub enum AppearanceMode {
     System,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct AppSettings {
     pub built_in_protections_enabled: bool,
     pub performance: ScanPerformance,
@@ -718,6 +719,30 @@ mod tests {
 
         assert_eq!(json(ReportFormat::Excel), r#""excel""#);
         assert_eq!(json(ReportFormat::Pdf), r#""pdf""#);
+    }
+
+    #[test]
+    fn settings_round_trip_and_missing_fields_use_defaults() {
+        let s = AppSettings {
+            built_in_protections_enabled: false,
+            performance: ScanPerformance::High,
+            appearance: AppearanceMode::Dark,
+            diagnostic_logging_enabled: true,
+            custom_excluded_folders: vec![PathBuf::from(r"D:\Archive")],
+        };
+        let text = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<AppSettings>(&text).unwrap(), s);
+
+        let partial: AppSettings =
+            serde_json::from_str(r#"{"performance":"low","appearance":"system"}"#).unwrap();
+        assert_eq!(partial.performance, ScanPerformance::Low);
+        assert_eq!(partial.appearance, AppearanceMode::System);
+        assert!(partial.built_in_protections_enabled);
+        assert!(!partial.diagnostic_logging_enabled);
+        assert!(partial.custom_excluded_folders.is_empty());
+
+        let empty: AppSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty, AppSettings::default());
     }
 
     #[test]

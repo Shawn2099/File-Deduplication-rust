@@ -77,8 +77,21 @@
     updateSummary();
   };
 
-  document.getElementById("start-scan-btn").addEventListener("click", async (e) => {
+  // Persistent, visible error line above the Start Scan button.
+  const startBtn = document.getElementById("start-scan-btn");
+  const errEl = document.createElement("p");
+  errEl.id = "start-scan-error";
+  errEl.setAttribute("role", "alert");
+  errEl.className = "hidden w-full basis-full order-first font-body text-body-md text-light-error text-right";
+  startBtn.parentElement.appendChild(errEl);
+  const setError = (msg) => { errEl.textContent = msg || ""; errEl.classList.toggle("hidden", !msg); };
+  const label = startBtn.querySelector(".font-label");
+  const labelText = label.textContent;
+  let starting = false;
+
+  startBtn.addEventListener("click", async (e) => {
     e.preventDefault();
+    if (starting) return;
     const drives = [...document.querySelectorAll(".drive-checkbox:checked")];
     const letters = drives.map((cb) => cb.dataset.drive);
     const roots = drives.map((cb) => cb.dataset.root);
@@ -86,11 +99,20 @@
       if (!letters.includes(i.dataset.path.slice(0, 2).toUpperCase())) roots.push(i.dataset.path);
     });
     if (!roots.length) return;
+    starting = true;
+    setError("");
+    label.textContent = "Starting…";
+    startBtn.classList.add("opacity-50", "pointer-events-none");
+    startBtn.setAttribute("aria-disabled", "true");
     try {
       await cv.invoke("start_scan", { roots });
       location.href = "scan_progress.html";
     } catch (err) {
-      document.getElementById("selection-breakdown").textContent = String(err);
+      starting = false;
+      label.textContent = labelText;
+      startBtn.classList.remove("opacity-50", "pointer-events-none");
+      startBtn.removeAttribute("aria-disabled");
+      setError(String(err));
     }
   });
 

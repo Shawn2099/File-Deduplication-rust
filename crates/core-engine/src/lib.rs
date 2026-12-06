@@ -12,7 +12,7 @@ use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
 use czkawka_core::common::traits::Search;
 use czkawka_core::tools::duplicate::{DuplicateFinder, DuplicateFinderParameters};
 use domain::{
-    group_totals, DomainError, DomainResult, DriveInfo, DriveKind, DuplicateFile, DuplicateGroup,
+    group_totals, ScanPerformance, DomainError, DomainResult, DriveInfo, DriveKind, DuplicateFile, DuplicateGroup,
     DuplicateScanner, ScanConfig, ScanProgress, ScanResult, ScanStage,
 };
 use std::collections::BTreeSet;
@@ -62,6 +62,46 @@ pub fn default_c_user_folders() -> Vec<PathBuf> {
     .collect()
 }
 
+/// Scan thread count for a performance setting. `cores` is the machine's logical core count.
+/// Low = a quarter, Balanced = half, High = all; never fewer than one.
+pub fn thread_count_for(performance: ScanPerformance, cores: usize) -> usize {
+    let cores = cores.max(1);
+    match performance {
+        ScanPerformance::Low => (cores / 4).max(1),
+        ScanPerformance::Balanced => (cores / 2).max(1),
+        ScanPerformance::High => cores,
+    }
+}
+
+static INIT_THREADS: Once = Once::new();
+
+/// Sizes the global scan thread pool once per process. czkawka's `set_number_of_threads`
+/// builds rayon's global pool and panics if it runs twice, so later calls are ignored: a
+/// changed setting takes effect at the next app start.
+pub fn apply_performance(performance: ScanPerformance) {
+    INIT_THREADS.call_once(|| {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let n = thread_count_for(performance, cores);
+        let _ = std::panic::catch_unwind(|| {
+            czkawka_core::common::threads::set_number_of_threads(n);
+        });
+    });
+}
+
+#[cfg(windows)]
+fn is_network_drive(root: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    const DRIVE_REMOTE: u32 = 4;
+    let wide: Vec<u16> = root.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: `wide` is a valid NUL-terminated UTF-16 string that outlives the call.
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(wide.as_ptr()) == DRIVE_REMOTE }
+}
+
+#[cfg(not(windows))]
+fn is_network_drive(_root: &Path) -> bool {
+    false
+}
+
 pub struct CzkawkaEngineAdapter;
 
 impl CzkawkaEngineAdapter {
@@ -91,7 +131,9 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             if !seen.insert(root.clone()) {
                 continue;
             }
-            let kind = if disk.is_removable() {
+            let kind = if is_network_drive(&root) {
+                DriveKind::Network
+            } else if disk.is_removable() {
                 DriveKind::Removable
             } else {
                 DriveKind::Internal
@@ -308,7 +350,6 @@ fn extension_of(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use domain::ScanPerformance;
     use std::fs;
 
     fn test_dir(name: &str) -> PathBuf {
@@ -353,6 +394,16 @@ mod tests {
             assert!(!d.id.is_empty());
             assert_eq!(d.preselected, d.kind == DriveKind::Internal);
         }
+    }
+
+    #[test]
+    fn performance_maps_to_thread_counts() {
+        assert_eq!(thread_count_for(ScanPerformance::Low, 16), 4);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 16), 8);
+        assert_eq!(thread_count_for(ScanPerformance::High, 16), 16);
+        assert_eq!(thread_count_for(ScanPerformance::Low, 2), 1);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 1), 1);
+        assert_eq!(thread_count_for(ScanPerformance::High, 0), 1);
     }
 
     #[test]
