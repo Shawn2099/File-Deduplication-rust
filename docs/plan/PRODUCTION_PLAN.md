@@ -125,6 +125,16 @@ Tests: 1,000,000-row split on a synthetic 2.5M-row result; formula-injection nam
 
 Exit: totals match across screen, Excel and PDF; scripts render correctly; 200,000-row Excel in under 20 s.
 
+**Report contents (fixed by the user 2026-12-06; design follows the contents):**
+1. Summary: organisation (licence) or TRIAL VERSION, scan date, locations scanned; key figures (files scanned, files with duplicates, extra copies, space used by extra copies); one plain sentence on where most duplicate space is.
+2. Breakdown with graph + small table: by file type; by drive/location; top folders; by size of one copy; by age (year last modified).
+3. Top 10 duplicates by space (one-page highlight).
+4. Full list: every group and every copy (no cap in the full version; trial = 50 groups), biggest first; file name, full path, size, modified date. Excel always has everything.
+5. Review / sign-off box (Reviewed by, Signature, Date, Remarks).
+6. Short closing note, 2–3 lines: read-only, exact-content matches, not a certificate of compliance. No method/limitations page, no definitions, no scan internals, no skipped-locations page.
+- Very large lists: before exporting a PDF whose estimated page count is large, the app asks: "This PDF will be about N pages. Continue, or export Excel only?" (threshold set in code, e.g. > 300 pages).
+- Excel: Summary, Duplicate Groups / All Files (split at 1,000,000 rows, groups never split), By Type, By Location; strings/numbers only, no formulas.
+
 **Spike gate result (2026-12-06): PASS.** krilla 0.8.2 + rustybuzz 0.20.1 + unicode-bidi 0.3.18 + unicode-script + unicode-segmentation, own pipeline, `draw_glyphs`. Malayalam (conjuncts, chillus), Hindi, Tamil, Arabic (joined, RTL, digits), Hebrew, Chinese, Japanese, Korean, mixed Latin+Arabic paths and long wrapped paths render correctly (matches Edge reference). Windows fonts (Segoe UI, Nirmala, YaHei, Yu Gothic, Malgun) all fsType 0x0008, so subset embedding is allowed. One page with 5 fonts = 65 KB. Lessons: force LTR base direction for file names (as Explorer does); put Common characters (digits, punctuation, spaces) in Segoe UI. Copy/paste of Indic text depends on the PDF reader (PyMuPDF good, pypdf garbles some), so the report promises correct display, not perfect copy/paste. Still to check: Acrobat and Edge viewer. WebView2 print fallback not needed. Spike code: scratchpad `pdfspike/`.
 
 ### Phase 4 — Engine flags and per-scan threads (`feat/p4-engine`)
