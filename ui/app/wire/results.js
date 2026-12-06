@@ -412,61 +412,12 @@
     }
   }
 
-  // Confirm dialog for programs and scripts, styled like the other dialogs.
-  function confirmOpen(message, fileId) {
-    const old = $("open-confirm-dialog");
-    if (old) old.remove();
-    const el = document.createElement("div");
-    el.id = "open-confirm-dialog";
-    el.setAttribute("role", "dialog");
-    el.setAttribute("aria-modal", "true");
-    el.setAttribute("aria-labelledby", "open-confirm-title");
-    el.className = "fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md";
-    el.innerHTML = `
-      <div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
-        <div class="p-gutter-lg flex items-start gap-gutter-md bg-light-surface">
-          <div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">warning</span>
-          </div>
-          <div class="flex flex-col gap-1.5">
-            <h2 id="open-confirm-title" class="font-headline text-title-md text-light-on-surface">Open this file?</h2>
-            <p id="open-confirm-msg" class="font-body text-body-md text-light-on-surface-variant"></p>
-          </div>
-        </div>
-        <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
-          <button type="button" id="open-confirm-cancel" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
-          <button type="button" id="open-confirm-ok" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Open Anyway</button>
-        </div>
-      </div>`;
-    document.body.appendChild(el);
-    $("open-confirm-msg").textContent = message;
-    const close = () => { el.remove(); document.removeEventListener("keydown", onKey, true); };
-    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    document.addEventListener("keydown", onKey, true);
-    $("open-confirm-cancel").addEventListener("click", close);
-    $("open-confirm-ok").addEventListener("click", () => { close(); openFile(fileId, true); });
-    el.addEventListener("click", (e) => { if (e.target === el) close(); });
-    $("open-confirm-cancel").focus();
-  }
-
   async function revealFile(id) {
     try {
       await cv.invoke("reveal_file", { fileId: id });
     } catch (e) {
       if (e.code === "missing") markMissing(id);
       showToast(String(e));
-    }
-  }
-
-  async function openFile(id, confirmed) {
-    try {
-      await cv.invoke("open_file", confirmed ? { fileId: id, confirmed: true } : { fileId: id });
-    } catch (e) {
-      if (e.code === "needs_confirmation") confirmOpen(String(e), id);
-      else {
-        if (e.code === "missing") markMissing(id);
-        showToast(String(e));
-      }
     }
   }
 
@@ -506,8 +457,7 @@
     $("path-context-menu").classList.add("hidden");
     const id = contextFileId;
     if (id === null) return;
-    if (action === "open-file") openFile(id, false);
-    else if (action === "open-folder") revealFile(id);
+    if (action === "open-folder") revealFile(id);
     else if (action === "copy-path") {
       const p = filePaths.get(id);
       if (!p) return;

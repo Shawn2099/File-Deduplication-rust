@@ -44,7 +44,6 @@ pub fn run_with_services(services: AppServices) {
             commands::results::get_filter_options,
             commands::results::query_groups,
             commands::files::reveal_file,
-            commands::files::open_file,
             commands::settings::get_settings,
             commands::settings::save_settings,
             commands::settings::check_locations,

@@ -396,13 +396,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
   <!-- Windows Explorer Right-Click Context Menu -->
   <div id="path-context-menu" role="menu" class="hidden fixed z-50 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-lg py-1.5">
-    <button type="button" role="menuitem" onclick="handleContextAction(&#39;open-file&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
-      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">open_in_new</span>
-      <span data-design-text-token="body-sm">Open File</span>
-    </button>
     <button type="button" role="menuitem" onclick="handleContextAction(&#39;open-folder&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
       <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">folder_open</span>
-      <span data-design-text-token="body-sm">Open Containing Folder</span>
+      <span data-design-text-token="body-sm">Show in Windows Explorer</span>
     </button>
     <div class="my-1 border-t border-light-outline-variant"></div>
     <button type="button" role="menuitem" onclick="handleContextAction(&#39;copy-path&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
