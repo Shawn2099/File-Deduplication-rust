@@ -8,9 +8,11 @@
   customExcludedFolders = [];
   renderCustomFolders();
 
-  // Three independent switches. A switch is effectively off only when its own preference is off
-  // AND an administrator allowed it on this PC (machine flag, set once through a UAC prompt).
-  const SWITCHES = { "toggle-system": "system", "toggle-apps": "apps", "toggle-recycle": "recycle" };
+  // Three independent protection switches. A switch is effectively off only when its own
+  // preference is off AND an administrator allowed it on this PC (machine flag, set once through
+  // a UAC prompt). The fourth, cloud folders, is a plain preference: no flag, no prompt.
+  const SWITCHES = { "toggle-system": "system", "toggle-apps": "apps", "toggle-recycle": "recycle", "toggle-cloud": "cloud" };
+  const PROTECTIONS = ["system", "apps", "recycle"]; // only these raise the red warning
   const LABELS = { "toggle-system": "Windows System Folders", "toggle-apps": "Installed Application Folders", "toggle-recycle": "Recycle Bin" };
   let protectionBusy = false;
   let flagSet = false; // an administrator already allowed protections to be turned off
@@ -28,16 +30,18 @@
   function showProtection(state) {
     flagSet = !!state.machine_flag_off;
     Object.keys(SWITCHES).forEach((id) => setSwitchState(id, !!state[SWITCHES[id]]));
-    warning.classList.toggle("hidden", Object.values(SWITCHES).every((k) => state[k]));
+    warning.classList.toggle("hidden", PROTECTIONS.every((k) => state[k]));
   }
 
   async function setSwitch(id, on) {
     if (protectionBusy) return;
     protectionBusy = true;
-    if (!on && !flagSet) showToast("Waiting for Windows to ask for administrator permission...");
+    if (!on && !flagSet && id !== "toggle-cloud") showToast("Waiting for Windows to ask for administrator permission...");
     try {
       showProtection(await cv.invoke("set_protection_switch", { switch: SWITCHES[id], on }));
-      showToast(`${LABELS[id]} protection is ${on ? "on" : "off"}`);
+      showToast(id === "toggle-cloud"
+        ? `Cloud folders will ${on ? "be skipped" : "be included"} in scans`
+        : `${LABELS[id]} protection is ${on ? "on" : "off"}`);
     } catch (e) {
       showToast(String(e)); // declined or failed: the switch keeps its state
     } finally {
@@ -49,7 +53,7 @@
   function switchClicked(id) {
     if (protectionBusy) return;
     if (!isOn(id)) return setSwitch(id, true); // turning on never needs administrator permission
-    if (flagSet) return setSwitch(id, false); // already allowed on this PC: no dialog, no prompt
+    if (id === "toggle-cloud" || flagSet) return setSwitch(id, false); // cloud, or already allowed on this PC: no dialog, no prompt
     origProtectedToggle(id, LABELS[id]); // opens the administrator confirmation dialog
   }
   window.handleProtectedToggle = (id) => switchClicked(id);
@@ -82,6 +86,7 @@
       skip_system_folders: isOn("toggle-system"),
       skip_app_folders: isOn("toggle-apps"),
       skip_recycle_bin: isOn("toggle-recycle"),
+      skip_cloud_folders: isOn("toggle-cloud"),
       performance: selected(".perf-card", "data-perf") || "balanced",
       appearance: selected(".theme-card", "data-theme") || "light",
       diagnostic_logging_enabled: isOn("toggle-diagnostics"),

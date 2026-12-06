@@ -63,6 +63,9 @@ pub struct AppSettings {
     pub skip_app_folders: bool,
     /// Skip the Recycle Bin.
     pub skip_recycle_bin: bool,
+    /// Skip OneDrive and other cloud sync folders. A plain user choice: independent of the
+    /// administrator flag, no UAC. Old settings files without it mean on.
+    pub skip_cloud_folders: bool,
     pub performance: ScanPerformance,
     pub appearance: AppearanceMode,
     pub diagnostic_logging_enabled: bool,
@@ -75,6 +78,7 @@ impl Default for AppSettings {
             skip_system_folders: true,
             skip_app_folders: true,
             skip_recycle_bin: true,
+            skip_cloud_folders: true,
             performance: ScanPerformance::Balanced,
             appearance: AppearanceMode::Light,
             diagnostic_logging_enabled: false,
@@ -93,6 +97,7 @@ struct RawAppSettings {
     skip_system_folders: Option<bool>,
     skip_app_folders: Option<bool>,
     skip_recycle_bin: Option<bool>,
+    skip_cloud_folders: bool,
     performance: ScanPerformance,
     appearance: AppearanceMode,
     diagnostic_logging_enabled: bool,
@@ -107,6 +112,7 @@ impl Default for RawAppSettings {
             skip_system_folders: None,
             skip_app_folders: None,
             skip_recycle_bin: None,
+            skip_cloud_folders: d.skip_cloud_folders,
             performance: d.performance,
             appearance: d.appearance,
             diagnostic_logging_enabled: d.diagnostic_logging_enabled,
@@ -122,6 +128,7 @@ impl From<RawAppSettings> for AppSettings {
             skip_system_folders: raw.skip_system_folders.unwrap_or(old),
             skip_app_folders: raw.skip_app_folders.unwrap_or(old),
             skip_recycle_bin: raw.skip_recycle_bin.unwrap_or(old),
+            skip_cloud_folders: raw.skip_cloud_folders,
             performance: raw.performance,
             appearance: raw.appearance,
             diagnostic_logging_enabled: raw.diagnostic_logging_enabled,
@@ -266,6 +273,14 @@ pub struct ScanProgress {
     /// Items processed within the current stage (files found while collecting,
     /// files hashed while comparing).
     pub files_processed: u64,
+    /// Raw fixed step 1..=5 (Finding files, Preparing, Quick comparison, Full comparison,
+    /// Checking results). Not yet monotonic; the consumer runs it through a step tracker.
+    pub step: u8,
+    /// Work done and work total within the step (`total == 0`: unknown or no work).
+    pub done: u64,
+    pub total: u64,
+    /// Files in the step's work set (0 = unknown), for the "N of M files" card.
+    pub files_total: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -890,6 +905,7 @@ mod tests {
             skip_system_folders: false,
             skip_app_folders: true,
             skip_recycle_bin: false,
+            skip_cloud_folders: false,
             performance: ScanPerformance::High,
             appearance: AppearanceMode::Dark,
             diagnostic_logging_enabled: true,
@@ -905,6 +921,11 @@ mod tests {
         assert!(
             partial.skip_system_folders && partial.skip_app_folders && partial.skip_recycle_bin
         );
+        // An old settings file without the cloud switch means on, even with the old switch off.
+        assert!(partial.skip_cloud_folders);
+        let old_off: AppSettings =
+            serde_json::from_str(r#"{"built_in_protections_enabled":false}"#).unwrap();
+        assert!(old_off.skip_cloud_folders);
         assert!(!partial.diagnostic_logging_enabled);
         assert!(partial.custom_excluded_folders.is_empty());
 

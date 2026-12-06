@@ -349,6 +349,33 @@ pub fn user_sync_roots() -> Result<Vec<PathBuf>> {
     Ok(roots)
 }
 
+const ONEDRIVE_ACCOUNTS: &str = r"Software\Microsoft\OneDrive\Accounts";
+
+/// `HKCU\Software\Microsoft\OneDrive\Accounts\*\UserFolder`: the local folder of every
+/// signed-in OneDrive account (Personal, Business1, ...). A missing key or value is `Ok` with
+/// fewer or no entries; an existing key that cannot be read is `Err` (fail closed).
+pub fn onedrive_account_folders() -> Result<Vec<PathBuf>> {
+    onedrive_folders_under(HKEY_CURRENT_USER, ONEDRIVE_ACCOUNTS)
+}
+
+fn onedrive_folders_under(hive: HKEY, accounts_key: &str) -> Result<Vec<PathBuf>> {
+    let Some(accounts) = open(hive, accounts_key)? else {
+        return Ok(Vec::new());
+    };
+    let mut folders = Vec::new();
+    for account in accounts.subkeys()? {
+        let Some(key) = open(hive, &format!(r"{accounts_key}\{account}"))? else {
+            continue;
+        };
+        let folder = key.string("UserFolder")?.unwrap_or_default();
+        let folder = folder.trim();
+        if !folder.is_empty() {
+            folders.push(PathBuf::from(folder));
+        }
+    }
+    Ok(folders)
+}
+
 fn sync_roots_under(hive: HKEY, manager_key: &str) -> Result<Vec<PathBuf>> {
     let Some(manager) = open(hive, manager_key)? else {
         return Ok(Vec::new());
@@ -376,6 +403,10 @@ mod tests {
     fn missing_keys_are_ok_and_empty() {
         let missing = r"SOFTWARE\ClearVaultCA-test-does-not-exist";
         assert_eq!(sync_roots_under(HKEY_CURRENT_USER, missing), Ok(Vec::new()));
+        assert_eq!(
+            onedrive_folders_under(HKEY_CURRENT_USER, missing),
+            Ok(Vec::new())
+        );
         assert_eq!(read_hklm_dword(missing, "x"), Ok(None));
         assert_eq!(read_hklm_string(missing, "x"), Ok(None));
         assert_eq!(hklm_subkeys(missing), Ok(Vec::new()));
@@ -384,6 +415,7 @@ mod tests {
     #[test]
     fn real_machine_reads_succeed() {
         assert!(user_sync_roots().is_ok());
+        assert!(onedrive_account_folders().is_ok());
         let sub = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
         assert!(read_hklm_string(sub, "SystemRoot").unwrap().is_some());
         assert_eq!(read_hklm_dword(sub, "NoSuchValue-x"), Ok(None));

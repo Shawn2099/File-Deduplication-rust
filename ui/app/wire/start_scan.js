@@ -102,6 +102,7 @@
     protected: { label: "Protected", note: "Will be skipped (protected location)" },
     cloud: { label: "Cloud folder", note: "Will be skipped (cloud folder)" },
   };
+  const CLOUD_HINT = "To include it, turn off 'Skip OneDrive and other cloud folders' in Settings.";
   const customRows = () => [...document.querySelectorAll(".custom-folder-item")];
   let checkSeq = 0;
 
@@ -112,7 +113,7 @@
     let text = "", tone = "", note = "";
     if (c && BAD.includes(c.status)) { text = BAD_LABEL[c.status]; tone = "error"; note = c.message; }
     else if (c && c.status === "nested_in") { text = `Inside ${c.nested_in || "another location"}`; tone = "info"; }
-    else if (c && SKIPPED.includes(c.status)) { text = SKIP_INFO[c.status].label; tone = "warn"; note = c.message || SKIP_INFO[c.status].note; }
+    else if (c && SKIPPED.includes(c.status)) { text = SKIP_INFO[c.status].label; tone = "warn"; note = c.message || SKIP_INFO[c.status].note; if (c.status === "cloud") note += ". " + CLOUD_HINT; }
     else if (c && c.status !== "ok") { text = "Notice"; tone = "warn"; note = c.message; } // unknown future status: shown, not blocking
     badge.textContent = text;
     badge.className = `${BADGE.base} ${BADGE[tone] || ""} ${text ? "" : "hidden"}`;

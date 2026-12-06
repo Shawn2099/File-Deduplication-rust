@@ -300,6 +300,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     <span class="pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change"></span>
                   </button>
                 </div>
+
+                <!-- Skip OneDrive and other cloud folders -->
+                <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Skip OneDrive and other cloud folders</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Turn off to include your OneDrive Desktop and Documents. Files stored only online may be downloaded during the scan.</span>
+                  </div>
+                  <button id="toggle-cloud" type="button" role="switch" aria-checked="true" aria-label="Skip OneDrive and other cloud folders" onclick="toggleSimpleSwitch(&#39;toggle-cloud&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                    <span class="pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change"></span>
+                  </button>
+                </div>
               </div>
 
               <!-- View Default Exclusions Expandable Section -->
@@ -815,6 +826,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       setSwitchState('toggle-system', true);
       setSwitchState('toggle-apps', true);
       setSwitchState('toggle-recycle', true);
+      setSwitchState('toggle-cloud', true);
       setSwitchState('toggle-diagnostics', false);
       selectPerformance('balanced');
       selectTheme('light');

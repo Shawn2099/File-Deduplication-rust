@@ -39,6 +39,8 @@ pub struct ProtectionState {
     pub system: bool,
     pub apps: bool,
     pub recycle: bool,
+    /// Cloud folders are skipped. A user choice, so it never needs the machine flag.
+    pub cloud: bool,
     pub machine_flag_off: bool,
 }
 
@@ -49,6 +51,7 @@ pub fn combine_protection(settings: &AppSettings, machine_flag_off: bool) -> Pro
         system: skips.system,
         apps: skips.apps,
         recycle: skips.recycle,
+        cloud: skips.cloud,
         machine_flag_off,
     }
 }
@@ -99,12 +102,13 @@ pub fn get_protection_state(app: AppHandle) -> ProtectionState {
     combine_protection(&load_settings(&app), machine_flag_off())
 }
 
-/// Sets one switch (`system`, `apps` or `recycle`) in `settings`.
+/// Sets one switch (`system`, `apps`, `recycle` or `cloud`) in `settings`.
 fn apply_switch(settings: &mut AppSettings, switch: &str, on: bool) -> IpcResult<()> {
     match switch {
         "system" => settings.skip_system_folders = on,
         "apps" => settings.skip_app_folders = on,
         "recycle" => settings.skip_recycle_bin = on,
+        "cloud" => settings.skip_cloud_folders = on,
         _ => return Err(invalid_input("Unknown protection switch.")),
     }
     Ok(())
@@ -112,7 +116,7 @@ fn apply_switch(settings: &mut AppSettings, switch: &str, on: bool) -> IpcResult
 
 /// Turns one protection switch on or off. On just saves. Off saves too when an administrator
 /// already allowed it on this PC (the machine flag); otherwise it first relaunches this exe
-/// elevated (UAC) to set the flag. A declined prompt or any failure leaves everything unchanged.
+/// elevated (UAC) to set the flag. The `cloud` switch is a plain preference: it just saves. A declined prompt or any failure leaves everything unchanged.
 #[tauri::command]
 pub async fn set_protection_switch(
     app: AppHandle,
@@ -122,7 +126,7 @@ pub async fn set_protection_switch(
     // Reject an unknown name before any prompt.
     apply_switch(&mut AppSettings::default(), &switch, on)?;
     let mut flag = false;
-    if !on {
+    if !on && switch != "cloud" {
         flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
             .await
             .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
@@ -151,7 +155,7 @@ pub async fn set_protection_switch(
     let mut settings = load_settings_strict(&app)?;
     apply_switch(&mut settings, &switch, on)?;
     save_settings_atomic(&app, &settings)?;
-    if on {
+    if on || switch == "cloud" {
         flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
             .await
             .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
@@ -438,6 +442,13 @@ mod tests {
         assert_eq!((s.system, s.apps, s.recycle), (false, false, false));
         apply_switch(&mut settings, "apps", true).unwrap();
         assert!(combine_protection(&settings, true).apps);
+        // Cloud follows its own switch whatever the machine flag says.
+        apply_switch(&mut settings, "cloud", false).unwrap();
+        for flag in [false, true] {
+            assert!(!combine_protection(&settings, flag).cloud, "flag={flag}");
+        }
+        apply_switch(&mut settings, "cloud", true).unwrap();
+        assert!(combine_protection(&settings, false).cloud);
         assert_eq!(
             apply_switch(&mut settings, "bogus", true).unwrap_err().code,
             ErrorCode::InvalidInput

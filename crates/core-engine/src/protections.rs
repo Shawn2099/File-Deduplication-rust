@@ -11,7 +11,7 @@ pub enum ProtectionReason {
     /// System or installed-application location (Windows, Program Files, Recycle Bin, ...),
     /// ClearVault's own data folder, and the user's custom excluded folders.
     Protected,
-    /// A cloud sync root (OneDrive, ...). Excluded even with protection off.
+    /// A cloud sync root (OneDrive, ...). Excluded while the user's cloud switch is on.
     Cloud,
     /// Per-profile application data (`AppData\Local\Programs`, `WindowsApps`, `Temp`, `Packages`).
     AppData,
@@ -195,13 +195,14 @@ const PER_VOLUME_RECYCLE: [&str; 1] = ["$Recycle.Bin"];
 
 /// Which built-in categories a scan skips. System = Windows folders and per-volume system
 /// entries; apps = Program Files, ProgramData, per-profile app data and `MSOCache`;
-/// recycle = `$Recycle.Bin`. Cloud roots, ClearVault's data folder and the user's excluded
-/// folders are skipped whatever these say.
+/// recycle = `$Recycle.Bin`; cloud = OneDrive and other cloud sync roots. ClearVault's data
+/// folder and the user's excluded folders are skipped whatever these say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Skips {
     pub system: bool,
     pub apps: bool,
     pub recycle: bool,
+    pub cloud: bool,
 }
 
 impl Skips {
@@ -209,19 +210,24 @@ impl Skips {
         system: true,
         apps: true,
         recycle: true,
+        cloud: true,
     };
 
-    /// The one rule: a category is skipped unless its user switch is off **and** an
-    /// administrator allowed protections to be turned off on this PC (the machine flag).
+    /// The one rule: a system, app or recycle category is skipped unless its user switch is off
+    /// **and** an administrator allowed protections to be turned off on this PC (the machine
+    /// flag). Cloud is the user's own choice: it follows its switch alone, no flag, no UAC.
     pub fn from_settings(settings: &AppSettings, machine_flag_set: bool) -> Self {
         let skip = |user_on: bool| user_on || !machine_flag_set;
         Self {
             system: skip(settings.skip_system_folders),
             apps: skip(settings.skip_app_folders),
             recycle: skip(settings.skip_recycle_bin),
+            cloud: settings.skip_cloud_folders,
         }
     }
 
+    /// True when any per-volume category (system, apps, recycle) is on; cloud has no
+    /// per-volume entries.
     pub fn any(self) -> bool {
         self.system || self.apps || self.recycle
     }
@@ -249,7 +255,7 @@ fn unresolved(what: &str) -> ProtectionError {
 /// Includes (plan 4.1): the Windows directory and any top-level directory holding
 /// `System32\config`, the per-volume list, Program Files/ProgramData, top-level `Program
 /// Files*` on each volume, per-profile `AppData\Local\Programs` and `WindowsApps`, cloud sync
-/// roots (always), `own_data_dir` (always) and `settings.custom_excluded_folders` (always).
+/// roots (unless `skip_cloud_folders` is off), `own_data_dir` (always) and `settings.custom_excluded_folders` (always).
 /// Each built-in category (see [`Skips`]) is omitted only when its user switch is off **and**
 /// the HKLM `ProtectionOff` flag (an administrator allowed it) is set (plan 4.7). Only drive-letter volumes
 /// get per-volume entries. Any failure to resolve returns `Err`: fail closed, never partial.
@@ -271,7 +277,8 @@ fn protection_flag_set() -> Result<bool, ProtectionError> {
 }
 
 /// As [`resolve_protections`] with the decision made: a category of `skips` that is false is
-/// left out; cloud roots, `own_data_dir` and custom excluded folders are always included.
+/// left out (cloud roots are looked up only when `skips.cloud`); `own_data_dir` and custom
+/// excluded folders are always included.
 pub fn resolve_protections_with(
     volumes: &[PathBuf],
     settings: &AppSettings,
@@ -342,15 +349,15 @@ pub fn resolve_protections_with(
         }
     }
 
-    for root in platform::registry::user_sync_roots()? {
-        out.push((root, ProtectionReason::Cloud));
-    }
-    for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
-        if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
-            let path = PathBuf::from(value);
-            if is_absolute_key(&component_key(&path)) {
-                out.push((path, ProtectionReason::Cloud));
-            }
+    if skips.cloud {
+        let env = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+            .map(|var| std::env::var_os(var).map(PathBuf::from));
+        for root in cloud_roots(
+            platform::registry::user_sync_roots()?,
+            platform::registry::onedrive_account_folders()?,
+            env,
+        ) {
+            out.push((root, ProtectionReason::Cloud));
         }
     }
 
@@ -383,6 +390,23 @@ pub fn resolve_protections_with(
     set.volumes = seen_volumes;
     set.unready = unready_volumes;
     Ok(set)
+}
+
+/// The cloud roots: sync roots from the registry, OneDrive account folders and the OneDrive
+/// environment variables, in that order, keeping absolute paths only. Folders redirected into
+/// OneDrive (Desktop, Documents, Pictures) sit under these roots, so path-component matching
+/// already covers them.
+fn cloud_roots(
+    sync_roots: Vec<PathBuf>,
+    account_folders: Vec<PathBuf>,
+    env: [Option<PathBuf>; 3],
+) -> Vec<PathBuf> {
+    sync_roots
+        .into_iter()
+        .chain(account_folders)
+        .chain(env.into_iter().flatten())
+        .filter(|p| is_absolute_key(&component_key(p)))
+        .collect()
 }
 
 /// Per-profile temporary files and Store-app data (`Temp`, `Packages`) under a `Local` folder.
@@ -470,6 +494,7 @@ mod tests {
         system: false,
         apps: false,
         recycle: false,
+        cloud: false,
     };
 
     fn set(entries: &[(&str, ProtectionReason)]) -> ProtectionSet {
@@ -657,12 +682,13 @@ mod tests {
     }
 
     #[test]
-    fn protection_off_keeps_cloud_own_and_custom_only() {
+    fn protection_off_keeps_own_and_custom_only() {
         let own = scratch("off");
         let settings = AppSettings {
             skip_system_folders: false,
             skip_app_folders: false,
             skip_recycle_bin: false,
+            skip_cloud_folders: false,
             custom_excluded_folders: vec![PathBuf::from(r"D:\Mine")],
             ..AppSettings::default()
         };
@@ -748,6 +774,7 @@ mod tests {
             system,
             apps,
             recycle,
+            cloud: true,
         }
     }
 
@@ -797,10 +824,18 @@ mod tests {
             skip_system_folders: false,
             skip_app_folders: false,
             skip_recycle_bin: false,
+            skip_cloud_folders: false,
             ..AppSettings::default()
         };
-        // Flag not set: everything is skipped whatever the switches say.
-        assert_eq!(Skips::from_settings(&off, false), Skips::ALL);
+        // Flag not set: the three protections are skipped whatever the switches say; the cloud
+        // switch needs no flag.
+        assert_eq!(
+            Skips::from_settings(&off, false),
+            Skips {
+                cloud: false,
+                ..Skips::ALL
+            }
+        );
         assert_eq!(
             Skips::from_settings(&AppSettings::default(), true),
             Skips::ALL
@@ -814,5 +849,72 @@ mod tests {
             Skips::from_settings(&mixed, true),
             skips_with(true, true, false)
         );
+    }
+
+    #[test]
+    fn cloud_switch_is_independent_of_the_machine_flag() {
+        let off = AppSettings {
+            skip_cloud_folders: false,
+            ..AppSettings::default()
+        };
+        for flag in [false, true] {
+            let s = Skips::from_settings(&off, flag);
+            assert!(!s.cloud, "flag={flag}");
+            assert!(Skips::from_settings(&AppSettings::default(), flag).cloud);
+        }
+    }
+
+    #[test]
+    fn cloud_roots_are_excluded_only_while_the_switch_is_on() {
+        // Injected roots stand in for the registry and OneDrive variables; the resolver reads
+        // the real registry, so it is exercised through `cloud_roots` and the set directly.
+        let roots = cloud_roots(
+            vec![
+                PathBuf::from(r"C:\Users\a\OneDrive"),
+                PathBuf::from("relative"),
+            ],
+            vec![PathBuf::from(r"D:\Work OneDrive"), PathBuf::from("")],
+            [
+                Some(PathBuf::from(r"C:\Users\a\OneDrive")),
+                None,
+                Some(PathBuf::from(r"D:\Corp")),
+            ],
+        );
+        assert_eq!(roots.len(), 4);
+        let s = ProtectionSet::from_entries(roots.into_iter().map(|p| (p, Cloud)).collect());
+        // Desktop, Documents and Pictures redirected into OneDrive are covered by the root.
+        for p in [
+            r"C:\Users\a\OneDrive\Documents\x.pdf",
+            r"c:\users\a\onedrive\Desktop\y",
+            r"D:\Work OneDrive\Pictures",
+            r"D:\Corp\a",
+        ] {
+            assert_eq!(class(&s, p), Some(Cloud), "{p}");
+        }
+        assert_eq!(class(&s, r"C:\Users\a\Documents\x.pdf"), None);
+        assert_eq!(class(&s, r"C:\Users\a\OneDrive2\x"), None);
+    }
+
+    #[test]
+    fn real_resolver_follows_the_cloud_switch_not_the_machine_flag() {
+        let own = scratch("cloudsw");
+        let count = |skips: Skips| {
+            resolve_protections_with(&[], &AppSettings::default(), &own, skips)
+                .unwrap()
+                .entries()
+                .iter()
+                .filter(|(_, r)| *r == Cloud)
+                .count()
+        };
+        // Switch off: no cloud entry, whatever this PC has. Switch on: at least what the PC has
+        // (possibly none); the own data folder is skipped either way.
+        assert_eq!(count(NONE), 0);
+        let on = Skips {
+            cloud: true,
+            ..NONE
+        };
+        let set = resolve_protections_with(&[], &AppSettings::default(), &own, on).unwrap();
+        assert_eq!(set.classify(&own), Some(Protected));
+        let _ = std::fs::remove_dir_all(&own);
     }
 }
