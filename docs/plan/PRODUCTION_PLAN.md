@@ -78,7 +78,7 @@ Exit: plan section 8 safety suite passes; fixture contents, sizes and modified t
 |---|---|---|
 | 3.A Excel | `reporting/src/{excel,model}.rs` | `ReportModel` is the single source of totals for screen, Excel and PDF. "Summary" sheet (title, organisation, date, locations, three totals, skipped count, trial label); "Groups" sheet(s), one row per file, new sheet after 1,000,000 rows, groups never split. Strings only (no formulas: blocks formula injection from names like `=cmd()`). Frozen header, autofilter, widths, constant-memory mode. Temp file then rename; refuse to overwrite a file that is in the results. |
 | 3.B PDF | `reporting/src/pdf/{mod,fonts,shape,layout}.rs` | `krilla` 0.8.x (compressed, subset fonts) with our own text pipeline: `unicode-bidi` runs → grapheme/script split → font per script → per-character cmap fallback (never splitting a cluster, ZWJ/ZWNJ) → `rustybuzz` shaping → `draw_glyphs`. Windows fonts found via the registry `Fonts` key: Segoe UI (Latin, Greek, Cyrillic, Arabic, Hebrew), Nirmala UI (Indic), Microsoft YaHei / Yu Gothic (CJK), Malgun Gothic (Hangul). Embedding allowed only when the font's `fsType` permits subsetting; no Microsoft font is shipped. Fallback: bundled Liberation Sans, Noto (OFL) only where a PC lacks the system font. Missing glyph prints U+FFFD. Paths wrap at `\`, `/` or a grapheme boundary; header, footer, page numbers. `genpdf` removed. **Spike gate first:** a one-page PDF with Malayalam, Hindi, Tamil, Arabic, Hebrew and CJK names, checked in Edge, Acrobat and by text extraction. If Indic conjuncts are wrong, fall back to WebView2 print-to-PDF. |
-| 3.C Organisation name, UI | `domain`, `commands/report.rs`, `settings_report_preferences.html`, `wire/settings.js` | Proposed: one optional organisation-name field (max 100 characters) in Report Preferences; after licence activation the licensed name wins and the field is read-only. Report state pages (success, Excel failed, PDF failed) wired. `export_report {source, format}`. |
+| 3.C Organisation name, UI | `commands/report.rs`, `wire/results.js` | Decided: no new field. Reports show the organisation from the activated licence only; before activation they show "TRIAL VERSION". Report state pages (success, Excel failed, PDF failed) wired. `export_report {source, format}`. |
 
 Tests: 1,000,000-row split on a synthetic 2.5M-row result; formula-injection names; totals identical in `ReportModel`, Excel (re-read with `calamine`) and PDF text; bidi order; fsType gate; PDF size budget; read-only target → failure state. Manual: Excel opens in Excel; PDF in Edge and Acrobat with readable Malayalam, Arabic, CJK and working copy-paste.
 
@@ -151,7 +151,7 @@ Run a licence check (`cargo deny check licenses`) after each addition.
 - Code-signing certificate (OV or EV).
 - Support email and website for About.
 - Production key pair (client runs `keygen-cli`; we embed the public key only).
-- Decisions: organisation-name field (phase 3), corrupt-licence policy (phase 7), logging-off privacy rule (phase 6), PRD Addendum 3 launch behaviour final.
+- Decided 2026-12-06: organisation name from the licence only (no field); missing or tampered trial/licence data → trial treated as used (fail closed); logging off → crash notes only, no paths. Still to confirm: PRD Addendum 3 launch behaviour final.
 - Test kit: clean Windows 10 VM, Windows 11 PC, USB stick, network share, real OneDrive account.
 - Legal review of the LGPL-2.1 obligation.
 
