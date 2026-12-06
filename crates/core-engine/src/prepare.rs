@@ -342,7 +342,13 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn subst_alias_gets_the_real_volumes_protections() {
-        let dir = std::env::temp_dir().join(format!("cv-prep-{}", std::process::id()));
+        // Not under %TEMP%: the temp folder is a built-in protected location now.
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .unwrap()
+            .join("target")
+            .join(format!("cv-prep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("data")).unwrap();
         let Some(subst) = testkit::Subst::new(&dir.join("data")) else {

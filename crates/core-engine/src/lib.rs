@@ -23,6 +23,5 @@ pub use completion::{post_check, run_scan_checked, CompletionOutcome, Completion
 pub use engine::CzkawkaEngineAdapter;
 pub use params::{apply_performance, exclusion_set, scan_config, thread_count_for};
 pub use prepare::{prepare_scan, protections_for_paths, PrepareError, PreparedScan};
-pub use protections::{built_in_windows_exclusions, default_c_user_folders};
 pub use protections::{resolve_protections, ProtectionError, ProtectionReason, ProtectionSet};
 pub use roots::{resolve_roots, ResolvedRoot, ResolvedRoots, RootsError, SkipReason, SkippedRoot};

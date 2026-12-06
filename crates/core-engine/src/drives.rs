@@ -17,12 +17,14 @@ use std::time::{Duration, Instant};
 const PROBE_DEADLINE: Duration = Duration::from_secs(4);
 
 /// What Windows reported for one drive; the input of [`classify`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DriveProbe {
     pub drive_type: DriveType,
     pub bus: Option<BusType>,
     /// The volume could be read now (`GetDiskFreeSpaceExW` succeeded).
     pub available: bool,
+    pub total_bytes: u64,
+    pub label: String,
 }
 
 /// The decision for one drive.
@@ -51,8 +53,23 @@ pub(crate) fn classify(p: &DriveProbe) -> Option<DriveClass> {
         kind,
         usb: usb && kind != DriveKind::Network,
         selectable: p.available,
-        preselected: p.available && kind == DriveKind::Internal,
+        preselected: p.available && kind == DriveKind::Internal && !looks_like_system_partition(p),
     })
+}
+
+/// Labels of partitions that hold boot or recovery data, not user files.
+const SYSTEM_LABELS: [&str; 4] = ["Recovery", "System Reserved", "SYSTEM", "EFI"];
+/// Drives smaller than this are not preselected (recovery and boot partitions).
+const MIN_PRESELECT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
+/// A drive that is probably a recovery or boot partition: tiny, or labelled like one. It
+/// stays listed and selectable; it is just not ticked for the user. An unreadable drive
+/// (size 0) is not selectable anyway.
+fn looks_like_system_partition(p: &DriveProbe) -> bool {
+    p.total_bytes < MIN_PRESELECT_BYTES
+        || SYSTEM_LABELS
+            .iter()
+            .any(|l| p.label.trim().eq_ignore_ascii_case(l))
 }
 
 struct Probed {
@@ -78,6 +95,8 @@ fn probe_drive(root: &Path, drive_type: DriveType) -> Probed {
             drive_type,
             bus,
             available: space.is_some(),
+            total_bytes: space.map_or(0, |s| s.total_bytes),
+            label: label.clone(),
         },
         total_bytes: space.map_or(0, |s| s.total_bytes),
         free_bytes: space.map_or(0, |s| s.free_bytes),
@@ -103,6 +122,8 @@ pub fn list_drives() -> DomainResult<Vec<DriveInfo>> {
             drive_type: dt,
             bus: None,
             available: false,
+            total_bytes: 0,
+            label: String::new(),
         };
         if classify(&hidden).is_none() {
             continue;
@@ -142,6 +163,8 @@ pub fn list_drives() -> DomainResult<Vec<DriveInfo>> {
                 drive_type: dt,
                 bus: None,
                 available: false,
+                total_bytes: 0,
+                label: String::new(),
             },
             total_bytes: 0,
             free_bytes: 0,
@@ -183,6 +206,8 @@ mod tests {
             drive_type,
             bus,
             available,
+            total_bytes: 500 * 1024 * 1024 * 1024,
+            label: "Data".into(),
         }
     }
 
@@ -209,6 +234,20 @@ mod tests {
         assert!(c.selectable && c.preselected && !c.usb);
         let c = class(DriveType::Fixed, None, true).unwrap();
         assert_eq!(c.kind, DriveKind::Internal);
+    }
+
+    #[test]
+    fn small_or_system_labelled_drives_are_listed_but_not_preselected() {
+        let mut p = probe(DriveType::Fixed, None, true);
+        p.total_bytes = 500 * 1024 * 1024;
+        let c = classify(&p).unwrap();
+        assert!(c.selectable && !c.preselected);
+        for label in ["Recovery", "System Reserved", "system", "EFI"] {
+            let mut p = probe(DriveType::Fixed, None, true);
+            p.label = label.into();
+            let c = classify(&p).unwrap();
+            assert!(c.selectable && !c.preselected, "{label}");
+        }
     }
 
     #[test]

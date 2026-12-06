@@ -25,6 +25,22 @@ use time::OffsetDateTime;
 /// How many engine messages are kept for the log.
 const MAX_LOGGED_MESSAGES: usize = 20;
 
+/// Wildcard patterns czkawka skips (matched against the full, lower-cased path; a pattern
+/// needs a `*`): folder-view files, Office owner files, temporary files and virtual disk
+/// images. Quality, not safety: these never form duplicate groups.
+const NOISE_EXCLUDED_ITEMS: [&str; 10] = [
+    r"*\desktop.ini",
+    r"*\thumbs.db",
+    r"*\ehthumbs.db",
+    r"*\.ds_store",
+    r"*\~$*",
+    "*.tmp",
+    "*.vhd",
+    "*.vhdx",
+    "*.vmdk",
+    "*.vdi",
+];
+
 static INIT_CACHE_PATHS: Once = Once::new();
 
 fn ensure_czkawka_paths_initialized() {
@@ -132,6 +148,12 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
         let mut finder = DuplicateFinder::new(params);
         finder.set_included_paths(config.roots.clone());
         finder.set_excluded_paths(excluded.clone());
+        finder.set_excluded_items(
+            NOISE_EXCLUDED_ITEMS
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
+        );
         finder.set_minimal_file_size(1);
         finder.set_use_cache(false);
         // One file with two names (hard link) is not a duplicate (plan section 4.3 item 3).
@@ -290,6 +312,38 @@ mod tests {
         assert_eq!(group.extra_copies_bytes, dup_bytes.len() as u64);
         assert!(result.total_files_scanned >= 2);
 
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn noise_files_and_disk_images_never_form_groups() {
+        let root = test_dir("scan_noise");
+        let payload = b"same bytes in every file here";
+        for name in [
+            "a.txt",
+            "b.txt",
+            "desktop.ini",
+            "Thumbs.db",
+            ".DS_Store",
+            "~$report.docx",
+            "x.tmp",
+            "disk.vhdx",
+            "disk.vmdk",
+            "disk.vdi",
+            "disk.vhd",
+        ] {
+            fs::write(root.join(name), payload).unwrap();
+        }
+        fs::create_dir_all(root.join("sub")).unwrap();
+        fs::write(root.join("sub").join("desktop.ini"), payload).unwrap();
+        let result = scan_dir(&root);
+        assert_eq!(result.total_groups, 1);
+        let names: Vec<_> = result.groups[0]
+            .files
+            .iter()
+            .map(|f| f.file_name.clone())
+            .collect();
+        assert_eq!(names, vec!["a.txt", "b.txt"]);
         let _ = fs::remove_dir_all(&root);
     }
 

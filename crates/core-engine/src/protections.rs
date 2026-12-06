@@ -13,7 +13,7 @@ pub enum ProtectionReason {
     Protected,
     /// A cloud sync root (OneDrive, ...). Excluded even with protection off.
     Cloud,
-    /// Per-profile application data (`AppData\Local\Programs`, `WindowsApps`).
+    /// Per-profile application data (`AppData\Local\Programs`, `WindowsApps`, `Temp`, `Packages`).
     AppData,
 }
 
@@ -173,7 +173,7 @@ fn is_absolute_key(key: &[String]) -> bool {
 }
 
 /// The per-volume names of plan 4.1 (folders and files at the top of every volume).
-const PER_VOLUME: [&str; 14] = [
+const PER_VOLUME: [&str; 17] = [
     "$Recycle.Bin",
     "System Volume Information",
     "Recovery",
@@ -188,6 +188,9 @@ const PER_VOLUME: [&str; 14] = [
     "pagefile.sys",
     "hiberfil.sys",
     "swapfile.sys",
+    "DumpStack.log",
+    "DumpStack.log.tmp",
+    "MSOCache",
 ];
 
 const PROTECTION_OFF_KEY: &str = r"SOFTWARE\Innovizta\ClearVaultCA";
@@ -258,6 +261,18 @@ pub fn resolve_protections_with(
                 profile.join(r"AppData\Local\Microsoft\WindowsApps"),
                 ProtectionReason::AppData,
             ));
+            push_temp_and_packages(&profile.join(r"AppData\Local"), &mut out);
+        }
+        push_temp_and_packages(&local, &mut out);
+        for var in ["TEMP", "TMP"] {
+            if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+                let path = PathBuf::from(value);
+                // A drive root or share root is never a temp folder worth protecting wholesale.
+                let key = component_key(&path);
+                if key.len() > 1 && is_absolute_key(&key) {
+                    out.push((path, ProtectionReason::AppData));
+                }
+            }
         }
         out.push((local.join("Programs"), ProtectionReason::AppData));
         out.push((
@@ -322,6 +337,12 @@ pub fn resolve_protections_with(
     set.volumes = seen_volumes;
     set.unready = unready_volumes;
     Ok(set)
+}
+
+/// Per-profile temporary files and Store-app data (`Temp`, `Packages`) under a `Local` folder.
+fn push_temp_and_packages(local: &Path, out: &mut Vec<(PathBuf, ProtectionReason)>) {
+    out.push((local.join("Temp"), ProtectionReason::AppData));
+    out.push((local.join("Packages"), ProtectionReason::AppData));
 }
 
 /// Win32 codes for a drive or share that is gone or not ready: ERROR_FILE_NOT_FOUND,
@@ -391,37 +412,6 @@ fn volume_entries(
         }
     }
     Ok(true)
-}
-
-/// Default Windows protected/system exclusions applied when `use_built_in_protections` is true.
-pub fn built_in_windows_exclusions() -> Vec<PathBuf> {
-    vec![
-        PathBuf::from(r"C:\Windows"),
-        PathBuf::from(r"C:\Program Files"),
-        PathBuf::from(r"C:\Program Files (x86)"),
-        PathBuf::from(r"C:\ProgramData"),
-        PathBuf::from(r"C:\$Recycle.Bin"),
-        PathBuf::from(r"C:\System Volume Information"),
-    ]
-}
-
-/// Returns standard user-data folders on `C:` when scanning the system drive safely.
-pub fn default_c_user_folders() -> Vec<PathBuf> {
-    let Some(profile) = std::env::var_os("USERPROFILE").map(PathBuf::from) else {
-        return Vec::new();
-    };
-    [
-        "Desktop",
-        "Documents",
-        "Downloads",
-        "Pictures",
-        "Videos",
-        "Music",
-    ]
-    .into_iter()
-    .map(|sub| profile.join(sub))
-    .filter(|p| p.exists())
-    .collect()
 }
 
 #[cfg(test)]
@@ -550,6 +540,17 @@ mod tests {
             class(&s, &vol.join("pagefile.sys").to_string_lossy()),
             Some(Protected)
         );
+        for name in [
+            "DumpStack.log",
+            "DumpStack.log.tmp",
+            r"MSOCache\All Users\x",
+        ] {
+            assert_eq!(
+                class(&s, &vol.join(name).to_string_lossy()),
+                Some(Protected),
+                "{name}"
+            );
+        }
         assert_eq!(
             class(&s, &vol.join(r"Photos\a.jpg").to_string_lossy()),
             None
@@ -665,6 +666,21 @@ mod tests {
         if !Path::new(&free).exists() {
             assert!(set.volume_unready(Path::new(&free)));
         }
+        let _ = std::fs::remove_dir_all(&own);
+    }
+
+    #[test]
+    fn temp_and_packages_are_skipped_but_protection_off_clears_them() {
+        let own = scratch("temp");
+        let local =
+            platform::known_folders::get(platform::known_folders::KnownFolder::LocalAppData)
+                .unwrap();
+        let on = resolve_protections_with(&[], &AppSettings::default(), &own, true).unwrap();
+        assert_eq!(on.classify(&local.join(r"Temp\a.bin")), Some(AppData));
+        assert_eq!(on.classify(&local.join(r"Packages\p\a.bin")), Some(AppData));
+        assert_eq!(on.classify(&local.join(r"Notes\a.bin")), None);
+        let off = resolve_protections_with(&[], &AppSettings::default(), &own, false).unwrap();
+        assert_eq!(off.classify(&local.join(r"Temp\a.bin")), None);
         let _ = std::fs::remove_dir_all(&own);
     }
 }
