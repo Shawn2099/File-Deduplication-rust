@@ -103,7 +103,7 @@
     const lo = Math.min(...etaRecent), hi = Math.max(...etaRecent);
     if (etaRecent.length < 5 || hi > lo * 1.5 + 30) return (etaText = "");
     const min = Math.max(1, Math.round(etaSmooth / 60));
-    return (etaText = etaSmooth < 60 ? "About a minute left" : `About ${min} min left`);
+    return (etaText = etaSmooth < 60 ? "About a minute left in this step" : `About ${min} min left in this step`);
   }
 
   function showStep(st) {
@@ -113,10 +113,11 @@
     if (determinate) shownPercent = Math.max(shownPercent, st.step_percent);
     $("scan-step").textContent = `Step ${st.step} of ${st.step_count} · ${st.step_label}`;
     updateScanProgress({ percent: determinate ? shownPercent : undefined });
+    $("stage-files-card").classList.remove("hidden"); // the page helper hides it without an "X of Y" pair
     if (!stopping) $("scan-stage").textContent = st.step === 1 ? "Finding files in the selected locations…" : `${st.step_label}…`;
     $("stage-files-label").textContent = st.step === 1 ? "Files found" : "Files checked in this step";
-    const of = st.step === 1 || !st.count_total ? "" : ` of ${st.count_total.toLocaleString()}`;
-    $("stage-files-count").textContent = `${st.count.toLocaleString()}${of} files`;
+    const of = st.step === 1 || !st.count_total ? "" : ` of ${st.count_total.toLocaleString("en-IN")}`;
+    $("stage-files-count").textContent = `${st.count.toLocaleString("en-IN")}${of} files`;
     const eta = etaFor(st, shownPercent);
     const etaEl = $("eta-text");
     etaEl.textContent = eta;
@@ -166,10 +167,20 @@
   });
   // Menu "Exit" during a scan asks first, like the window close button.
   window.close = () => openCloseScanDialog();
+  // Alt+F4 or closing from the taskbar asks the same question while the scan runs.
+  let scanRunning = true;
+  if (cv.inTauri) {
+    window.__TAURI__.window.getCurrentWindow().onCloseRequested((e) => {
+      if (!scanRunning) return;
+      e.preventDefault();
+      openCloseScanDialog();
+    });
+  }
   // The menu is locked while a scan runs: use Cancel Scan to stop it. It unlocks when the
   // scan ends (results, no-duplicates or failure card).
   const menuBtn = $("app-menu-btn");
   function lockMenu(locked) {
+    scanRunning = locked;
     if (!menuBtn) return;
     menuBtn.disabled = locked;
     menuBtn.classList.toggle("opacity-50", locked);
