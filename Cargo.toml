@@ -6,6 +6,9 @@ members = [
     "crates/licensing",
     "crates/reporting",
     "crates/keygen-cli",
+    "crates/testkit",
+    "crates/platform",
+    "crates/storage",
     "src-tauri",
 ]
 

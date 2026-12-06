@@ -1,0 +1,12 @@
+[package]
+name = "testkit"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "Test fixtures for ClearVault CA: temp-dir file trees with a SHA-256 manifest. Dev-dependency only."
+
+[dependencies]
+sha2 = "0.10"
+tempfile = "3"

@@ -420,7 +420,9 @@ pub struct GroupQuery {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct FileRow {
-    pub id: String,
+    /// Stable numeric id of the file row in the stored snapshot. The UI sends this id (never
+    /// a path) to `reveal_file` / `open_file` (plan section 4.6).
+    pub id: u64,
     pub path: PathBuf,
     pub file_name: String,
 }
@@ -439,6 +441,26 @@ pub struct GroupRow {
 pub struct GroupPage {
     pub total_matching: u64,
     pub groups: Vec<GroupRow>,
+}
+
+// ---------------------------------------------------------------------------
+// Scan failure reasons (IPC: scan_status.reason_code, scan-finished.reason)
+// ---------------------------------------------------------------------------
+
+/// Why a scan ended as Failed. Drives which PRD state page the UI shows.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ScanFailureReason {
+    /// A selected drive or folder disappeared during the scan (for example an unplugged USB).
+    DriveDisconnected,
+    /// A selected folder could not be read (missing or access denied) before the scan.
+    FolderNotAccessible,
+    /// No usable location was left to scan.
+    NoLocations,
+    /// The scan worker stopped unexpectedly (panic).
+    Crashed,
+    /// Any other failure.
+    Internal,
 }
 
 // ---------------------------------------------------------------------------
@@ -792,5 +814,119 @@ mod tests {
                 "total_bytes"
             ]
         );
+    }
+
+    fn round_trip<T>(value: &T) -> T
+    where
+        T: Serialize + serde::de::DeserializeOwned,
+    {
+        serde_json::from_str(&serde_json::to_string(value).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn sort_by_has_six_options_with_contract_names() {
+        let all = [
+            (SortBy::FileNameAsc, "file_name_asc"),
+            (SortBy::FileNameDesc, "file_name_desc"),
+            (SortBy::SizeDesc, "size_desc"),
+            (SortBy::SizeAsc, "size_asc"),
+            (SortBy::CopiesDesc, "copies_desc"),
+            (SortBy::CopiesAsc, "copies_asc"),
+        ];
+        for (sort, name) in all {
+            assert_eq!(json(sort), format!("\"{name}\""));
+            assert_eq!(round_trip(&sort), sort);
+        }
+        assert_eq!(SortBy::default(), SortBy::FileNameAsc);
+    }
+
+    #[test]
+    fn group_query_round_trips() {
+        let q = GroupQuery {
+            source: ResultSource::Previous,
+            search: "invoice \u{0d2e}".into(),
+            extensions: vec!["pdf".into(), "xlsx".into()],
+            drives: vec!["D".into()],
+            size: SizeFilter::From1MbTo100Mb,
+            sort: SortBy::CopiesDesc,
+            offset: 100,
+            limit: 100,
+        };
+        assert_eq!(round_trip(&q), q);
+        let v = serde_json::to_value(&q).unwrap();
+        assert_eq!(v["source"], "previous");
+        assert_eq!(v["size"], "1to100mb");
+        assert_eq!(v["sort"], "copies_desc");
+    }
+
+    #[test]
+    fn group_page_round_trips_with_numeric_file_ids() {
+        let page = GroupPage {
+            total_matching: 2,
+            groups: vec![GroupRow {
+                id: "grp-00001".into(),
+                name: "a.pdf".into(),
+                size_bytes: 10,
+                copies: 2,
+                files: vec![
+                    FileRow {
+                        id: 1,
+                        path: PathBuf::from(r"C:\x\a.pdf"),
+                        file_name: "a.pdf".into(),
+                    },
+                    FileRow {
+                        id: 2,
+                        path: PathBuf::from(r"D:\y\a.pdf"),
+                        file_name: "a.pdf".into(),
+                    },
+                ],
+            }],
+        };
+        assert_eq!(round_trip(&page), page);
+        let v = serde_json::to_value(&page).unwrap();
+        assert_eq!(v["groups"][0]["files"][1]["id"], 2);
+        assert_eq!(v["total_matching"], 2);
+    }
+
+    #[test]
+    fn result_summary_and_filter_options_round_trip() {
+        let summary = ResultSummary {
+            scanned_at_utc: "2026-12-06T10:00:00Z".into(),
+            roots: vec![PathBuf::from(r"D:\Clients")],
+            groups: 3,
+            extra_copies: 5,
+            extra_bytes: 1024,
+            trial_limited: true,
+            skipped: SkippedSummary {
+                count: 2,
+                examples: vec![r"D:\locked.dat".into()],
+            },
+            changed_during_scan: 1,
+        };
+        assert_eq!(round_trip(&summary), summary);
+        let options = FilterOptions {
+            extensions: vec!["pdf".into()],
+            drives: vec!["C".into(), "D".into()],
+        };
+        assert_eq!(round_trip(&options), options);
+        assert!(FilterOptions::default().extensions.is_empty());
+    }
+
+    #[test]
+    fn scan_failure_reason_uses_snake_case() {
+        let all = [
+            (ScanFailureReason::DriveDisconnected, "drive_disconnected"),
+            (
+                ScanFailureReason::FolderNotAccessible,
+                "folder_not_accessible",
+            ),
+            (ScanFailureReason::NoLocations, "no_locations"),
+            (ScanFailureReason::Crashed, "crashed"),
+            (ScanFailureReason::Internal, "internal"),
+        ];
+        for (reason, name) in all {
+            assert_eq!(json(reason), format!("\"{name}\""));
+            assert_eq!(round_trip(&reason), reason);
+        }
     }
 }

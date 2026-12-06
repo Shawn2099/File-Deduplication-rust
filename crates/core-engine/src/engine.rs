@@ -1,0 +1,271 @@
+//! The czkawka-backed scan: `CzkawkaEngineAdapter` implements `domain::DuplicateScanner`.
+
+use crate::drives;
+use crate::progress::map_progress;
+use crate::protections::built_in_windows_exclusions;
+use crate::results::{build_groups, files_scanned_estimate};
+use crossbeam_channel::unbounded;
+use czkawka_core::common::config_cache_path::set_config_cache_path;
+use czkawka_core::common::model::{CheckingMethod, HashType};
+use czkawka_core::common::progress_data::{ProgressData, ToolStage};
+use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
+use czkawka_core::common::traits::Search;
+use czkawka_core::tools::duplicate::{DuplicateFinder, DuplicateFinderParameters};
+use domain::{
+    group_totals, DomainError, DomainResult, DriveInfo, DuplicateScanner, ScanConfig, ScanProgress,
+    ScanResult, ScanStage,
+};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Once};
+use time::format_description::well_known::Rfc3339;
+use time::OffsetDateTime;
+
+static INIT_CACHE_PATHS: Once = Once::new();
+
+fn ensure_czkawka_paths_initialized() {
+    INIT_CACHE_PATHS.call_once(|| {
+        let _ = set_config_cache_path("ClearVaultCA", "ClearVaultCA");
+    });
+}
+
+pub struct CzkawkaEngineAdapter;
+
+impl CzkawkaEngineAdapter {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Default for CzkawkaEngineAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DuplicateScanner for CzkawkaEngineAdapter {
+    fn list_drives(&self) -> DomainResult<Vec<DriveInfo>> {
+        drives::list_drives()
+    }
+
+    fn scan(
+        &self,
+        config: &ScanConfig,
+        cancel_flag: Arc<AtomicBool>,
+        on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
+    ) -> DomainResult<ScanResult> {
+        if config.roots.is_empty() {
+            return Err(DomainError::InvalidConfig(
+                "At least one drive or folder must be selected.".into(),
+            ));
+        }
+
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err(DomainError::Cancelled);
+        }
+
+        ensure_czkawka_paths_initialized();
+
+        on_progress(ScanProgress {
+            stage: ScanStage::Collecting,
+            files_processed: 0,
+        });
+
+        let mut excluded = config.excluded_folders.clone();
+        if config.use_built_in_protections {
+            excluded.extend(built_in_windows_exclusions());
+        }
+
+        // Both caches are always off (plan section 4.3 item 1): a stale cache could group
+        // different files. `config.performance` maps to the scan thread pool in Phase 1.
+        let use_prehash_cache = false;
+        let params = DuplicateFinderParameters::new(
+            CheckingMethod::Hash,
+            HashType::Blake3,
+            use_prehash_cache,
+            0,
+            0,
+            false,
+        );
+
+        let mut finder = DuplicateFinder::new(params);
+        finder.set_included_paths(config.roots.clone());
+        finder.set_excluded_paths(excluded);
+        finder.set_minimal_file_size(1);
+        finder.set_use_cache(false);
+        // One file with two names (hard link) is not a duplicate (plan section 4.3 item 3).
+        finder.set_hide_hard_links(true);
+        // Hard read-only guarantee: never allow czkawka_core to delete/move/link anything.
+        finder.set_delete_method(DeleteMethod::None);
+
+        let (tx, rx) = unbounded::<ProgressData>();
+        let stop_clone = Arc::clone(&cancel_flag);
+
+        let (results_map, files_seen_while_collecting) = std::thread::scope(|s| {
+            // Forwards progress and returns the highest file count seen while collecting.
+            let progress_handle = s.spawn(move || {
+                let mut max_collected = 0u64;
+                while let Ok(pd) = rx.recv() {
+                    if matches!(pd.stage, ToolStage::CollectingFiles(_)) {
+                        max_collected = max_collected.max(pd.entries_checked as u64);
+                    }
+                    on_progress(map_progress(&pd));
+                }
+                max_collected
+            });
+
+            finder.search(&stop_clone, Some(&tx));
+            drop(tx);
+            let files_seen = progress_handle.join().unwrap_or(0);
+
+            if finder.get_stopped_search() || cancel_flag.load(Ordering::Relaxed) {
+                return Err(DomainError::Cancelled);
+            }
+
+            Ok((finder.get_files_sorted_by_hash().clone(), files_seen))
+        })?;
+
+        on_progress(ScanProgress {
+            stage: ScanStage::Finalising,
+            files_processed: 0,
+        });
+
+        let (groups, files_in_groups) = build_groups(results_map);
+
+        let totals = group_totals(&groups);
+        let now = OffsetDateTime::now_utc();
+        let completed_at_utc = now
+            .format(&Rfc3339)
+            .unwrap_or_else(|_| "1970-01-01T00:00:00Z".into());
+
+        Ok(ScanResult {
+            scan_id: format!("scan-{}", now.unix_timestamp()),
+            completed_at_utc,
+            scanned_roots: config.roots.clone(),
+            total_files_scanned: files_scanned_estimate(
+                files_seen_while_collecting,
+                files_in_groups,
+            ),
+            total_groups: totals.total_groups,
+            extra_copies: totals.extra_copies,
+            extra_copies_bytes: totals.extra_copies_bytes,
+            trial_limited: false,
+            groups,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use domain::ScanPerformance;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    fn test_dir(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("clearvault_{name}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn scan_dir(root: &Path) -> ScanResult {
+        let engine = CzkawkaEngineAdapter::new();
+        let cfg = ScanConfig {
+            roots: vec![root.to_path_buf()],
+            excluded_folders: vec![],
+            use_built_in_protections: false,
+            performance: ScanPerformance::Balanced,
+        };
+        engine
+            .scan(&cfg, Arc::new(AtomicBool::new(false)), &|_| {})
+            .expect("scan should succeed")
+    }
+
+    #[test]
+    fn empty_roots_returns_invalid_config() {
+        let engine = CzkawkaEngineAdapter::new();
+        let cfg = ScanConfig {
+            roots: vec![],
+            excluded_folders: vec![],
+            use_built_in_protections: true,
+            performance: ScanPerformance::Balanced,
+        };
+        let res = engine.scan(&cfg, Arc::new(AtomicBool::new(false)), &|_| {});
+        assert!(matches!(res, Err(DomainError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn finds_exact_duplicates_and_ignores_unique_files() {
+        let root = test_dir("scan_pair");
+        fs::create_dir_all(root.join("sub")).unwrap();
+
+        let dup_bytes = b"ClearVault CA exact duplicate payload 1234567890";
+        fs::write(root.join("invoice_a.pdf"), dup_bytes).unwrap();
+        fs::write(root.join("sub").join("invoice_b.pdf"), dup_bytes).unwrap();
+        fs::write(root.join("unique.txt"), b"totally different content").unwrap();
+
+        let result = scan_dir(&root);
+
+        assert_eq!(result.total_groups, 1);
+        assert_eq!(result.extra_copies, 1);
+        assert_eq!(result.extra_copies_bytes, dup_bytes.len() as u64);
+        assert!(!result.trial_limited);
+        let group = &result.groups[0];
+        assert_eq!(group.file_name, "invoice_a.pdf");
+        assert_eq!(group.extra_copies_bytes, dup_bytes.len() as u64);
+        assert!(result.total_files_scanned >= 2);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn three_identical_files_give_two_extra_copies() {
+        let root = test_dir("scan_triple");
+        fs::create_dir_all(root.join("b")).unwrap();
+        fs::create_dir_all(root.join("a")).unwrap();
+
+        let payload = vec![0xA5u8; 4096];
+        fs::write(root.join("b").join("Zeta.dat"), &payload).unwrap();
+        fs::write(root.join("a").join("report.dat"), &payload).unwrap();
+        fs::write(root.join("alpha.dat"), &payload).unwrap();
+        fs::write(root.join("other.dat"), b"different").unwrap();
+
+        let result = scan_dir(&root);
+
+        assert_eq!(result.total_groups, 1);
+        assert_eq!(result.extra_copies, 2);
+        assert_eq!(result.extra_copies_bytes, 2 * payload.len() as u64);
+        let group = &result.groups[0];
+        assert_eq!(group.files.len(), 3);
+        assert_eq!(group.file_size_bytes, payload.len() as u64);
+        assert_eq!(group.extra_copies_bytes, 2 * payload.len() as u64);
+        // Display name: first file name A–Z, case-insensitive.
+        assert_eq!(group.file_name, "alpha.dat");
+        // Files sorted by full path A–Z (case-insensitive).
+        let lower: Vec<String> = group
+            .files
+            .iter()
+            .map(|f| f.path.to_string_lossy().to_lowercase())
+            .collect();
+        let mut sorted = lower.clone();
+        sorted.sort();
+        assert_eq!(lower, sorted);
+        assert!(result.total_files_scanned >= 3);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cancellation_flag_stops_scan() {
+        let engine = CzkawkaEngineAdapter::new();
+        let cfg = ScanConfig {
+            roots: vec![std::env::temp_dir()],
+            excluded_folders: vec![],
+            use_built_in_protections: false,
+            performance: ScanPerformance::Balanced,
+        };
+        let cancel = Arc::new(AtomicBool::new(true));
+        let res = engine.scan(&cfg, cancel, &|_| {});
+        assert!(matches!(res, Err(DomainError::Cancelled)));
+    }
+}

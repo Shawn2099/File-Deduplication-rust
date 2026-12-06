@@ -8,7 +8,17 @@
     inTauri,
     invoke(cmd, args) {
       if (!inTauri) return Promise.reject(new Error("Not running inside the app"));
-      return T.core.invoke(cmd, args || {});
+      // Backend errors arrive as {code, message}. Reject with an Error whose String() is the
+      // friendly message (existing `String(e)` / `${e}` callers keep working); the stable
+      // code is exposed as `err.code`.
+      return T.core.invoke(cmd, args || {}).catch((e) => {
+        const isObj = e !== null && typeof e === "object";
+        const message = isObj && "message" in e ? String(e.message) : String(e);
+        const err = new Error(message);
+        err.code = isObj && "code" in e ? String(e.code) : "internal";
+        err.toString = () => message;
+        throw err;
+      });
     },
     formatBytes(n) {
       if (!n) return "0 B";
