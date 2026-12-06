@@ -43,3 +43,7 @@ Thumbs.db
 # Frontend
 ui/node_modules/
 ui/dist/
+
+# Tauri / TS build output
+src-tauri/gen/schemas/
+ui/tsconfig.tsbuildinfo
