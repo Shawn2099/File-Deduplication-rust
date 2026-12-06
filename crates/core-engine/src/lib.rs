@@ -18,6 +18,9 @@ pub mod protections;
 pub mod results;
 pub mod roots;
 
+pub use completion::{post_check, CompletionOutcome, CompletionReport};
 pub use engine::CzkawkaEngineAdapter;
 pub use params::{apply_performance, thread_count_for};
 pub use protections::{built_in_windows_exclusions, default_c_user_folders};
+pub use protections::{resolve_protections, ProtectionError, ProtectionReason, ProtectionSet};
+pub use roots::{resolve_roots, ResolvedRoot, ResolvedRoots, RootsError, SkipReason, SkippedRoot};

@@ -2,7 +2,8 @@
 //!
 //! Rough listing via `sysinfo` (Phase 0). Phase 2 (WP2.C) replaces it with
 //! `GetLogicalDrives`/`GetDriveTypeW`/bus-type detection (plan section 4.4), which also
-//! detects network drives and unavailable media.
+//! detects network drives and unavailable media (`available: false`, `selectable: false`) and
+//! sets `usb` and reclassifies USB disks as `Removable`.
 
 use domain::{DomainError, DomainResult, DriveInfo, DriveKind};
 use std::collections::BTreeSet;
@@ -48,6 +49,8 @@ pub fn list_drives() -> DomainResult<Vec<DriveInfo>> {
             label: disk.name().to_string_lossy().trim().to_string(),
             kind,
             available: true,
+            selectable: true,
+            usb: false,
             preselected: kind == DriveKind::Internal,
             total_bytes: disk.total_space(),
             free_bytes: disk.available_space(),

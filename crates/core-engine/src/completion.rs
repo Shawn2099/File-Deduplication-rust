@@ -6,6 +6,7 @@
 //!
 //! File-system checks go through [`Checks`] so tests can simulate a vanished drive.
 
+use crate::roots::SkippedRoot;
 use domain::{
     DomainError, DuplicateScanner, ScanConfig, ScanFailureReason, ScanProgress, ScanResult,
 };
@@ -90,6 +91,73 @@ pub enum ScanEnd {
         reason: ScanFailureReason,
         skipped_count: u64,
     },
+}
+
+/// How a scan ended, without the details.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionOutcome {
+    Completed,
+    Cancelled,
+    Failed(ScanFailureReason),
+}
+
+/// Everything the app records and shows about how a scan ended: what [`ScanEnd`] carries plus
+/// the Phase 2 safety facts. Saved with the snapshot (`SnapshotMeta`) and shown on the results
+/// and Select Locations pages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionReport {
+    pub outcome: CompletionOutcome,
+    /// Files or folders the engine could not read.
+    pub skipped_count: u64,
+    /// Result files dropped by [`post_check`] because their size or modified time changed.
+    pub changed_during_scan: u64,
+    /// Selected locations left out before the scan (protected, cloud, unavailable, ...).
+    pub skipped_locations: Vec<SkippedRoot>,
+}
+
+impl CompletionReport {
+    /// Builds the report for an existing [`ScanEnd`]; WP2.D passes the post-check count and
+    /// the roots skipped by `roots::resolve_roots`.
+    pub fn from_end(
+        end: &ScanEnd,
+        changed_during_scan: u64,
+        skipped_locations: Vec<SkippedRoot>,
+    ) -> Self {
+        let (outcome, skipped_count) = match end {
+            ScanEnd::Completed { skipped_count, .. } => {
+                (CompletionOutcome::Completed, *skipped_count)
+            }
+            ScanEnd::Cancelled => (CompletionOutcome::Cancelled, 0),
+            ScanEnd::Failed {
+                reason,
+                skipped_count,
+            } => (CompletionOutcome::Failed(*reason), *skipped_count),
+        };
+        Self {
+            outcome,
+            skipped_count,
+            changed_during_scan,
+            skipped_locations,
+        }
+    }
+}
+
+/// Why the post-scan check could not vouch for the result.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PostCheckError {
+    /// Contract stub (WP2.0) until WP2.D lands.
+    #[error("post-scan check is not implemented yet")]
+    NotImplemented,
+}
+
+/// Re-reads size and modified time of every file in `result` and drops rows that no longer
+/// match what the engine saw (changed or vanished during the scan), then drops groups left
+/// with fewer than 2 files and recomputes the totals. Returns how many files were dropped,
+/// to be reported as `changed_during_scan`. It runs inside [`run_scan`] after the engine
+/// finishes and before `persist`. Fail closed: `Err` means the result cannot be trusted and
+/// the scan ends as Failed (`Internal`). The stub always fails. Owner: WP2.D.
+pub fn post_check(_result: &mut ScanResult) -> Result<u64, PostCheckError> {
+    Err(PostCheckError::NotImplemented)
 }
 
 /// Runs `scanner` over `config` and applies the completion rules.

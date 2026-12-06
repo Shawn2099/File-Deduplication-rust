@@ -94,7 +94,16 @@ pub struct DriveInfo {
     pub root: PathBuf,
     pub label: String,
     pub kind: DriveKind,
+    /// The drive can be read now. A drive with no media or a locked volume is listed with
+    /// `available: false` (zero sizes) instead of being hidden.
     pub available: bool,
+    /// The user may tick it. Always false when `!available`; the UI shows it greyed out.
+    pub selectable: bool,
+    /// The disk is on the USB bus. Such a disk is reported as `Removable` even when Windows
+    /// calls it "fixed".
+    #[serde(default)]
+    pub usb: bool,
+    /// Ticked by default: internal drives only, never network or removable.
     pub preselected: bool,
     pub total_bytes: u64,
     pub free_bytes: u64,
@@ -112,7 +121,16 @@ pub enum LocationStatus {
     NestedIn,
     /// Not a usable absolute folder path (relative, too long, `..`, a file, ...).
     Invalid,
+    /// On a drive that is listed but cannot be read now (no media, locked, disconnected).
+    Unavailable,
 }
+
+/// `check_locations` message for [`LocationStatus::Protected`].
+pub const MSG_LOCATION_PROTECTED: &str = "Will be skipped (protected location)";
+/// `check_locations` message for [`LocationStatus::Cloud`].
+pub const MSG_LOCATION_CLOUD: &str = "Will be skipped (cloud folder)";
+/// `check_locations` message for [`LocationStatus::Unavailable`].
+pub const MSG_LOCATION_UNAVAILABLE: &str = "This drive is not available right now.";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LocationCheck {
@@ -765,6 +783,7 @@ mod tests {
         assert_eq!(json(LocationStatus::Cloud), r#""cloud""#);
         assert_eq!(json(LocationStatus::NestedIn), r#""nested_in""#);
         assert_eq!(json(LocationStatus::Invalid), r#""invalid""#);
+        assert_eq!(json(LocationStatus::Unavailable), r#""unavailable""#);
 
         assert_eq!(json(LaunchScreen::TrialWelcome), r#""trial_welcome""#);
         assert_eq!(json(LaunchScreen::TrialExhausted), r#""trial_exhausted""#);
@@ -845,6 +864,8 @@ mod tests {
             label: "Local Disk".into(),
             kind: DriveKind::Internal,
             available: true,
+            selectable: true,
+            usb: false,
             preselected: true,
             total_bytes: 10,
             free_bytes: 5,
@@ -862,7 +883,9 @@ mod tests {
                 "label",
                 "preselected",
                 "root",
-                "total_bytes"
+                "selectable",
+                "total_bytes",
+                "usb"
             ]
         );
     }

@@ -72,6 +72,25 @@ Tests: path-component matching (`C:\Windows` vs `C:\WindowsApps2`); mock `X\Wind
 
 Exit: plan section 8 safety suite passes; fixture contents, sizes and modified times unchanged after every scan.
 
+#### WP2.0 contract (frozen; signatures change only by agreement)
+All stubs compile and **fail closed** (return `Err`, or "protected"/"excluded"). Owners replace bodies only; they do not rename or re-type items. Shared Cargo edits (core-engine already depends on `platform` and `thiserror`) are done.
+
+| Item | Signature | Owner | Fail-closed rule |
+|---|---|---|---|
+| `platform::PlatformError`, `platform::Result` | `NotImplemented / NotFound / Os{api,code} / Unsupported` | shared | Every wrapper returns `Result`; callers treat `Err` as unsafe. |
+| `platform::known_folders` | `enum KnownFolder{Windows,ProgramFiles,ProgramFilesX86,ProgramData,Profile,LocalAppData}`; `get(KnownFolder)->Result<PathBuf>`; `user_profiles()->Result<Vec<PathBuf>>` | 2.A | `Err` aborts protection resolution. |
+| `platform::registry` | `read_hklm_dword/read_hklm_string(subkey,value)->Result<Option<_>>`; `write_hklm_dword(..)->Result<()>` (2.F); `user_sync_roots()->Result<Vec<PathBuf>>` | 2.A (2.F write) | Missing value is `Ok(None)`; unreadable key is `Err`. |
+| `platform::paths` | `final_path`, `to_access_form`, `to_display_form(&Path)->Result<PathBuf>`; `is_reparse_point(&Path)->Result<bool>` | 2.B | `Err` on a root is a scan error; `Err` from `is_reparse_point` means "do not follow". |
+| `platform::drives` | `logical_drives()->Result<Vec<PathBuf>>`; `drive_type(&Path)->Result<DriveType>`; `bus_type(&Path)->Result<BusType>`; `disk_space(&Path)->Result<DiskSpace>` | 2.C | `disk_space` `Err` = drive unavailable, not selectable. |
+| `platform::elevation` | `is_elevated()->Result<bool>`; `relaunch_elevated(&[OsString])->Result<()>` | 2.F | `Err` = not elevated. |
+| `core_engine::protections` | `enum ProtectionReason{Protected,Cloud,AppData}`; `ProtectionSet` (`from_entries`, `entries`, `classify(&Path)->Option<ProtectionReason>`, `is_excluded(&Path)->bool`); `resolve_protections(volumes:&[PathBuf], &AppSettings, own_data_dir:&Path)->Result<ProtectionSet, ProtectionError>` | 2.A | No public empty set. Any resolution failure is `Err`, never a partial set. Stub `classify` says "Protected" for everything. Cloud and `own_data_dir` stay excluded with protection off; custom excluded folders enter as `Protected`. Matching is by component, case-insensitive, `\?\` and trailing dot/space normalised. |
+| `core_engine::roots` | `ResolvedRoot{display, access (\?\), volume_key}`; `SkipReason{Protection(ProtectionReason),Unavailable,Missing,Unreadable}`; `SkippedRoot{path,reason}`; `ResolvedRoots{scan_roots,skipped}`; `resolve_roots(&[PathBuf], &ProtectionSet)->Result<ResolvedRoots, RootsError>`; existing `normalize_roots` reused | 2.B | Unresolvable root = `Err`, never dropped silently; empty `scan_roots` = `Err(NoUsableRoots)`. |
+| `core_engine::drives` | `list_drives()->DomainResult<Vec<DriveInfo>>` (same signature, used by the `DuplicateScanner` trait); `domain::DriveInfo` gains `selectable: bool`, `usb: bool` next to existing `available` | 2.C | Unavailable drive: `available=false`, `selectable=false`. Network and removable never preselected. Legacy fields `root,label,kind,total_bytes,free_bytes,preselected` unchanged for `start_scan.js`. |
+| `core_engine::completion` | `CompletionOutcome{Completed,Cancelled,Failed(ScanFailureReason)}`; `CompletionReport{outcome,skipped_count,changed_during_scan,skipped_locations}` + `CompletionReport::from_end(&ScanEnd, changed, Vec<SkippedRoot>)`; `post_check(&mut ScanResult)->Result<u64, PostCheckError>` (count dropped) | 2.D | `post_check` `Err` = scan Failed (`Internal`), nothing saved. `ScanEnd`/`run_scan` unchanged for now; 2.D calls `post_check` between the engine and `persist` and feeds the count into `SnapshotMeta.changed_during_scan`. |
+| `domain::LocationStatus` | adds `Unavailable` (`protected`, `cloud` already exist; serde snake_case). Consts `MSG_LOCATION_PROTECTED` ("Will be skipped (protected location)"), `MSG_LOCATION_CLOUD` ("Will be skipped (cloud folder)"), `MSG_LOCATION_UNAVAILABLE` | 2.A wires `check_locations` | The JS treats unknown non-ok statuses as non-blocking notices; `protected`, `cloud` and `unavailable` are not in its blocking list. |
+
+Not changed by WP2.0: `built_in_windows_exclusions()` and `default_c_user_folders()` (the engine still uses the first until 2.D swaps in `ProtectionSet`), `check_locations_blocking`, `get_default_exclusions` (still `not_implemented`), `start_scan`.
+
 ### Phase 3 — Reports (`feat/p3-reports`)
 
 | WP | Owns | Work |

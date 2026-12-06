@@ -15,6 +15,7 @@
 //!   `D:\` but not inside `D:\Wor` and does not swallow `D:\Workspace`;
 //! * the spelling the user gave is kept for display.
 
+use crate::protections::{ProtectionReason, ProtectionSet};
 use std::path::{Path, PathBuf};
 
 /// Windows' limit for an extended-length path, in UTF-16 units.
@@ -220,6 +221,81 @@ pub fn covering_roots(paths: &[PathBuf]) -> Vec<Option<PathBuf>> {
                 .map(|(_, other)| PathBuf::from(&other.display))
         })
         .collect()
+}
+
+/// One location that will be scanned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedRoot {
+    /// Normal on-screen form (no `\\?\`), in the spelling the user gave.
+    pub display: PathBuf,
+    /// `\\?\` form of the final (alias-resolved) path; the only form handed to the engine
+    /// and to file-system checks.
+    pub access: PathBuf,
+    /// Case-folded key of the volume (`c:` or `\\server\share`), so per-volume work is grouped.
+    pub volume_key: String,
+}
+
+/// Why a selected location is not scanned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkipReason {
+    /// Inside a protected or cloud location.
+    Protection(ProtectionReason),
+    /// Its drive is listed but not readable now.
+    Unavailable,
+    /// The folder does not exist.
+    Missing,
+    /// The folder exists but cannot be opened.
+    Unreadable,
+}
+
+/// A selected location that is left out, with why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkippedRoot {
+    pub path: PathBuf,
+    pub reason: SkipReason,
+}
+
+/// The outcome of resolving the user's selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedRoots {
+    /// Normalised, alias-resolved, de-duplicated, non-nested roots to scan. Never empty in
+    /// an `Ok` result.
+    pub scan_roots: Vec<ResolvedRoot>,
+    /// Selected locations that were left out.
+    pub skipped: Vec<SkippedRoot>,
+}
+
+/// Why no scan can start from the selection.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RootsError {
+    /// Nothing usable was left (all skipped, or the selection was empty).
+    #[error("no usable location is left to scan")]
+    NoUsableRoots,
+    /// A path could not be resolved safely; the text is for the log.
+    #[error("cannot resolve a selected location: {0}")]
+    Unresolved(String),
+    /// A platform call (final path, reparse check) failed.
+    #[error("cannot resolve a selected location: {0}")]
+    Platform(#[from] platform::PlatformError),
+    /// Contract stub (WP2.0) until WP2.B lands.
+    #[error("root resolution is not implemented yet")]
+    NotImplemented,
+}
+
+/// Turns the user's selection into the roots to scan.
+///
+/// Steps (WP2.B): validate and [`normalize_roots`]; resolve each through
+/// `platform::paths::final_path` (so `subst` and mapped-drive aliases collapse) and merge
+/// duplicates and nested roots again on the resolved paths; never follow junctions or
+/// symlinks; move roots that `protections` classifies, or that are missing, unreadable or on
+/// an unavailable drive, into `skipped`. Fail closed: a root that cannot be resolved is an
+/// `Err`, never silently dropped, and an empty `scan_roots` is `Err(NoUsableRoots)`.
+/// The stub always fails. Owner: WP2.B.
+pub fn resolve_roots(
+    _paths: &[PathBuf],
+    _protections: &ProtectionSet,
+) -> Result<ResolvedRoots, RootsError> {
+    Err(RootsError::NotImplemented)
 }
 
 #[cfg(test)]
