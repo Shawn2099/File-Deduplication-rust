@@ -3,3 +3,4 @@ html, body { height: 100%; overflow: hidden; }
 body { font-family: "Segoe UI", system-ui, sans-serif; }
 header[data-tauri-drag-region] { cursor: default; }
 .bottom-13 { bottom: 3.25rem; } /* used by Stitch, not in Tailwind 3 */
+#filter-type, #filter-location { max-width: 210px; } /* options are built from real data */

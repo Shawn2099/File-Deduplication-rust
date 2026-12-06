@@ -8,7 +8,7 @@ The full product plan (`IMPLEMENTATION_PLAN.md`) stays as the reference for the 
 **Works for real**
 - Select Locations: real drives, add/remove folders (Windows folder picker).
 - Scanning: real scan with Czkawka, elapsed time and files processed, Cancel, close-during-scan warning.
-- Results: real duplicate groups, summary cards, search, filters, 6 sort options, expand/collapse, double-click reveals in Explorer, right-click Open File / Open Containing Folder / Copy Full Path, Excel report.
+- Results: real duplicate groups, summary cards, search, filters, 3 sort options, expand/collapse, double-click reveals in Explorer, right-click Open File / Open Containing Folder / Copy Full Path, Excel report.
 - Previous Scan Results: last completed scan saved to a file and shown after restart.
 - Installer: Windows MSI (`target/release/bundle/msi/`). NSIS was dropped: Windows Defender blocks its Tauri helper plugin on this PC.
 
