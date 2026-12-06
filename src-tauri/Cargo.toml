@@ -13,7 +13,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 domain.workspace = true
 core-engine.workspace = true
-licensing.workspace = true
+licensing = { workspace = true, features = ["release-guard"] }
 reporting.workspace = true
 platform = { path = "../crates/platform" }
 storage.workspace = true

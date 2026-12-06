@@ -9,7 +9,7 @@ use licensing::keys::{make_key, normalise_key};
 use licensing::{now_utc_rfc3339, sign_activation_response, verify_activation_signature};
 use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process;
 
 fn main() {
@@ -47,11 +47,12 @@ ClearVault CA Internal Offline Keygen CLI
 USAGE:
   keygen-cli generate-keys [--out-dir <dir>]
   keygen-cli new-key
-  keygen-cli sign-request --private-key <hex|path> --request <file.cvreq> [--org <name>] [--out <file.cvresp>]
-  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.cvresp>]
+  keygen-cli sign-request --private-key <hex|path> --request <file.cvreq> [--org <name>] [--out <file.cvresp>] [--register <file.csv>]
+  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.cvresp>] [--register <file.csv>]
   keygen-cli verify       --public-key <hex|path> --response <file.cvresp>
 
   --org on sign-request overrides the organisation written in the request.
+  --register: CSV log of issued licences (default: licence_register.csv next to the private key).
   --private-key test uses the built-in TEST key (matches the test public key in the app)."
     );
 }
@@ -82,24 +83,161 @@ fn read_hex_32(spec: &str) -> Result<[u8; 32], String> {
 }
 
 fn cmd_generate_keys(args: &[String]) -> Result<(), String> {
+    let out_dir = flag_value(args, "--out-dir");
+    // Check before generating anything: never overwrite existing keys.
+    if let Some(dir) = &out_dir {
+        for name in ["private_key.hex", "public_key.hex"] {
+            if Path::new(dir).join(name).exists() {
+                return Err(format!(
+                    "{name} already exists in '{dir}'. Refusing to overwrite existing keys. \
+                     Choose an empty folder."
+                ));
+            }
+        }
+    }
     let signing_key = SigningKey::generate(&mut UnwrapErr(SysRng));
-    let verifying_key = signing_key.verifying_key();
-
     let priv_hex = hex::encode(signing_key.to_bytes());
-    let pub_hex = hex::encode(verifying_key.to_bytes());
+    let pub_hex = hex::encode(signing_key.verifying_key().to_bytes());
 
-    if let Some(dir) = flag_value(args, "--out-dir") {
-        let out_dir = Path::new(&dir);
-        fs::create_dir_all(out_dir).map_err(|e| format!("Cannot create '{dir}': {e}"))?;
-        fs::write(out_dir.join("private_key.hex"), &priv_hex)
-            .map_err(|e| format!("Failed writing private_key.hex: {e}"))?;
-        fs::write(out_dir.join("public_key.hex"), &pub_hex)
-            .map_err(|e| format!("Failed writing public_key.hex: {e}"))?;
-        println!("Keys written to {}", out_dir.display());
-    } else {
+    let Some(dir) = out_dir else {
         println!("PRIVATE_KEY_HEX={priv_hex}");
         println!("PUBLIC_KEY_HEX={pub_hex}");
+        eprintln!("Tip: use --out-dir <folder> to save the keys to files instead.");
+        return Ok(());
+    };
+    let out_dir = Path::new(&dir);
+    fs::create_dir_all(out_dir).map_err(|e| format!("Cannot create '{dir}': {e}"))?;
+    write_new(&out_dir.join("private_key.hex"), &priv_hex)?;
+    write_new(&out_dir.join("public_key.hex"), &pub_hex)?;
+    println!("Keys written to {}", out_dir.display());
+    println!("  private_key.hex  SECRET. Signs licences.");
+    println!("  public_key.hex   Safe to share. Goes into the app build.");
+    println!("\nNext steps:");
+    println!("  1. Back up private_key.hex on two separate offline media (e.g. two USB drives).");
+    println!("     Never email it, upload it, or commit it. Lose it and no new licence can be issued.");
+    println!("  2. Copy public_key.hex to crates/licensing/keys/production_public_key.hex");
+    println!("     in the app source, then build the release.");
+    println!("  3. Keep private_key.hex off the build machine and out of the repository.");
+    Ok(())
+}
+
+/// Writes a new file; fails if it already exists.
+fn write_new(path: &Path, text: &str) -> Result<(), String> {
+    use std::io::Write;
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| format!("Cannot create {}: {e}", path.display()))?;
+    f.write_all(text.as_bytes())
+        .map_err(|e| format!("Failed writing {}: {e}", path.display()))
+}
+
+// ---- Licence register (CSV) ----
+
+const REGISTER_HEADER: &str = "issued_at_utc,licence_key,organisation_name,machine_id,licence_id";
+
+fn csv_field(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
     }
+}
+
+/// Parses CSV text (quotes, doubled quotes, newlines inside quotes) into rows.
+fn parse_csv(text: &str) -> Vec<Vec<String>> {
+    let (mut rows, mut row, mut field) = (Vec::new(), Vec::new(), String::new());
+    let (mut quoted, mut chars) = (false, text.trim_start_matches('\u{feff}').chars().peekable());
+    while let Some(c) = chars.next() {
+        match (c, quoted) {
+            ('"', true) if chars.peek() == Some(&'"') => {
+                field.push('"');
+                chars.next();
+            }
+            ('"', _) => quoted = !quoted,
+            (',', false) => row.push(std::mem::take(&mut field)),
+            ('\r', false) => {}
+            ('\n', false) => {
+                row.push(std::mem::take(&mut field));
+                rows.push(std::mem::take(&mut row));
+            }
+            (c, _) => field.push(c),
+        }
+    }
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        rows.push(row);
+    }
+    rows
+}
+
+/// Machine IDs this licence key was already issued to, other than `machine_id`.
+fn other_machines_for_key(register_text: &str, licence_key: &str, machine_id: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for row in parse_csv(register_text).iter().skip(1) {
+        if row.len() >= 4 && row[1] == licence_key && row[3] != machine_id && !found.contains(&row[3]) {
+            found.push(row[3].clone());
+        }
+    }
+    found
+}
+
+/// Where the register goes: `--register`, else next to the private key file, else the
+/// current folder (key given as hex or `test`).
+fn register_path(args: &[String]) -> PathBuf {
+    if let Some(p) = flag_value(args, "--register") {
+        return PathBuf::from(p);
+    }
+    let dir = flag_value(args, "--private-key")
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or_else(|| PathBuf::from("."));
+    dir.join("licence_register.csv")
+}
+
+/// Appends one line for an issued response. Warns (never fails) if the key was already
+/// issued to a different machine.
+fn append_register(path: &Path, resp: &ActivationResponse) -> Result<(), String> {
+    use std::io::Write;
+    let existing = fs::read_to_string(path).unwrap_or_default();
+    let others = other_machines_for_key(&existing, &resp.licence_key, &resp.machine_id);
+    if !others.is_empty() {
+        eprintln!(
+            "WARNING: licence key {} was already issued to a different computer ({}). \
+             One computer per licence: check this is a genuine PC replacement.",
+            resp.licence_key,
+            others.join(", ")
+        );
+    }
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(|e| format!("Cannot open register {}: {e}", path.display()))?;
+    let mut text = String::new();
+    if existing.is_empty() {
+        text.push_str(REGISTER_HEADER);
+        text.push('\n');
+    } else if !existing.ends_with('\n') {
+        text.push('\n');
+    }
+    let line = [
+        resp.issued_at_utc.as_str(),
+        &resp.licence_key,
+        &resp.organisation_name,
+        &resp.machine_id,
+        &licensing::licence_id(resp),
+    ]
+    .map(csv_field)
+    .join(",");
+    text.push_str(&line);
+    text.push('\n');
+    f.write_all(text.as_bytes())
+        .map_err(|e| format!("Failed writing register {}: {e}", path.display()))?;
+    println!("Recorded in licence register {}", path.display());
     Ok(())
 }
 
@@ -148,7 +286,8 @@ fn cmd_sign_request(args: &[String]) -> Result<(), String> {
 
     let signing_key = load_signing_key(&priv_spec)?;
     let resp = issue_response(&signing_key, &req, flag_value(args, "--org").as_deref())?;
-    emit_response(&resp, flag_value(args, "--out").as_deref())
+    emit_response(&resp, flag_value(args, "--out").as_deref())?;
+    append_register(&register_path(args), &resp)
 }
 
 fn cmd_sign_manual(args: &[String]) -> Result<(), String> {
@@ -167,7 +306,8 @@ fn cmd_sign_manual(args: &[String]) -> Result<(), String> {
         created_at_utc: now_utc_rfc3339(),
     };
     let resp = issue_response(&load_signing_key(&priv_spec)?, &req, None)?;
-    emit_response(&resp, flag_value(args, "--out").as_deref())
+    emit_response(&resp, flag_value(args, "--out").as_deref())?;
+    append_register(&register_path(args), &resp)
 }
 
 fn cmd_verify(args: &[String]) -> Result<(), String> {
@@ -293,6 +433,78 @@ mod tests {
         let req = mgr.create_request(&make_key([5; 15]), "Org").unwrap();
         let forged = issue_response(&SigningKey::from_bytes(&[3u8; 32]), &req, None).unwrap();
         assert_eq!(mgr.activate(&forged), Err(LicenceError::InvalidResponse));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    fn temp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("cv-keygen-t-{}-{tag}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn resp(key: &str, org: &str, machine: &str) -> ActivationResponse {
+        sign_activation_response(&test_signing_key(), machine, key, org, "2026-12-02T12:00:00Z")
+    }
+
+    #[test]
+    fn csv_quoting_round_trips() {
+        let dir = temp("csv");
+        let reg = dir.join("r.csv");
+        let key = make_key([1; 15]);
+        let r = resp(&key, "Rao, \"Iyer\" & Co\nLine2", MACHINE);
+        append_register(&reg, &r).unwrap();
+        let text = fs::read_to_string(&reg).unwrap();
+        assert!(text.starts_with(REGISTER_HEADER));
+        let rows = parse_csv(&text);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1][1], key);
+        assert_eq!(rows[1][2], "Rao, \"Iyer\" & Co\nLine2");
+        assert_eq!(rows[1][3], MACHINE);
+        assert_eq!(rows[1][4], licensing::licence_id(&r));
+        assert_eq!(csv_field("plain"), "plain");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn register_appends_and_flags_a_second_machine() {
+        let dir = temp("dup");
+        let reg = dir.join("r.csv");
+        let key = make_key([2; 15]);
+        append_register(&reg, &resp(&key, "Org", MACHINE)).unwrap();
+        let text = fs::read_to_string(&reg).unwrap();
+        // Same machine again: not a conflict. Different machine: flagged.
+        assert!(other_machines_for_key(&text, &key, MACHINE).is_empty());
+        assert_eq!(other_machines_for_key(&text, &key, "OTHER-PC"), vec![MACHINE.to_string()]);
+        assert!(other_machines_for_key(&text, &make_key([3; 15]), "OTHER-PC").is_empty());
+        // Warning never blocks the write.
+        append_register(&reg, &resp(&key, "Org", "OTHER-PC")).unwrap();
+        assert_eq!(parse_csv(&fs::read_to_string(&reg).unwrap()).len(), 3);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn generate_keys_writes_files_and_refuses_to_overwrite() {
+        let dir = temp("gen");
+        let args = vec!["--out-dir".to_string(), dir.to_string_lossy().into_owned()];
+        cmd_generate_keys(&args).unwrap();
+        let private = fs::read_to_string(dir.join("private_key.hex")).unwrap();
+        let public = fs::read_to_string(dir.join("public_key.hex")).unwrap();
+        let sk = SigningKey::from_bytes(&read_hex_32(&private).unwrap());
+        assert_eq!(hex::encode(sk.verifying_key().to_bytes()), public);
+        // Second run must fail and leave the keys untouched.
+        assert!(cmd_generate_keys(&args).unwrap_err().contains("Refusing to overwrite"));
+        assert_eq!(fs::read_to_string(dir.join("private_key.hex")).unwrap(), private);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn register_defaults_next_to_the_private_key() {
+        let dir = temp("path");
+        let kf = dir.join("private_key.hex");
+        fs::write(&kf, "00").unwrap();
+        let args = vec!["--private-key".to_string(), kf.to_string_lossy().into_owned()];
+        assert_eq!(register_path(&args), dir.join("licence_register.csv"));
         let _ = fs::remove_dir_all(dir);
     }
 }

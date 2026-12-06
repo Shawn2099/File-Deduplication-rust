@@ -1,16 +1,23 @@
 //! The public key the app trusts for activation responses. The ONE place to swap.
 //!
-//! TODO(release): replace `PUBLIC_KEY_HEX` with the client's production public key (they run
-//! `keygen-cli generate-keys` and keep the private half). Until then this is the TEST key, so
-//! anyone can forge a licence. Update `KEY_FINGERPRINT` too; a unit test checks it.
+//! The public key the app trusts for activation responses.
+//!
+//! `build.rs` picks it: `keys/production_public_key.hex` if present, else the TEST key (debug
+//! builds and tests only; release app builds fail without the file unless
+//! `CLEARVAULT_ALLOW_TEST_KEY=1`). See docs/LICENSING_GUIDE.md.
 
 use ed25519_dalek::VerifyingKey;
 
-/// Hex of the 32-byte Ed25519 public key. Currently the TEST key (`test_keys.rs`).
-pub const PUBLIC_KEY_HEX: &str = "6cfd89f46ed68ab67f544f74a066138f52d5c13d7e547e663cdf59e4fc7f19d0";
+/// Hex of the 32-byte Ed25519 public key compiled into this build.
+pub const PUBLIC_KEY_HEX: &str = include_str!(concat!(env!("OUT_DIR"), "/public_key_hex.txt"));
 
-/// First 16 hex digits of SHA-256 of the public key bytes; shown in diagnostics, checked by a test.
-pub const KEY_FINGERPRINT: &str = "633a94549d0b976f";
+/// True when this build embeds the TEST key (anyone can forge licences for it).
+pub const IS_TEST_KEY: bool = env!("CLEARVAULT_KEY_IS_TEST").len() == 4; // "true"
+
+/// First 16 hex digits of SHA-256 of the embedded public key; for diagnostics.
+pub fn key_fingerprint() -> Option<String> {
+    embedded_verifying_key().map(|k| fingerprint_of(&k))
+}
 
 /// The key built into the app. `None` only if the constant is not a valid key.
 pub fn embedded_verifying_key() -> Option<VerifyingKey> {
@@ -29,10 +36,12 @@ mod tests {
     use crate::test_keys::test_signing_key;
 
     #[test]
-    fn embedded_key_is_the_test_key_with_the_documented_fingerprint() {
+    fn embedded_key_is_valid_and_matches_the_test_key_only_when_flagged() {
         let embedded = embedded_verifying_key().expect("valid key");
-        // TODO(release): when the production key is embedded, drop the test-key assertion.
-        assert_eq!(embedded, test_signing_key().verifying_key());
-        assert_eq!(fingerprint_of(&embedded), KEY_FINGERPRINT);
+        assert_eq!(embedded == test_signing_key().verifying_key(), IS_TEST_KEY);
+        assert_eq!(key_fingerprint().unwrap().len(), 16);
+        if IS_TEST_KEY {
+            assert_eq!(fingerprint_of(&embedded), "633a94549d0b976f");
+        }
     }
 }

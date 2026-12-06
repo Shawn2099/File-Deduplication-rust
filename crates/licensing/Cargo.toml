@@ -5,6 +5,10 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[features]
+# Enabled by the app: release builds then require a production public key (see build.rs).
+release-guard = []
+
 [dependencies]
 domain.workspace = true
 ed25519-dalek = "3"
