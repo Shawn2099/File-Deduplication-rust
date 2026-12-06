@@ -54,6 +54,9 @@ pub const MSG_SCAN_FAILED: &str =
 pub const MSG_SCAN_CRASHED: &str = "The scan stopped unexpectedly. Please try again.";
 pub const MSG_NO_SCAN_RESULTS: &str = "There are no scan results to export.";
 pub const MSG_LIST_DRIVES_FAILED: &str = "Could not list the drives on this computer.";
+/// Shown when protected locations or the saved settings cannot be confirmed; no scan starts.
+pub const MSG_PROTECTIONS_UNCONFIRMED: &str =
+    "ClearVault CA could not confirm which folders are protected, so the scan did not start.";
 pub const MSG_SAVE_SETTINGS_FAILED: &str = "Could not save your settings. Please try again.";
 pub const MSG_OPEN_LOGS_FAILED: &str = "Could not open the logs folder.";
 pub const MSG_OPEN_EXPLORER_FAILED: &str = "Could not open File Explorer.";

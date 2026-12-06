@@ -10,11 +10,13 @@ use czkawka_core::common::model::{CheckingMethod, HashType};
 use czkawka_core::common::progress_data::{ProgressData, ToolStage};
 use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
 use czkawka_core::common::traits::Search;
-use czkawka_core::tools::duplicate::{DuplicateFinder, DuplicateFinderParameters};
+use czkawka_core::tools::duplicate::{DuplicateEntry, DuplicateFinder, DuplicateFinderParameters};
 use domain::{
     group_totals, DomainError, DomainResult, DriveInfo, DuplicateScanner, ScanConfig, ScanOutput,
     ScanProgress, ScanResult, ScanStage,
 };
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Once};
 use time::format_description::well_known::Rfc3339;
@@ -29,6 +31,33 @@ fn ensure_czkawka_paths_initialized() {
     INIT_CACHE_PATHS.call_once(|| {
         let _ = set_config_cache_path("ClearVaultCA", "ClearVaultCA");
     });
+}
+
+/// The sub-second part of the modified time of every grouped file, read right after the
+/// search (the engine itself keeps whole seconds). A file that cannot be read is left out.
+fn modified_nanos_of(
+    results: &std::collections::BTreeMap<u64, Vec<Vec<DuplicateEntry>>>,
+) -> HashMap<PathBuf, u32> {
+    use rayon::prelude::*;
+    let paths: Vec<&PathBuf> = results
+        .values()
+        .flatten()
+        .filter(|entries| entries.len() > 1)
+        .flatten()
+        .map(|entry| &entry.path)
+        .collect();
+    paths
+        .into_par_iter()
+        .filter_map(|path| {
+            let access = platform::paths::to_access_form(path).ok()?;
+            let modified = std::fs::symlink_metadata(access).ok()?.modified().ok()?;
+            let nanos = modified
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .subsec_nanos();
+            Some((path.clone(), nanos))
+        })
+        .collect()
 }
 
 pub struct CzkawkaEngineAdapter;
@@ -155,12 +184,16 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             ))
         })?;
 
+        // Taken before anything else happens after the search, so `post_check` can notice a
+        // change within the same second (czkawka only reports whole seconds).
+        let nanos = modified_nanos_of(&results_map);
+
         on_progress(ScanProgress {
             stage: ScanStage::Finalising,
             files_processed: 0,
         });
 
-        let (groups, files_in_groups) = build_groups(results_map, &|p| {
+        let (groups, files_in_groups) = build_groups(results_map, &nanos, &|p| {
             !excluded.is_empty() && protections.is_excluded(p)
         });
 

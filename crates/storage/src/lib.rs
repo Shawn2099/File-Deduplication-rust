@@ -278,6 +278,7 @@ impl Store {
                 file_name,
                 size_bytes: size,
                 modified_timestamp: modified,
+                modified_nanos: None,
             });
         }
         // Same derivation as the engine (`DuplicateGroup::new`): the stored order is already

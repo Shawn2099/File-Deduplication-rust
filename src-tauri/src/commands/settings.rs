@@ -3,8 +3,9 @@
 //! WP2.A adds the protected and cloud location statuses and the default-exclusions data.
 
 use crate::error::{ErrorCode, IpcError, IpcResult};
-use crate::state::{data_dir, load_settings, save_settings_atomic};
+use crate::state::{data_dir, load_settings, load_settings_strict, save_settings_atomic};
 use core_engine::protections::{resolve_protections, ProtectionReason, ProtectionSet};
+use core_engine::protections_for_paths;
 use core_engine::roots::{self, PathProblem, MAX_PATH_CHARS};
 use domain::{
     AppSettings, DefaultExclusion, LocationCheck, LocationStatus, MSG_LOCATION_CLOUD,
@@ -121,7 +122,8 @@ pub async fn set_protection_off(app: AppHandle) -> IpcResult<ProtectionState> {
     if !flag {
         return Err(IpcError::internal(MSG_PROTECTION_FAILED));
     }
-    let mut settings = load_settings(&app);
+    // Never write back guessed defaults over a settings file that could not be read.
+    let mut settings = load_settings_strict(&app)?;
     settings.built_in_protections_enabled = false;
     save_settings_atomic(&app, &settings)?;
     Ok(combine_protection(false, true))
@@ -132,7 +134,7 @@ pub async fn set_protection_off(app: AppHandle) -> IpcResult<ProtectionState> {
 /// machine flag is also cleared when this process happens to be elevated already.
 #[tauri::command]
 pub async fn set_protection_on(app: AppHandle) -> IpcResult<ProtectionState> {
-    let mut settings = load_settings(&app);
+    let mut settings = load_settings_strict(&app)?;
     settings.built_in_protections_enabled = true;
     save_settings_atomic(&app, &settings)?;
     tauri::async_runtime::spawn_blocking(|| {
@@ -209,7 +211,9 @@ pub async fn check_locations(app: AppHandle, paths: Vec<String>) -> IpcResult<Ve
             "You can check up to {MAX_CHECK_PATHS} locations at a time."
         )));
     }
-    let settings = load_settings(&app);
+    // A settings file that exists but cannot be read must not become the defaults: the
+    // user's excluded folders would silently stop being reported.
+    let settings = load_settings_strict(&app)?;
     let own_data = data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         check_locations_resolving(paths, &settings, &own_data)
@@ -221,7 +225,9 @@ pub async fn check_locations(app: AppHandle, paths: Vec<String>) -> IpcResult<Ve
 const MSG_PROTECTIONS_UNAVAILABLE: &str =
     "ClearVault could not check which folders are protected. Please try again.";
 
-/// Resolves the protected locations for the volumes of `paths`, then checks them.
+/// Resolves the protected locations for the volumes of `paths`, then checks them. The volumes
+/// are those the paths are typed on **and** those they really resolve to (a `subst` alias, a
+/// junction or a mapped drive), the same convergence a scan uses (`core_engine::prepare`).
 pub fn check_locations_resolving(
     paths: Vec<String>,
     settings: &AppSettings,
@@ -230,32 +236,29 @@ pub fn check_locations_resolving(
     if paths.is_empty() {
         return Ok(Vec::new());
     }
-    let volumes = volumes_of(&paths);
-    let protections = resolve_protections(&volumes, settings, own_data_dir).map_err(|e| {
+    let valid = valid_paths(&paths);
+    let protections = protections_for_paths(
+        &valid,
+        &|volumes| resolve_protections(volumes, settings, own_data_dir),
+        &|p| {
+            let real = platform::paths::final_path(p).ok()?;
+            roots::volume_root_of(&real)
+        },
+    )
+    .map_err(|e| {
         eprintln!("protected locations could not be resolved: {e}");
         IpcError::internal(MSG_PROTECTIONS_UNAVAILABLE)
     })?;
     Ok(check_locations_blocking(paths, &protections))
 }
 
-/// The distinct drive roots (`X:\`) the valid paths are on.
-fn volumes_of(paths: &[String]) -> Vec<PathBuf> {
-    use std::path::{Component, Prefix};
-    let mut out: Vec<PathBuf> = Vec::new();
-    for raw in paths {
-        if roots::validate_absolute(raw).is_err() {
-            continue;
-        }
-        if let Some(Component::Prefix(p)) = Path::new(raw).components().next() {
-            if let Prefix::Disk(d) | Prefix::VerbatimDisk(d) = p.kind() {
-                let root = PathBuf::from(format!("{}:\\", char::from(d.to_ascii_uppercase())));
-                if !out.contains(&root) {
-                    out.push(root);
-                }
-            }
-        }
-    }
-    out
+/// The paths that are acceptable absolute locations, cleaned up.
+fn valid_paths(paths: &[String]) -> Vec<PathBuf> {
+    paths
+        .iter()
+        .filter(|raw| roots::validate_absolute(raw).is_ok())
+        .filter_map(|raw| roots::normalize_path(Path::new(raw)))
+        .collect()
 }
 
 fn result(path: &str, status: LocationStatus, message: impl Into<String>) -> LocationCheck {
@@ -293,7 +296,14 @@ pub fn check_locations_blocking(
                     location_message(PathProblem::NotAbsolute),
                 );
             };
-            match protections.classify(&folder) {
+            // As typed, and where it really is (`subst`, junction, mapped drive): either one
+            // inside a protected folder is skipped, as a scan would skip it.
+            let protection = protections.classify(&folder).or_else(|| {
+                platform::paths::final_path(&folder)
+                    .ok()
+                    .and_then(|real| protections.classify(&real))
+            });
+            match protection {
                 Some(ProtectionReason::Cloud) => {
                     return result(raw, LocationStatus::Cloud, MSG_LOCATION_CLOUD)
                 }
@@ -550,15 +560,38 @@ mod tests {
     }
 
     #[test]
-    fn volumes_are_the_distinct_drive_roots() {
-        let v = volumes_of(&[
+    fn only_valid_paths_are_used_for_volumes() {
+        let v = valid_paths(&[
             r"c:\a".into(),
-            r"C:\b".into(),
             r"\\?\D:\x".into(),
-            r"\\srv\share".into(),
+            r"\\srv\share\y".into(),
             "relative".into(),
+            r"D:\a\..\b".into(),
         ]);
-        assert_eq!(v, vec![PathBuf::from(r"C:\"), PathBuf::from(r"D:\")]);
+        let roots: Vec<_> = v.iter().filter_map(|p| roots::volume_root_of(p)).collect();
+        assert_eq!(
+            roots,
+            vec![
+                PathBuf::from(r"c:\"),
+                PathBuf::from(r"D:\"),
+                PathBuf::from(r"\\srv\share\")
+            ]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_subst_alias_of_a_protected_folder_is_reported_protected() {
+        let dir = scratch("alias");
+        let sys = dir.join("Windows");
+        std::fs::create_dir_all(sys.join("System32")).unwrap();
+        let Some(alias) = testkit::Subst::new(&sys) else {
+            return; // no free drive letter or no `subst`: skip
+        };
+        let set = ProtectionSet::from_entries(vec![(sys.clone(), ProtectionReason::Protected)]);
+        let out = check_locations_blocking(vec![s(&alias.root())], &set);
+        assert_eq!(out[0].status, LocationStatus::Protected);
+        drop(alias);
     }
 
     #[test]

@@ -182,12 +182,21 @@ fn unchanged(file: &DuplicateFile) -> bool {
     if !meta.is_file() || meta.len() != file.size_bytes {
         return false;
     }
-    let modified = meta
+    let Some(modified) = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .and_then(|d| i64::try_from(d.as_secs()).ok());
-    modified.is_some() && modified == file.modified_timestamp
+    else {
+        return false;
+    };
+    // Whole seconds as the engine saw them, and the sub-second part when it was recorded:
+    // a save within the same second still counts as a change.
+    let secs = i64::try_from(modified.as_secs()).ok();
+    secs.is_some()
+        && secs == file.modified_timestamp
+        && file
+            .modified_nanos
+            .is_none_or(|nanos| nanos == modified.subsec_nanos())
 }
 
 /// Re-reads size and modified time of every file in `result` and drops rows that no longer
@@ -262,6 +271,10 @@ pub fn post_check_cancellable(
         for (idx, group) in groups.iter_mut().enumerate() {
             group.id = format!("grp-{:05}", idx + 1);
         }
+    }
+    // The sub-second times were only for this check; they are not part of the result.
+    for file in groups.iter_mut().flat_map(|g| g.files.iter_mut()) {
+        file.modified_nanos = None;
     }
     let totals = group_totals(&groups);
     result.groups = groups;
@@ -358,6 +371,10 @@ pub fn run_scan_checked(
     let lost = inaccessible_roots(&config.roots, checks.accessible);
     if !lost.is_empty() {
         return failed(vanished_reason(&lost, checks.exists), skipped);
+    }
+    // A stop requested while the check ran wins over saving (nothing is persisted).
+    if cancel.load(Ordering::Relaxed) {
+        return ScanEnd::Cancelled;
     }
 
     let saved = std::panic::catch_unwind(AssertUnwindSafe(|| {

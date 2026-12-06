@@ -275,6 +275,11 @@ fn post_check_is_fast_for_thousands_of_files() {
                 modified_timestamp: Some(
                     m.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs() as i64,
                 ),
+                modified_nanos: Some(
+                    m.duration_since(SystemTime::UNIX_EPOCH)
+                        .unwrap()
+                        .subsec_nanos(),
+                ),
                 path,
             });
         }
@@ -493,4 +498,68 @@ fn fixture_is_unchanged_after_every_kind_of_scan() {
     let engine = CzkawkaEngineAdapter::new();
     let _ = engine.scan(&config, Arc::new(AtomicBool::new(false)), &|_| {});
     fx.verify_unchanged().unwrap();
+}
+
+#[test]
+fn engine_records_subsecond_times_and_post_check_catches_a_same_second_save() {
+    let mut fx = Fixture::new().unwrap();
+    fx.write("a/one.dat", PAYLOAD_A).unwrap();
+    fx.write("b/two.dat", PAYLOAD_A).unwrap();
+    fx.write("c/three.dat", PAYLOAD_A).unwrap();
+    let mut result = CzkawkaEngineAdapter::new()
+        .scan(
+            &config_for(fx.root(), &[]),
+            Arc::new(AtomicBool::new(false)),
+            &|_| {},
+        )
+        .unwrap();
+    assert_eq!(result.groups.len(), 1);
+    assert!(result.groups[0]
+        .files
+        .iter()
+        .all(|f| f.modified_nanos.is_some()));
+
+    // One copy is saved again a moment later: the whole-second value is (almost always) the
+    // same, the sub-second part is not.
+    let victim = fx.path("b/two.dat");
+    let before = fs::metadata(&victim).unwrap().modified().unwrap();
+    let f = fs::OpenOptions::new().write(true).open(&victim).unwrap();
+    f.set_modified(before + Duration::from_nanos(300)).unwrap();
+    drop(f);
+
+    assert_eq!(post_check(&mut result), Ok(1));
+    assert_eq!(result.groups.len(), 1);
+    assert_eq!(result.groups[0].files.len(), 2);
+    assert!(!result.groups[0]
+        .files
+        .iter()
+        .any(|f| f.path == real(&victim)));
+    // The check data is not kept in the result.
+    assert!(result.groups[0]
+        .files
+        .iter()
+        .all(|f| f.modified_nanos.is_none()));
+}
+
+#[test]
+fn cancel_requested_at_finalising_wins_over_saving() {
+    let mut fx = Fixture::new().unwrap();
+    fx.write("a/one.dat", PAYLOAD_A).unwrap();
+    fx.write("b/two.dat", PAYLOAD_A).unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let saved = Saved::default();
+    // The stop arrives as the engine reports `Finalising`, i.e. just before the post-check.
+    let flag = cancel.clone();
+    let end = run(
+        &config_for(fx.root(), &[]),
+        cancel,
+        &move |p| {
+            if p.stage == ScanStage::Finalising {
+                flag.store(true, Ordering::SeqCst);
+            }
+        },
+        &saved,
+    );
+    assert_eq!(end, ScanEnd::Cancelled);
+    assert!(saved.last.lock().unwrap().is_none(), "nothing may be saved");
 }

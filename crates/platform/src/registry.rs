@@ -10,7 +10,8 @@ use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERRO
 use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW,
     RegQueryValueExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ,
-    KEY_SET_VALUE, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ, REG_VALUE_TYPE,
+    KEY_SET_VALUE, KEY_WOW64_64KEY, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SZ,
+    REG_VALUE_TYPE,
 };
 
 /// `SyncRootManager` (OneDrive, Dropbox, ...) below `HKLM` / `HKCU`.
@@ -28,6 +29,10 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Every open and create asks for the 64-bit view of the registry (`KEY_WOW64_64KEY`), so a
+/// 32-bit build reads and writes the same `HKLM` keys (`ProtectionOff`, `SyncRootManager`,
+/// `ProfileList`) as the 64-bit app, the installer and the elevated helper.
+///
 /// An open registry key, closed on drop.
 struct Key(HKEY);
 
@@ -45,7 +50,15 @@ fn open(hive: HKEY, subkey: &str) -> Result<Option<Key>> {
     let name = wide(subkey);
     let mut handle = HKEY::default();
     // SAFETY: `name` is NUL-terminated and outlives the call; `handle` is a valid out pointer.
-    let status = unsafe { RegOpenKeyExW(hive, PCWSTR(name.as_ptr()), None, KEY_READ, &mut handle) };
+    let status = unsafe {
+        RegOpenKeyExW(
+            hive,
+            PCWSTR(name.as_ptr()),
+            None,
+            KEY_READ | KEY_WOW64_64KEY,
+            &mut handle,
+        )
+    };
     match status {
         s if s.0 == 0 => Ok(Some(Key(handle))),
         s if s == ERROR_FILE_NOT_FOUND || s == ERROR_PATH_NOT_FOUND => Ok(None),
@@ -257,7 +270,7 @@ fn write_dword(hive: HKEY, subkey: &str, value: &str, data: u32) -> Result<()> {
             None,
             PCWSTR::null(),
             REG_OPTION_NON_VOLATILE,
-            KEY_SET_VALUE,
+            KEY_SET_VALUE | KEY_WOW64_64KEY,
             None,
             &mut handle,
             None,
@@ -295,7 +308,7 @@ fn delete_value(hive: HKEY, subkey: &str, value: &str) -> Result<()> {
             hive,
             PCWSTR(name.as_ptr()),
             None,
-            KEY_SET_VALUE,
+            KEY_SET_VALUE | KEY_WOW64_64KEY,
             &mut handle,
         )
     };

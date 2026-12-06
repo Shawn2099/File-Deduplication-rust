@@ -275,6 +275,7 @@ mod pdf_tests {
                         extension: "pdf".into(),
                         size_bytes: 1_234_567,
                         modified_timestamp: None,
+                        modified_nanos: None,
                     })
                     .collect();
                 DuplicateGroup {

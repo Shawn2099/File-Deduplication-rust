@@ -17,6 +17,7 @@ fn file(path: &str, size: u64) -> DuplicateFile {
         path: p,
         size_bytes: size,
         modified_timestamp: None,
+        modified_nanos: None,
     }
 }
 

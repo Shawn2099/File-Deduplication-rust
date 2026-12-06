@@ -44,13 +44,48 @@ pub struct ProtectionSet {
     entries: Vec<(PathBuf, ProtectionReason)>,
     /// Normalised component key of each entry (same order as `entries`).
     keys: Vec<Vec<String>>,
+    /// Volumes (`c:` or `\\server\share`, case-folded) whose per-volume entries were asked for.
+    volumes: Vec<String>,
+    /// The subset of `volumes` that could not be listed because they were gone or not ready:
+    /// no per-volume entries exist for them, so nothing on them may be scanned.
+    unready: Vec<String>,
 }
 
 impl ProtectionSet {
     /// Builds a set from already-resolved prefixes.
     pub fn from_entries(entries: Vec<(PathBuf, ProtectionReason)>) -> Self {
         let keys = entries.iter().map(|(p, _)| component_key(p)).collect();
-        Self { entries, keys }
+        Self {
+            entries,
+            keys,
+            volumes: Vec::new(),
+            unready: Vec::new(),
+        }
+    }
+
+    /// As [`from_entries`](Self::from_entries) with the volume bookkeeping filled in.
+    #[cfg(test)]
+    pub(crate) fn from_entries_with_volumes(
+        entries: Vec<(PathBuf, ProtectionReason)>,
+        volumes: Vec<String>,
+        unready: Vec<String>,
+    ) -> Self {
+        Self {
+            volumes,
+            unready,
+            ..Self::from_entries(entries)
+        }
+    }
+
+    /// True when per-volume entries were resolved for the volume holding `path`.
+    pub fn covers_volume(&self, path: &Path) -> bool {
+        crate::roots::volume_key_of(path).is_some_and(|k| self.volumes.contains(&k))
+    }
+
+    /// True when the volume holding `path` could not be listed while resolving (gone or not
+    /// ready). Such a volume has no per-volume protections and must not be scanned.
+    pub fn volume_unready(&self, path: &Path) -> bool {
+        crate::roots::volume_key_of(path).is_some_and(|k| self.unready.contains(&k))
     }
 
     /// The resolved prefixes with their reasons, for `get_default_exclusions` and for the
@@ -200,6 +235,8 @@ pub fn resolve_protections_with(
 ) -> Result<ProtectionSet, ProtectionError> {
     use platform::known_folders::{get, user_profiles, KnownFolder};
     let mut out: Vec<(PathBuf, ProtectionReason)> = Vec::new();
+    let mut seen_volumes: Vec<String> = Vec::new();
+    let mut unready_volumes: Vec<String> = Vec::new();
 
     if built_in_enabled {
         for folder in [
@@ -228,8 +265,18 @@ pub fn resolve_protections_with(
             ProtectionReason::AppData,
         ));
         for volume in volumes {
-            if let Some(root) = drive_root(volume) {
-                volume_entries(&root, &mut out)?;
+            let (Some(root), Some(key)) = (
+                crate::roots::volume_root_of(volume),
+                crate::roots::volume_key_of(volume),
+            ) else {
+                continue;
+            };
+            if seen_volumes.contains(&key) {
+                continue;
+            }
+            seen_volumes.push(key.clone());
+            if !volume_entries(&root, &mut out)? {
+                unready_volumes.push(key);
             }
         }
     }
@@ -262,32 +309,58 @@ pub fn resolve_protections_with(
 
     let mut seen = std::collections::HashSet::new();
     out.retain(|(p, r)| seen.insert((component_key(p), *r)));
-    Ok(ProtectionSet::from_entries(out))
+    let mut set = ProtectionSet::from_entries(out);
+    // Requested volumes are recorded even with built-in protection off, so callers can tell
+    // which volumes a later pass still has to add.
+    for volume in volumes {
+        if let Some(key) = crate::roots::volume_key_of(volume) {
+            if !seen_volumes.contains(&key) {
+                seen_volumes.push(key);
+            }
+        }
+    }
+    set.volumes = seen_volumes;
+    set.unready = unready_volumes;
+    Ok(set)
 }
 
-/// `X:\` for a drive-letter path (any form: `X:`, `x:\a`, `\\?\X:\a`); `None` for UNC and
-/// other volumes.
-fn drive_root(volume: &Path) -> Option<PathBuf> {
-    let key = component_key(volume);
-    let first = key.first().filter(|c| is_drive(c))?;
-    Some(PathBuf::from(format!(r"{first}\")))
+/// Win32 codes for a drive or share that is gone or not ready: ERROR_FILE_NOT_FOUND,
+/// ERROR_PATH_NOT_FOUND, ERROR_NOT_READY, ERROR_BAD_NETPATH, ERROR_NETWORK_UNREACHABLE,
+/// ERROR_DEVICE_NOT_CONNECTED, ERROR_NETNAME_DELETED, ERROR_BAD_NET_NAME,
+/// ERROR_UNEXP_NET_ERR, ERROR_NO_MEDIA_IN_DRIVE (the same set `roots` treats as unavailable).
+fn is_not_ready_code(code: i32) -> bool {
+    matches!(
+        code,
+        2 | 3 | 15 | 21 | 53 | 59 | 64 | 67 | 1112 | 1167 | 1231 | 1232
+    )
 }
 
-/// Per-volume entries for the volume whose top-level folder is `root`: the plan 4.1 names,
-/// top-level `Program Files*` folders and any folder holding `System32\config`.
-/// A volume that is gone or not ready yields nothing (it cannot be scanned either); any other listing error fails closed.
+/// Per-volume entries for the volume whose top-level folder is `root` (`X:\` or
+/// `\\server\share\`): the plan 4.1 names, top-level `Program Files*` folders and any folder
+/// holding `System32\config`. Returns `Ok(true)` when the volume was listed and `Ok(false)`
+/// when it is gone or not ready: nothing was added, and the caller must not let a scan root on
+/// that volume through. On a network share whose top level is access denied the fixed names
+/// are still added (a deeper folder may be readable) and the listing-based ones are missing;
+/// the post-scan row check and czkawka's own exclusions still apply. Any other listing error
+/// fails closed.
 fn volume_entries(
     root: &Path,
     out: &mut Vec<(PathBuf, ProtectionReason)>,
-) -> Result<(), ProtectionError> {
+) -> Result<bool, ProtectionError> {
+    let is_share = root.to_string_lossy().starts_with(r"\\");
     let listing = match std::fs::read_dir(root) {
         Ok(listing) => listing,
-        // Gone or not ready (path/drive not found, device not ready): nothing there to scan.
         Err(e)
             if e.kind() == std::io::ErrorKind::NotFound
-                || matches!(e.raw_os_error(), Some(2 | 3 | 15 | 21)) =>
+                || e.raw_os_error().is_some_and(is_not_ready_code) =>
         {
-            return Ok(())
+            return Ok(false)
+        }
+        Err(e) if is_share && e.raw_os_error() == Some(5) => {
+            for name in PER_VOLUME {
+                out.push((root.join(name), ProtectionReason::Protected));
+            }
+            return Ok(true);
         }
         Err(e) => {
             return Err(ProtectionError::Unresolved(format!(
@@ -317,7 +390,7 @@ fn volume_entries(
             out.push((path, ProtectionReason::Protected));
         }
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Default Windows protected/system exclusions applied when `use_built_in_protections` is true.
@@ -459,7 +532,7 @@ mod tests {
         std::fs::create_dir_all(vol.join("Photos")).unwrap();
         std::fs::create_dir_all(vol.join(r"NotWindows\System32")).unwrap(); // no config
         let mut out = Vec::new();
-        volume_entries(&vol, &mut out).unwrap();
+        assert!(volume_entries(&vol, &mut out).unwrap());
         let s = ProtectionSet::from_entries(out);
         assert_eq!(
             class(&s, &vol.join(r"Win10x\Users\x").to_string_lossy()),
@@ -494,7 +567,7 @@ mod tests {
         let gone = scratch("gone");
         std::fs::remove_dir_all(&gone).unwrap();
         let mut out = Vec::new();
-        assert!(volume_entries(&gone, &mut out).is_ok());
+        assert_eq!(volume_entries(&gone, &mut out), Ok(false));
         assert!(out.is_empty());
     }
 
@@ -560,12 +633,38 @@ mod tests {
     }
 
     #[test]
-    fn drive_roots_from_volume_forms() {
-        assert_eq!(drive_root(Path::new(r"c:\x")), Some(PathBuf::from(r"C:\")));
-        assert_eq!(
-            drive_root(Path::new(r"\\?\D:\")),
-            Some(PathBuf::from(r"D:\"))
-        );
-        assert_eq!(drive_root(Path::new(r"\\srv\share")), None);
+    fn volume_forms_and_coverage() {
+        let set = resolve_protections_with(
+            &[PathBuf::from(r"\\?\d:\x"), PathBuf::from(r"D:\")],
+            &AppSettings::default(),
+            &std::env::temp_dir(),
+            false,
+        )
+        .unwrap();
+        assert!(set.covers_volume(Path::new(r"D:\anything")));
+        assert!(!set.covers_volume(Path::new(r"E:\anything")));
+        assert!(!set.covers_volume(Path::new(r"\\srv\share\x")));
+        // With protection off nothing is listed, so nothing is "not ready".
+        assert!(!set.volume_unready(Path::new(r"D:\x")));
+    }
+
+    #[test]
+    fn unlisted_volume_is_reported_unready() {
+        let own = scratch("unready");
+        // A free drive letter that does not exist: listing fails with "not found / not ready".
+        let free = (b'E'..=b'Z')
+            .rev()
+            .map(|c| format!("{}:\\", c as char))
+            .find(|r| !Path::new(r).exists());
+        let Some(free) = free else { return };
+        let set =
+            resolve_protections_with(&[PathBuf::from(&free)], &AppSettings::default(), &own, true)
+                .unwrap();
+        assert!(set.covers_volume(Path::new(&free)));
+        // Another test may have mapped the letter meanwhile; then there is nothing to assert.
+        if !Path::new(&free).exists() {
+            assert!(set.volume_unready(Path::new(&free)));
+        }
+        let _ = std::fs::remove_dir_all(&own);
     }
 }

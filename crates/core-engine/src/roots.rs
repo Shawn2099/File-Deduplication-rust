@@ -37,6 +37,7 @@ pub enum PathProblem {
 /// A parsed absolute path. `*_lower` fields are the comparison form.
 #[derive(Debug, Clone)]
 struct Parsed {
+    prefix_display: String,
     prefix_lower: String,
     comps_lower: Vec<String>,
     display: String,
@@ -136,6 +137,7 @@ fn parse(raw: &str) -> Result<Parsed, PathProblem> {
     let comps_lower: Vec<String> = display_comps.iter().map(|c| c.to_lowercase()).collect();
     Ok(Parsed {
         prefix_lower: prefix_display.to_lowercase(),
+        prefix_display: prefix_display.clone(),
         display: join(&prefix_display, &display_comps, true),
         comps_lower,
     })
@@ -164,6 +166,20 @@ pub fn normalize_path(path: &Path) -> Option<PathBuf> {
 /// when their keys are equal. `None` if the path is not an acceptable absolute path.
 pub fn path_key(path: &Path) -> Option<String> {
     parse(&path.to_string_lossy()).ok().map(|p| p.key())
+}
+
+/// The case-folded key of the volume holding `path` (`c:` or `\server\share`), for any drive
+/// or UNC spelling including `\?\`. `None` if `path` is not an acceptable absolute path.
+pub fn volume_key_of(path: &Path) -> Option<String> {
+    parse(&path.to_string_lossy()).ok().map(|p| p.prefix_lower)
+}
+
+/// The top-level folder of the volume holding `path` (`D:\` or `\server\share\`), in the
+/// spelling `path` used. `None` if `path` is not an acceptable absolute path.
+pub fn volume_root_of(path: &Path) -> Option<PathBuf> {
+    parse(&path.to_string_lossy())
+        .ok()
+        .map(|p| PathBuf::from(format!("{}\\", p.prefix_display)))
 }
 
 /// Normalises the selected roots.

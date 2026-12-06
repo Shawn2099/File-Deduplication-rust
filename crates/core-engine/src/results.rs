@@ -2,8 +2,8 @@
 
 use czkawka_core::tools::duplicate::DuplicateEntry;
 use domain::{DuplicateFile, DuplicateGroup};
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 
 /// Builds the stable group list from czkawka's size -> hash groups map.
 ///
@@ -15,6 +15,7 @@ use std::path::Path;
 /// order, and the number of files placed in groups.
 pub(crate) fn build_groups(
     results_map: BTreeMap<u64, Vec<Vec<DuplicateEntry>>>,
+    modified_nanos: &HashMap<PathBuf, u32>,
     is_excluded: &dyn Fn(&Path) -> bool,
 ) -> (Vec<DuplicateGroup>, u64) {
     let mut groups = Vec::new();
@@ -33,6 +34,7 @@ pub(crate) fn build_groups(
                     if is_excluded(&path) || is_excluded(&entry.path) {
                         return None;
                     }
+                    let nanos = modified_nanos.get(&entry.path).copied();
                     let file_name = file_name_of(&path);
                     let extension = extension_of(&path);
                     Some(DuplicateFile {
@@ -41,6 +43,7 @@ pub(crate) fn build_groups(
                         extension,
                         size_bytes: entry.size,
                         modified_timestamp: i64::try_from(entry.modified_date).ok(),
+                        modified_nanos: nanos,
                     })
                 })
                 .collect();
@@ -126,7 +129,7 @@ mod tests {
                 vec![entry(r"Z:\ok\d.txt"), entry(r"Z:\prot\e.txt")],
             ],
         );
-        let (groups, files) = build_groups(map, &|p| p.starts_with(r"Z:\prot"));
+        let (groups, files) = build_groups(map, &HashMap::new(), &|p| p.starts_with(r"Z:\prot"));
         assert_eq!(groups.len(), 1);
         assert_eq!(files, 2);
         assert!(groups[0]

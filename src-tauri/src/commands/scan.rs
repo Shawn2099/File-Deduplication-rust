@@ -2,18 +2,19 @@
 
 use crate::error::{
     ErrorCode, IpcError, IpcResult, MSG_DRIVE_DISCONNECTED, MSG_FOLDER_NOT_ACCESSIBLE,
-    MSG_LIST_DRIVES_FAILED, MSG_NO_LOCATIONS, MSG_SCAN_CRASHED, MSG_SCAN_FAILED,
+    MSG_LIST_DRIVES_FAILED, MSG_NO_LOCATIONS, MSG_PROTECTIONS_UNCONFIRMED, MSG_SCAN_CRASHED,
+    MSG_SCAN_FAILED,
 };
 use crate::state::{
-    data_dir, load_settings, remove_scan_marker, write_scan_marker, AppServices, ScanStatus, Shared,
+    data_dir, load_settings_strict, remove_scan_marker, write_scan_marker, AppServices, ScanStatus,
+    Shared,
 };
 use crate::store::StoreHandle;
 use core_engine::completion::{
-    drive_root_of, inaccessible_roots, is_accessible, run_scan_checked, ScanEnd, REAL_CHECKS,
+    inaccessible_roots, is_accessible, run_scan_checked, ScanEnd, REAL_CHECKS,
 };
 use core_engine::{
-    resolve_protections, resolve_roots, scan_config, ProtectionReason, RootsError, SkipReason,
-    SkippedRoot,
+    prepare_scan, scan_config, PrepareError, ProtectionReason, RootsError, SkipReason, SkippedRoot,
 };
 use domain::{
     DriveInfo, ScanFailureReason, ScanResult, ScanStage, SkippedLocation, SkippedSummary,
@@ -48,15 +49,27 @@ pub async fn pick_folders(app: AppHandle) -> Vec<String> {
         .collect()
 }
 
-/// Waits (off the UI thread) for a cancelled scan's worker to finish, then claims the slot.
-/// Returns the new scan's generation and cancel flag.
-fn claim_scan_slot(app: &AppHandle) -> IpcResult<(u64, Arc<AtomicBool>)> {
-    let shared = app.state::<Shared>();
+/// What the slot held before a scan claimed it, to put back if the scan never starts.
+pub struct PreviousSlot {
+    status: ScanStatus,
+    started: Option<Instant>,
+}
+
+/// Waits (off the UI thread) for a cancelled scan's worker to finish, then claims the slot
+/// for a scan that is still being prepared (protections and roots are being resolved). The
+/// slot shows "running" and has a cancel flag from this moment, so a cancel or an app exit
+/// during preparation is seen. Returns the new scan's generation, its cancel flag and what to
+/// restore if preparation fails.
+fn claim_scan_slot(shared: &Shared) -> IpcResult<(u64, Arc<AtomicBool>, PreviousSlot)> {
     let deadline = Instant::now() + Duration::from_secs(15);
     loop {
         {
             let mut slot = shared.lock();
             if slot.status.state != "running" {
+                let previous = PreviousSlot {
+                    status: slot.status.clone(),
+                    started: slot.started,
+                };
                 slot.generation += 1;
                 let cancel = Arc::new(AtomicBool::new(false));
                 slot.status = ScanStatus {
@@ -66,7 +79,7 @@ fn claim_scan_slot(app: &AppHandle) -> IpcResult<(u64, Arc<AtomicBool>)> {
                 };
                 slot.started = Some(Instant::now());
                 slot.cancel = Some(cancel.clone());
-                return Ok((slot.generation, cancel));
+                return Ok((slot.generation, cancel, previous));
             }
             let cancelling = slot
                 .cancel
@@ -81,6 +94,33 @@ fn claim_scan_slot(app: &AppHandle) -> IpcResult<(u64, Arc<AtomicBool>)> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// The scan could not be prepared: gives the slot back as it was (the previous result stays
+/// what the UI sees). Does nothing if a newer scan owns the slot.
+fn release_after_failed_prepare(shared: &Shared, generation: u64, previous: PreviousSlot) {
+    let mut slot = shared.lock();
+    if slot.generation != generation {
+        return;
+    }
+    slot.cancel = None;
+    slot.status = previous.status;
+    slot.started = previous.started;
+}
+
+/// Preparation is done: true when a cancel arrived meanwhile. The scan is then not started
+/// and the slot ends as "cancelled" (cancel wins; nothing was scanned or saved).
+fn cancelled_while_preparing(shared: &Shared, generation: u64, cancel: &AtomicBool) -> bool {
+    let mut slot = shared.lock();
+    if slot.generation != generation || !cancel.load(Ordering::Relaxed) {
+        return false;
+    }
+    slot.cancel = None;
+    slot.status = ScanStatus {
+        state: "cancelled".into(),
+        ..Default::default()
+    };
+    true
 }
 
 /// Friendly text shown for a failed scan; never contains paths or OS error text.
@@ -118,9 +158,6 @@ pub fn apply_end(status: &mut ScanStatus, end: ScanEnd) {
     }
 }
 
-/// Shown when protected locations cannot be worked out; the scan never starts then.
-const MSG_PROTECTIONS_UNCONFIRMED: &str =
-    "ClearVault CA could not confirm which folders are protected, so the scan did not start.";
 /// Shown when every selected location is protected, a cloud folder or unavailable.
 const MSG_NO_SCANNABLE_LOCATIONS: &str =
     "None of the selected locations can be scanned because they are protected, in a cloud folder or not available. Choose other folders.";
@@ -220,37 +257,61 @@ impl Drop for WorkerGuard {
     }
 }
 
+/// Splits the selection the UI sent: the acceptable absolute roots (cleaned up, nested and
+/// duplicate ones removed) and the entries that are not acceptable paths, reported as skipped
+/// `unreadable` locations instead of being dropped silently.
+pub fn split_selection(raw: Vec<String>) -> (Vec<PathBuf>, Vec<SkippedLocation>) {
+    let invalid: Vec<SkippedLocation> = raw
+        .iter()
+        .filter(|r| core_engine::roots::validate_absolute(r).is_err())
+        .map(|r| SkippedLocation {
+            path: PathBuf::from(r),
+            reason: skip_reason_code(SkipReason::Unreadable).into(),
+        })
+        .collect();
+    let valid = core_engine::roots::normalize_roots(raw.into_iter().map(PathBuf::from).collect());
+    (valid, invalid)
+}
+
 #[tauri::command]
 pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
-    let roots = core_engine::roots::normalize_roots(roots.into_iter().map(PathBuf::from).collect());
+    let (roots, invalid) = split_selection(roots);
     if roots.is_empty() {
         return Err(ErrorCode::NoLocations.into());
     }
-    // Fail closed: protections and roots are resolved, and every scan root must be readable,
-    // before anything starts. Listing a network share can be slow, so this runs off the UI
-    // thread.
-    let settings = load_settings(&app);
+    // Fail closed: a settings file that exists but cannot be read must not become the
+    // defaults (the user's excluded folders would silently stop applying).
+    let settings = load_settings_strict(&app)?;
     let own_data = data_dir(&app).map_err(|_| IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED))?;
+
+    // The slot is claimed before the slow resolution so a cancel or an app exit during it is
+    // noticed; every early return below gives it back.
+    let claim_app = app.clone();
+    let (generation, cancel, previous) =
+        tauri::async_runtime::spawn_blocking(move || claim_scan_slot(&claim_app.state::<Shared>()))
+            .await
+            .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))??;
+
+    // Protections and roots are resolved together (a typed root can be an alias of another
+    // volume), and every scan root must be readable, before anything starts. Listing a
+    // network share can be slow, so this runs off the UI thread.
     let resolve_settings = settings.clone();
-    let (resolved, protections) = tauri::async_runtime::spawn_blocking(move || {
-        let mut volumes: Vec<PathBuf> = roots.iter().filter_map(|r| drive_root_of(r)).collect();
-        volumes.sort();
-        volumes.dedup();
-        let protections =
-            resolve_protections(&volumes, &resolve_settings, &own_data).map_err(|e| {
-                eprintln!("protections could not be resolved: {e}");
-                IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED)
-            })?;
-        let resolved = resolve_roots(&roots, &protections).map_err(|e| match e {
-            RootsError::NoUsableRoots => {
+    let prepared = tauri::async_runtime::spawn_blocking(move || {
+        let prepared = prepare_scan(&roots, &resolve_settings, &own_data).map_err(|e| match e {
+            PrepareError::Roots(RootsError::NoUsableRoots) => {
                 IpcError::new(ErrorCode::NoLocations, MSG_NO_SCANNABLE_LOCATIONS)
             }
-            other => {
+            PrepareError::Protections(e) => {
+                eprintln!("protections could not be resolved: {e}");
+                IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED)
+            }
+            PrepareError::Roots(other) => {
                 eprintln!("selected locations could not be resolved: {other}");
                 IpcError::internal(MSG_SCAN_FAILED)
             }
         })?;
-        let access: Vec<PathBuf> = resolved
+        let access: Vec<PathBuf> = prepared
+            .resolved
             .scan_roots
             .iter()
             .map(|r| r.access.clone())
@@ -259,17 +320,27 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
         if bad > 0 {
             return Err(folder_not_accessible(bad));
         }
-        Ok((resolved, protections))
+        Ok(prepared)
     })
     .await
-    .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))??;
-    let skipped_locations = to_skipped_locations(&resolved.skipped);
+    .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))
+    .and_then(|r| r);
+    let prepared = match prepared {
+        Ok(p) => p,
+        Err(e) => {
+            release_after_failed_prepare(&app.state::<Shared>(), generation, previous);
+            return Err(e);
+        }
+    };
+    let (resolved, protections) = (prepared.resolved, prepared.protections);
+    // Entries the UI sent that are not paths come first, then what resolution left out.
+    let mut skipped_locations = invalid;
+    skipped_locations.extend(to_skipped_locations(&resolved.skipped));
 
-    let claim_app = app.clone();
-    let (generation, cancel) =
-        tauri::async_runtime::spawn_blocking(move || claim_scan_slot(&claim_app))
-            .await
-            .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))??;
+    // A cancel (or an app exit) that arrived while preparing wins: nothing is started.
+    if cancelled_while_preparing(&app.state::<Shared>(), generation, &cancel) {
+        return Ok(());
+    }
 
     let scanner = app.state::<AppServices>().scanner.clone();
     // The engine gets `\\?\` paths and the complete protection list (built-in, cloud, own
@@ -511,6 +582,90 @@ mod tests {
         assert_eq!(status.reason_code, Some(ScanFailureReason::Internal));
         assert_eq!(status.error.as_deref(), Some(MSG_SCAN_FAILED));
         assert_eq!(store.lock().load_scan_result().unwrap().unwrap(), previous);
+    }
+
+    #[test]
+    fn invalid_selection_entries_are_reported_not_dropped() {
+        let (valid, invalid) = split_selection(vec![
+            r"D:\Work".into(),
+            "relative".into(),
+            r"D:\..".into(),
+            "".into(),
+            r"D:\Work\Sub".into(),
+        ]);
+        assert_eq!(valid, vec![PathBuf::from(r"D:\Work")]);
+        let paths: Vec<_> = invalid.iter().map(|s| s.path.clone()).collect();
+        assert_eq!(
+            paths,
+            vec![
+                PathBuf::from("relative"),
+                PathBuf::from(r"D:\.."),
+                PathBuf::from("")
+            ]
+        );
+        assert!(invalid.iter().all(|s| s.reason == "unreadable"));
+        // Nothing valid: the caller refuses with "no locations".
+        assert!(split_selection(vec!["x".into()]).0.is_empty());
+    }
+
+    #[test]
+    fn slot_is_claimed_before_resolution_and_cancel_is_seen() {
+        let shared = Shared::default();
+        {
+            let mut slot = shared.lock();
+            slot.status.state = "completed".into();
+        }
+        let (generation, cancel, previous) = claim_scan_slot(&shared).unwrap();
+        assert_eq!(shared.lock().status.state, "running");
+        // A second start while preparing is refused.
+        assert_eq!(
+            claim_scan_slot(&shared).err().map(|e| e.code),
+            Some(ErrorCode::ScanRunning)
+        );
+        // Cancel during preparation reaches the flag that start_scan checks afterwards.
+        shared
+            .lock()
+            .cancel
+            .as_ref()
+            .unwrap()
+            .store(true, Ordering::Relaxed);
+        assert!(cancelled_while_preparing(&shared, generation, &cancel));
+        let status = shared.lock().status.clone();
+        assert_eq!(status.state, "cancelled");
+        assert!(shared.lock().cancel.is_none());
+        // The slot can be claimed again, with a newer generation.
+        let (next, _, _) = claim_scan_slot(&shared).unwrap();
+        assert_eq!(next, generation + 1);
+        drop(previous);
+    }
+
+    #[test]
+    fn failed_preparation_restores_the_previous_state() {
+        let shared = Shared::default();
+        shared.lock().status.state = "completed".into();
+        shared.lock().status.has_duplicates = true;
+        let (generation, cancel, previous) = claim_scan_slot(&shared).unwrap();
+        assert!(!cancelled_while_preparing(&shared, generation, &cancel));
+        release_after_failed_prepare(&shared, generation, previous);
+        let slot = shared.lock();
+        assert_eq!(slot.status.state, "completed");
+        assert!(slot.status.has_duplicates);
+        assert!(slot.cancel.is_none());
+    }
+
+    #[test]
+    fn a_stale_preparation_never_touches_a_newer_scan() {
+        let shared = Shared::default();
+        let (old, cancel, previous) = claim_scan_slot(&shared).unwrap();
+        // The old preparation ended some other way and a newer scan claimed the slot.
+        shared.lock().status.state = "idle".into();
+        let (newer, _, _) = claim_scan_slot(&shared).unwrap();
+        assert!(newer > old);
+        cancel.store(true, Ordering::Relaxed);
+        assert!(!cancelled_while_preparing(&shared, old, &cancel));
+        release_after_failed_prepare(&shared, old, previous);
+        assert_eq!(shared.lock().status.state, "running");
+        assert_eq!(shared.lock().generation, newer);
     }
 
     #[test]

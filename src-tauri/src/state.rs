@@ -1,7 +1,7 @@
 //! Shared application state: the injected services, the single scan slot and the files in
 //! the app data folder.
 
-use crate::error::{IpcError, MSG_INTERNAL, MSG_SAVE_SETTINGS_FAILED};
+use crate::error::{IpcError, MSG_INTERNAL, MSG_PROTECTIONS_UNCONFIRMED, MSG_SAVE_SETTINGS_FAILED};
 use domain::{
     AppSettings, DuplicateScanner, LicenseProvider, ReportExporter, ScanFailureReason, ScanStage,
 };
@@ -95,20 +95,62 @@ pub fn load_settings(app: &AppHandle) -> AppSettings {
     }
 }
 
-/// Reads the settings file. Missing or unreadable gives the defaults. If the file exists but
-/// is not valid settings JSON it is renamed to `<name>.corrupt-<unix seconds>` (so nothing is
-/// lost), the defaults are returned and the flag is `true`.
-pub fn load_settings_from(file: &Path) -> (AppSettings, bool) {
-    let text = match std::fs::read(file) {
+/// Why the settings could not be read.
+#[derive(Debug)]
+pub enum SettingsError {
+    /// The file exists but could not be read (locked, access denied, a device error).
+    Unreadable(std::io::Error),
+    /// The file is not valid settings JSON. It has been renamed to `<name>.corrupt-<unix
+    /// seconds>` so nothing is lost; the next read finds no file and gives the defaults.
+    Corrupt,
+}
+
+/// Reads the settings file. `Ok` with the defaults only when the file does not exist; a file
+/// that exists but cannot be read, or is corrupt, is an `Err`, so a caller that must not guess
+/// (a scan, which would otherwise lose the user's excluded folders) can refuse.
+pub fn try_load_settings_from(file: &Path) -> Result<AppSettings, SettingsError> {
+    let bytes = match std::fs::read(file) {
         Ok(bytes) => bytes,
-        Err(_) => return (AppSettings::default(), false),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(AppSettings::default()),
+        Err(e) => return Err(SettingsError::Unreadable(e)),
     };
-    match serde_json::from_slice::<AppSettings>(&text) {
-        Ok(settings) => (settings, false),
+    match serde_json::from_slice::<AppSettings>(&bytes) {
+        Ok(settings) => Ok(settings),
         Err(_) => {
             set_aside_corrupt(file);
-            (AppSettings::default(), true)
+            Err(SettingsError::Corrupt)
         }
+    }
+}
+
+/// Settings for something that must not run on guessed values (a scan, a location check, a
+/// change that is saved back): a missing file gives the defaults, anything else that stops
+/// the file being read refuses with the friendly "protections unconfirmed" message. A corrupt
+/// file is set aside, the one-time notice is queued and this attempt is refused; the next
+/// attempt starts from the defaults.
+pub fn load_settings_strict(app: &AppHandle) -> Result<AppSettings, IpcError> {
+    let file = settings_file(app)?;
+    try_load_settings_from(&file).map_err(|e| {
+        match &e {
+            SettingsError::Unreadable(io) => eprintln!("settings could not be read: {io}"),
+            SettingsError::Corrupt => {
+                eprintln!("settings were corrupt and have been set aside");
+                SETTINGS_RECOVERED.store(true, Ordering::SeqCst);
+            }
+        }
+        IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED)
+    })
+}
+
+/// Reads the settings file for display and start-up. Missing or unreadable gives the
+/// defaults. If the file exists but is not valid settings JSON it is renamed to
+/// `<name>.corrupt-<unix seconds>` (so nothing is lost), the defaults are returned and the flag
+/// is `true`.
+pub fn load_settings_from(file: &Path) -> (AppSettings, bool) {
+    match try_load_settings_from(file) {
+        Ok(settings) => (settings, false),
+        Err(SettingsError::Corrupt) => (AppSettings::default(), true),
+        Err(SettingsError::Unreadable(_)) => (AppSettings::default(), false),
     }
 }
 
@@ -327,6 +369,47 @@ mod settings_file_tests {
             std::fs::write(&file, body).unwrap();
             assert!(load_settings_from(&file).1, "{name}");
         }
+    }
+
+    #[test]
+    fn strict_read_distinguishes_missing_unreadable_and_corrupt() {
+        let dir = scratch("strict");
+        let file = dir.join("settings.json");
+        // Missing: defaults are fine.
+        assert_eq!(
+            try_load_settings_from(&file).unwrap(),
+            AppSettings::default()
+        );
+        // Present and valid.
+        let s = AppSettings {
+            custom_excluded_folders: vec![PathBuf::from(r"D:\Archive")],
+            ..AppSettings::default()
+        };
+        save_settings_to(&file, &s).unwrap();
+        assert_eq!(try_load_settings_from(&file).unwrap(), s);
+        // Exists but cannot be read (a folder where the file should be): never defaults.
+        let blocked = dir.join("blocked");
+        std::fs::create_dir_all(blocked.join("settings.json")).unwrap();
+        assert!(matches!(
+            try_load_settings_from(&blocked.join("settings.json")),
+            Err(SettingsError::Unreadable(_))
+        ));
+        // The lenient reader (display, start-up) still gives defaults for it.
+        assert_eq!(
+            load_settings_from(&blocked.join("settings.json")),
+            (AppSettings::default(), false)
+        );
+        // Corrupt: refused, set aside, and the next read is the defaults.
+        std::fs::write(&file, b"{ not json").unwrap();
+        assert!(matches!(
+            try_load_settings_from(&file),
+            Err(SettingsError::Corrupt)
+        ));
+        assert!(!file.exists());
+        assert_eq!(
+            try_load_settings_from(&file).unwrap(),
+            AppSettings::default()
+        );
     }
 
     #[test]

@@ -257,6 +257,11 @@ pub struct DuplicateFile {
     pub extension: String,
     pub size_bytes: u64,
     pub modified_timestamp: Option<i64>,
+    /// Sub-second part of the modified time as the engine saw it, for the post-scan check
+    /// (`core_engine::post_check`) only: never stored or sent to the UI, and cleared once the
+    /// check has run.
+    #[serde(skip)]
+    pub modified_nanos: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -654,6 +659,7 @@ mod tests {
             path: p,
             size_bytes: size,
             modified_timestamp: None,
+            modified_nanos: None,
         }
     }
 
