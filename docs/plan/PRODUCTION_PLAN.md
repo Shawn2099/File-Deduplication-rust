@@ -1,0 +1,165 @@
+# ClearVault CA — Production Plan
+
+2026-12-06. Takes the client prototype (`MVP_PLAN.md`, branch `feat/prototype`) to production quality.
+`IMPLEMENTATION_PLAN.md` stays the reference for rules (sections 1, 4, 8, 9); this file sets the order and the work packages.
+
+Order (set by the user): 1 core functionality → 2 scan safety → 3 reports → 4 engine flags → 5 progress → 6 crash hardening → 7 trial and licensing → release.
+
+Settled: keep the Stitch HTML pages (no React); full `czkawka_core` 12.0.2 unmodified; offline activation only; trial = first 50 groups A–Z; no OneDrive (auto-excluded); MSI via WiX; one branch per phase; battle-tested crates, licences MIT/Apache/BSD/zlib/OFL/CC0 only (rawler LGPL and symphonia MPL accepted as czkawka's existing dependencies).
+
+## 0. Findings that shape the plan
+
+- `src-tauri/src/lib.rs` holds every command, the scan state and JSON persistence: the merge-conflict hotspot. WP1.0 splits it first.
+- `get_results` sends the whole result to the UI, which pages in JS. Too slow for 200,000 files; becomes server-side `query_groups` paging.
+- `reveal_file`/`open_file` take raw paths and spawn `explorer.exe`; executables are refused rather than confirmed. Plan 4.6 wants file IDs, `SHOpenFolderAndSelectItems`, `ShellExecuteW`.
+- `start_scan` never validates roots; czkawka only warns on a missing root and reports "no duplicates" (fail-open, plan 4.2).
+- `last_scan.json` and `settings.json` are not written atomically.
+- `list_drives` uses sysinfo: no unavailable drives, no USB-as-fixed detection. `built_in_windows_exclusions()` hard-codes `C:\`.
+- `apply_performance` builds rayon's global pool once (needs a restart).
+- czkawka 12.0.2 facts:
+  - `get_number_of_threads()` panics if unset, but is only called inside `set_number_of_threads`.
+  - Duplicate search parallelism uses rayon's current pool (`tools/duplicate/core.rs` lines 230, 400, 575; `common/dir_traversal.rs` line 292), so `ThreadPool::install` controls it. Build the pool with `stack_size(DEFAULT_WORKER_THREAD_SIZE)`.
+  - `ProgressData { stage, entries_checked, entries_to_check, bytes_checked, bytes_to_check }`; bytes are used for PreHashing and FullHashing.
+  - Stage indexes: collecting = 0; HidingHardLinks 1, LoadingPreHashCache 2, PreHashing 3, SavingPreHashCache 4, LoadingHashCache 5, FullHashing 6, SavingHashCache 7. The cache stages emit progress even with caches off.
+  - czkawka caps its own percentages at 99; progress messages arrive about every 200 ms.
+  - Symlinks and junctions are not followed by traversal (must be proved by test).
+- Adapter flags already right: `CheckingMethod::Hash`, `HashType::Blake3`, cache off, prehash cache off, min size 1, hide hard links, `DeleteMethod::None`.
+- All 39 Stitch pages carry the same inline `tailwind.config`, 196 inline `onclick` attributes and inline scripts: a strict CSP requires moving them into files.
+
+## 1. Conventions for every phase
+
+- **Branches:** `feat/p<N>-<name>`, each from the previous phase's finished branch, merged in order.
+- **Test kit:** new `crates/testkit` (dev-only) builds fixtures in a temp dir with a SHA-256 manifest: junctions (`mklink /J`), hard links, `subst`, Unicode names, and a synthetic large snapshot. Never the developer's real files.
+- **Platform crate:** new `crates/platform` with safe Windows API wrappers, one module per concern (`power`, `shell`, `drives`, `known_folders`, `paths`, `registry`, `elevation`, `fatal`), all declared in WP1.0.
+- **Commands:** WP1.0 reduces `src-tauri/src/lib.rs` to the builder and one `generate_handler!` list with stubs for every planned command (returning `not_implemented`). Commands live in `src-tauri/src/commands/{app,scan,results,files,settings,report,licence,diagnostics}.rs` plus `state.rs` and `error.rs`. IPC errors are `{code, message}` with stable codes (`drive_disconnected`, `needs_confirmation`, `missing`, `trial_exhausted`, …).
+- **Engine modules:** `crates/core-engine/src/{engine,params,progress,results,roots,protections,completion,drives}.rs`.
+- **Per package:** `cargo fmt --check`, `cargo clippy -D warnings`, targeted tests, release-mode click-path.
+- **Safety review:** any change touching plan sections 1 or 4 gets a separate review before merge.
+- **Agents:** Sonnet plans, builds and reviews; Haiku runs routine work (builds, tests, searches). Edits run in parallel by file ownership; Rust builds are serialised (one target directory).
+
+## 2. Phases
+
+### Phase 1 — Core functionality (`feat/p1-core`)
+WP1.0 first and alone: module split, command stubs, testkit and platform skeletons, IPC error type, domain types for paged queries. Then in parallel:
+
+| WP | Owns | Work |
+|---|---|---|
+| 1.A Storage | `crates/storage` (new), `commands/results.rs` | SQLite snapshot (`rusqlite` bundled): `scan`, `grp`, `file` tables, `PRAGMA user_version`. Whole scan written in one transaction; the old snapshot survives a crash. `get_result_summary`, `get_filter_options`, `query_groups` (search name/path/extension, filters, 6 sorts, offset/limit), `file_path(file_id)`. One-time import of `last_scan.json`. Indexes on sort keys and lower-cased name/path. |
+| 1.B Scan lifecycle | `commands/scan.rs`, `state.rs`, `core-engine/{completion,results}.rs` | Failure reasons (`drive_disconnected`, `folder_not_accessible`, `no_locations`, `crashed`). Roots checked before (exist, readable) and after (still exist): a vanished drive is Failed, never "no duplicates". czkawka `get_text_messages()`: critical = Failed; warnings/errors = skipped count + first 20, full list to the log. "Interrupted": marker written at start; the next launch shows `state_scan_interrupted` once and keeps the old snapshot. Cancel/fail never overwrite the snapshot. `get_app_state`. |
+| 1.C Roots and settings | `core-engine/roots.rs`, `commands/settings.rs` | Normalise; drop nested and duplicate roots (path-component, case-insensitive). `check_locations` (ok / missing / unreadable). Atomic `settings.json` write; settings validation. |
+| 1.D OS integration | `crates/platform/{power,shell}.rs`, `commands/files.rs`, `src-tauri/Cargo.toml`, `main.rs` | Single instance (`tauri-plugin-single-instance` 2.5.x, focuses the window). Sleep prevention: RAII `SetThreadExecutionState(ES_CONTINUOUS \| ES_SYSTEM_REQUIRED)` on the scan thread. Reveal: `SHParseDisplayName` + `SHOpenFolderAndSelectItems` (COM thread; fallback opens the parent). Open: `ShellExecuteW("open")` by `file_id`; executables/scripts/shortcuts/installers return `needs_confirmation` and are re-sent with `confirmed: true`. Missing file → `missing`. Long paths via `\\?\`. |
+| 1.E UI wiring | `ui/app/wire/{results,start_scan,scan_progress}.js`, state pages | Results through `query_groups` (100 groups a page, search debounce), 6 sorts, all states (no duplicates, failed, interrupted, drive disconnected, folder not accessible, search empty, path missing), skipped-files line, executable confirm dialog. Previous Results uses the same query. |
+
+IPC: new `get_app_state`, `check_locations`, `query_groups`, `get_result_summary`, `get_filter_options`; `reveal_file`/`open_file` take `{file_id, confirmed?}`; `scan_status` gains `reason_code`, `skipped_count`, `interrupted_previous`; `get_results` removed.
+
+Tests: nested-root dedupe; schema migration; every sort/filter/search; atomic write with a leftover temp file; missing root → Failed and snapshot unchanged; cancel → snapshot unchanged; simulated crash mid-write → old snapshot loads; locked file (`FILE_SHARE_NONE`) → skipped 1; Unicode names round-trip. Manual: quit mid-scan → Interrupted; unplug USB mid-scan; launch twice; idle PC during a long scan; open an `.exe` → confirm; reveal a deleted file → missing message.
+
+Exit: every PRD state page reachable from a real condition; first `query_groups` page on a 20,000-group snapshot under 200 ms; `lib.rs` unchanged after WP1.0.
+
+### Phase 2 — Scan safety, plan 4.1–4.5 (`feat/p2-safety`)
+WP2.0 first: freeze `ProtectionSet`, `ResolvedRoots`, `CompletionReport`. Then 2.A–2.D in parallel, then 2.E and 2.F.
+
+| WP | Owns | Work |
+|---|---|---|
+| 2.A Protections | `core-engine/protections.rs`, `platform/{known_folders,registry}.rs` | Resolved at run time on every selected volume: Windows dir, any dir containing `System32\config`, per-volume list (4.1), Program Files/ProgramData via `SHGetKnownFolderPath`, top-level `Program Files*`, per-profile `AppData\Local\Programs` and `WindowsApps`, ClearVault's own data folder (always). Cloud: every `SyncRootManager` `UserSyncRoots` value plus `%OneDrive*%` (always excluded). Resolution failure → fail closed. `get_default_exclusions`; `check_locations` adds protected/cloud ("Will be skipped (protected location)"). Exclusions re-applied to every result row. |
+| 2.B Aliases, junctions | `core-engine/roots.rs`, `platform/paths.rs` | Resolve roots with `GetFinalPathNameByHandleW` (handles `subst` and mapped drives; dedupe). Junctions/symlinks never followed. `\\?\` for access, normal form on screen. |
+| 2.C Drives | `core-engine/drives.rs`, `platform/drives.rs` | `GetLogicalDrives`, `GetDriveTypeW`, `IOCTL_STORAGE_QUERY_PROPERTY` bus type (USB = removable even if "fixed"). CD-ROM and RAM disks hidden; unavailable drives shown, not selectable; network unticked. `GetDiskFreeSpaceExW`. sysinfo removed. |
+| 2.D Completion rules | `core-engine/{completion,engine}.rs`, `core-engine/tests/safety.rs` | Plan 4.2 (roots at start and end, no critical, not cancelled, no panic). Post-check every result file's size and modified time; drop changed rows, count "changed during scan", drop groups below 2; recompute totals. |
+| 2.E UI | `wire/start_scan.js`, `start_scan.html`, `wire/results.js` | Protected / cloud / unavailable badges; skipped locations; "changed during scan" count. |
+| 2.F Protection-off (4.7) | `platform/elevation.rs`, `main.rs`, `commands/settings.rs`, `wire/settings.js` | Off only if `HKLM\SOFTWARE\Innovizta\ClearVaultCA\ProtectionOff` **and** the user preference say off. Toggle relaunches the exe elevated (UAC) to write the flag; Restore Defaults turns protection on without admin. Wire `dialog_administrator_permission_required.html`. |
+
+Tests: path-component matching (`C:\Windows` vs `C:\WindowsApps2`); mock `X\Windows\System32\config` gives no results; case differences; trailing dot/space; junction loop; hard link counts once; `subst` alias → one root; nested roots; file modified mid-scan dropped and counted; cancel at each stage within 2 s; results match an independent SHA-256 manifest. Admin-only, manual: VHD second Windows volume; USB reporting as fixed. Manual: real OneDrive excluded; USB unplugged mid-scan; protected folder badge.
+
+Exit: plan section 8 safety suite passes; fixture contents, sizes and modified times unchanged after every scan.
+
+### Phase 3 — Reports (`feat/p3-reports`)
+
+| WP | Owns | Work |
+|---|---|---|
+| 3.A Excel | `reporting/src/{excel,model}.rs` | `ReportModel` is the single source of totals for screen, Excel and PDF. "Summary" sheet (title, organisation, date, locations, three totals, skipped count, trial label); "Groups" sheet(s), one row per file, new sheet after 1,000,000 rows, groups never split. Strings only (no formulas: blocks formula injection from names like `=cmd()`). Frozen header, autofilter, widths, constant-memory mode. Temp file then rename; refuse to overwrite a file that is in the results. |
+| 3.B PDF | `reporting/src/pdf/{mod,fonts,shape,layout}.rs` | `krilla` 0.8.x (compressed, subset fonts) with our own text pipeline: `unicode-bidi` runs → grapheme/script split → font per script → per-character cmap fallback (never splitting a cluster, ZWJ/ZWNJ) → `rustybuzz` shaping → `draw_glyphs`. Windows fonts found via the registry `Fonts` key: Segoe UI (Latin, Greek, Cyrillic, Arabic, Hebrew), Nirmala UI (Indic), Microsoft YaHei / Yu Gothic (CJK), Malgun Gothic (Hangul). Embedding allowed only when the font's `fsType` permits subsetting; no Microsoft font is shipped. Fallback: bundled Liberation Sans, Noto (OFL) only where a PC lacks the system font. Missing glyph prints U+FFFD. Paths wrap at `\`, `/` or a grapheme boundary; header, footer, page numbers. `genpdf` removed. **Spike gate first:** a one-page PDF with Malayalam, Hindi, Tamil, Arabic, Hebrew and CJK names, checked in Edge, Acrobat and by text extraction. If Indic conjuncts are wrong, fall back to WebView2 print-to-PDF. |
+| 3.C Organisation name, UI | `domain`, `commands/report.rs`, `settings_report_preferences.html`, `wire/settings.js` | Proposed: one optional organisation-name field (max 100 characters) in Report Preferences; after licence activation the licensed name wins and the field is read-only. Report state pages (success, Excel failed, PDF failed) wired. `export_report {source, format}`. |
+
+Tests: 1,000,000-row split on a synthetic 2.5M-row result; formula-injection names; totals identical in `ReportModel`, Excel (re-read with `calamine`) and PDF text; bidi order; fsType gate; PDF size budget; read-only target → failure state. Manual: Excel opens in Excel; PDF in Edge and Acrobat with readable Malayalam, Arabic, CJK and working copy-paste.
+
+Exit: totals match across screen, Excel and PDF; scripts render correctly; 200,000-row Excel in under 20 s.
+
+### Phase 4 — Engine flags and per-scan threads (`feat/p4-engine`)
+- All czkawka settings in one `params.rs` function, each asserted by a unit test: Hash + BLAKE3, prehash cache off, cache off, min size 1, hide hard links, recursive, no reference folders, no dry run, no trash, no JSON save, delete method none, no extension filter, no outdated-cache deletion. Confirm `set_config_cache_path` writes nothing with caches off; drop it if it does.
+- Replace `apply_performance` with a per-scan `rayon::ThreadPoolBuilder::new().num_threads(n).stack_size(DEFAULT_WORKER_THREAD_SIZE)` and `pool.install(|| finder.search(..))`. Plan 4.3: Low = 2, Balanced = half the cores (min 2), High = all. Never call `set_number_of_threads`; remove the startup hook. Applies to the next scan, no restart; the Settings toast changes accordingly.
+- Tests: thread count probe inside the pool; two scans with different settings back to back; flags read back via `get_cd()`. Manual: change Low → High, scan without restarting, CPU use changes.
+
+### Phase 5 — Progress (`feat/p5-progress`)
+- Five fixed steps (never czkawka's 0–7): 1 Finding files (indeterminate + live count), 2 Preparing (hard links), 3 Quick comparison (prehash, bytes), 4 Full comparison (bytes), 5 Checking results (our post-check). Cache stages fold into the previous step.
+- `ScanStatus` gains `step`, `step_count`, `step_label`, `step_percent` (none = indeterminate), `count`.
+- Never backwards: step index only rises; within a step percent = max(previous, floor(100 × done / total)), capped at 99 until the step ends; shrinking totals ignored; zero-work steps complete at once. The UI also keeps the maximum shown and eases the bar with a CSS transition.
+- Display: "Step 3 of 5 · Quick comparison", real bar on steps 3–5, moving bar with "N files found" on step 1, elapsed time throughout. No overall percent (no honest weights). No word "hashing" on screen.
+- Tests: scripted progress sequences (out of order, shrinking, zero totals) give monotonic output; 5,000-file corpus shows real percentages; manual: 10 scans with no backward movement.
+
+### Phase 6 — Crash hardening and performance (`feat/p6-hardening`)
+
+| WP | Owns | Work |
+|---|---|---|
+| 6.A Logging, panics | `src-tauri/src/{logging,panic}.rs`, `commands/diagnostics.rs` | `tracing` + `tracing-appender` (daily file in `logs`, keep 7), following `diagnostic_logging_enabled`. Panic hook logs panic + backtrace; `panic = "unwind"` kept. Log ZIP export (`zip`, deflate only); paths redacted by default. |
+| 6.B Errors, recovery | all crates, `commands/*` | Deny `unwrap`/`expect` outside tests. Fatal start errors → native message box. Corrupt `settings.json` → set aside, defaults, one-time notice. Corrupt SQLite → integrity check, quarantine, "no previous scan". IPC validation (root count/length/form, excluded folders ≤ 500, known `file_id`, bounded strings). |
+| 6.C CSP, compiled Tailwind | `ui/tailwind.config.js`, `ui/package.json`, `scripts/build-css.*`, `ui/app/*.html`, `ui/app/js/*`, `tauri.conf.json`, `capabilities/default.json`, `src-tauri/build.rs` | Extract and check the 39 page configs are identical → one `ui/tailwind.config.js` (Tailwind v3). Build `vendor/tailwind.css` with the Tailwind v3 CLI; remove `vendor/tailwind.js` and inline configs. Codemod inline scripts into `ui/app/js/<page>.js` and the 196 `onclick` into `data-action` delegation. CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost`. Minimal capabilities; app commands restricted in `build.rs`; no devtools in release. |
+| 6.D Large results | `storage`, `wire/results.js`, `ui/app/vendor` | Virtualised list (`@tanstack/virtual-core`, bundled) over `query_groups`. 200,000-file synthetic snapshot: first page, sort and search under 1 s, smooth scrolling, bounded memory. One real scan of 200,000 tiny files. |
+
+Tests: worker panic → Failed, not a crash; panic writes a log; logging off writes nothing; ZIP contains no paths; each corrupt-file recovery; bad-path IPC cases; no CSP violations; screenshot comparison of the 10 main pages before/after compiled Tailwind.
+
+Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills the window.
+
+### Phase 7 — Trial and licensing (`feat/p7-licensing`)
+- **7.A Wire `crates/licensing`:** `get_licence_info`, `create_activation_request {licence_key, organisation}`, `export_activation_request` (`.cvreq`), `import_activation_response` (file or text), launch screen. Key `CVCA-XXXX-XXXX-XXXX-XXXX` (Crockford base32, check digit). Licence ID = first 16 hex of SHA-256(signed response). Machine ID = MachineGuid + system volume serial. Production public key from the client. Errors mapped to the existing dialogs.
+- **7.B Trial:** on completion keep only the first 50 groups A–Z before storing; count rises on completion only (zero duplicates counts; cancel/fail don't); `start_scan` → `trial_exhausted`; reports and cards count the 50 with a trial label.
+- **7.C Storage:** `%ProgramData%\ClearVaultCA` created by a WiX fragment granting Users modify; atomic writes, HMAC, registry mirror; clock-rollback detection. Offline trial is a deterrent only (tell the client).
+- **7.D UI:** trial welcome, trial exhausted, licence management, activation pages and dialogs, launch behaviour per PRD Addendum 3.
+- Tests: keygen-cli → app round trip; tampered signature; wrong machine; bad key format/check digit; clock rollback; corrupt licence; trial counting; exactly 50 groups A–Z stored. Manual: PRD 15.2 offline items on a clean VM; upgrade keeps the trial count.
+
+### Then — Release (plan section 9)
+Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts and the LGPL-2.1 arrangement (legal review); real About details; no placeholders; ProgramData ACL on the installed build.
+
+## 3. Crates
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| rusqlite (`bundled`) | 0.43 | MIT | snapshot |
+| tauri-plugin-single-instance | 2.5.x | MIT/Apache-2.0 | single instance |
+| tracing, tracing-subscriber, tracing-appender | 0.1 / 0.3 / 0.2 | MIT | logging |
+| zip (deflate only) | latest | MIT | log ZIP |
+| krilla | 0.8.x | MIT/Apache-2.0 | PDF (MSRV 1.92) |
+| rustybuzz | as krilla | MIT | shaping |
+| unicode-bidi, unicode-script, unicode-segmentation | latest | MIT/Apache-2.0 | text runs |
+| skrifa | as krilla | MIT/Apache-2.0 | cmap, fsType |
+| windows | latest | MIT/Apache-2.0 | Win32 APIs |
+| calamine, lopdf (dev) | latest | MIT | report checks |
+| Tailwind CLI v3.4, @tanstack/virtual-core | — | MIT | CSS, list |
+
+Run a licence check (`cargo deny check licenses`) after each addition.
+
+## 4. Risks
+- PDF shaping of Indic scripts with our own layout is the largest risk: hence the spike gate and the WebView2 fallback.
+- Font file names vary by Windows build: look fonts up through the registry.
+- krilla needs Rust 1.92 or newer.
+- Junction behaviour must be proved by test.
+- Compiled Tailwind can differ slightly from the in-browser script: screenshot comparison.
+- The CSP codemod touches all 39 pages: one commit.
+- Low disk space: free-space checks with clear errors for reports and log ZIPs.
+- Offline trial protection is a deterrent only.
+
+## 5. Needed from the user or client
+- Code-signing certificate (OV or EV).
+- Support email and website for About.
+- Production key pair (client runs `keygen-cli`; we embed the public key only).
+- Decisions: organisation-name field (phase 3), corrupt-licence policy (phase 7), logging-off privacy rule (phase 6), PRD Addendum 3 launch behaviour final.
+- Test kit: clean Windows 10 VM, Windows 11 PC, USB stick, network share, real OneDrive account.
+- Legal review of the LGPL-2.1 obligation.
+
+## 6. Disk strategy (C: about 7 GB free)
+- Delete `target\debug`; keep only `target\release`.
+- Iterate with `cargo check`/`clippy`; test one crate at a time in release (`cargo test --release -p <crate>`); whole workspace only at phase ends.
+- Smaller debug info in the workspace `Cargo.toml` if debug builds are needed.
+- If another drive becomes available, point `CARGO_TARGET_DIR` and `TEMP` at it.
+- MSI only at phase ends; copy it out and delete `target\release\bundle`.
+- Fixtures in the system temp folder, deleted by each test; the 200,000-file corpus uses tiny files or a synthetic snapshot.
+- One Rust-compiling agent at a time.
