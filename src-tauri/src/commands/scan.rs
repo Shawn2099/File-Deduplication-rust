@@ -348,7 +348,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     let config = scan_config(
         &resolved,
         &protections,
-        settings.built_in_protections_enabled,
+        settings.skip_system_folders || settings.skip_app_folders || settings.skip_recycle_bin,
         settings.performance,
     );
     let display_roots: Vec<PathBuf> = resolved

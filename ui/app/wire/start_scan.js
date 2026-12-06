@@ -233,14 +233,14 @@
   async function showProtectionBanner() {
     let state;
     try { state = await cv.invoke("get_protection_state"); } catch (e) { return; }
-    if (!state || state.effective_on !== false) return;
+    if (!state || (state.system && state.apps && state.recycle)) return;
     const main = document.querySelector("main");
     if (!main || document.getElementById("protection-off-banner")) return;
     const banner = document.createElement("div");
     banner.id = "protection-off-banner";
     banner.setAttribute("role", "status");
     banner.className = "mb-gutter-md px-gutter-md py-3 rounded bg-amber-50 border border-amber-200 text-amber-700 font-body text-body-md";
-    banner.textContent = "Built-in protection is off. System and program folders will be included in this scan.";
+    banner.textContent = "Some built-in protection is off. Those folders will be included in this scan.";
     main.insertBefore(banner, main.firstChild);
   }
 

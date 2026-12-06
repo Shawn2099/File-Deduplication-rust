@@ -8,69 +8,59 @@
   customExcludedFolders = [];
   renderCustomFolders();
 
-  // One master setting drives the three skip switches. Protection is off only when the user
-  // preference is off AND the machine flag (set once through an administrator prompt) is set.
-  const SKIP_SWITCHES = ["toggle-system", "toggle-apps", "toggle-recycle"];
-  const syncSkipSwitches = (state) => SKIP_SWITCHES.forEach((id) => setSwitchState(id, state));
+  // Three independent switches. A switch is effectively off only when its own preference is off
+  // AND an administrator allowed it on this PC (machine flag, set once through a UAC prompt).
+  const SWITCHES = { "toggle-system": "system", "toggle-apps": "apps", "toggle-recycle": "recycle" };
+  const LABELS = { "toggle-system": "Windows System Folders", "toggle-apps": "Installed Application Folders", "toggle-recycle": "Recycle Bin" };
   let protectionBusy = false;
+  let flagSet = false; // an administrator already allowed protections to be turned off
 
-  // Warning shown above the switches while protection is effectively off.
+  // Warning shown above the switches while any protection is effectively off.
   const warning = document.createElement("div");
   warning.id = "protection-off-warning";
   warning.setAttribute("role", "alert");
   warning.className = "hidden flex items-start gap-gutter-sm p-gutter-md rounded-md border border-red-200 bg-red-50 text-red-700";
   warning.innerHTML = '<span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">warning</span>' +
-    '<span class="font-body text-body-sm">Built-in protection is off. System and program folders will be included in scans.</span>';
+    '<span class="font-body text-body-sm">Some built-in protection is off. Those folders will be included in scans.</span>';
   const switchBox = document.getElementById("toggle-system").closest(".border");
   if (switchBox) switchBox.parentNode.insertBefore(warning, switchBox);
 
   function showProtection(state) {
-    syncSkipSwitches(!!state.effective_on);
-    warning.classList.toggle("hidden", !!state.effective_on);
-    if (loaded) loaded.built_in_protections_enabled = !!state.user_pref_on;
+    flagSet = !!state.machine_flag_off;
+    Object.keys(SWITCHES).forEach((id) => setSwitchState(id, !!state[SWITCHES[id]]));
+    warning.classList.toggle("hidden", Object.values(SWITCHES).every((k) => state[k]));
   }
 
-  async function turnProtectionOn() {
-    syncSkipSwitches(true);
-    warning.classList.add("hidden");
+  async function setSwitch(id, on) {
+    if (protectionBusy) return;
+    protectionBusy = true;
+    if (!on && !flagSet) showToast("Waiting for Windows to ask for administrator permission...");
     try {
-      showProtection(await cv.invoke("set_protection_on"));
-      showToast("Built-in protection is on");
+      showProtection(await cv.invoke("set_protection_switch", { switch: SWITCHES[id], on }));
+      showToast(`${LABELS[id]} protection is ${on ? "on" : "off"}`);
     } catch (e) {
-      syncSkipSwitches(false);
-      warning.classList.remove("hidden");
-      showToast(String(e));
+      showToast(String(e)); // declined or failed: the switch keeps its state
+    } finally {
+      protectionBusy = false;
     }
   }
 
   const origProtectedToggle = window.handleProtectedToggle;
-  window.handleProtectedToggle = function (id, label) {
+  function switchClicked(id) {
     if (protectionBusy) return;
-    if (document.getElementById(id).getAttribute("aria-checked") === "true") {
-      origProtectedToggle(id, label); // opens the administrator confirmation dialog
-    } else {
-      turnProtectionOn(); // turning on never needs administrator permission
-    }
+    if (!isOn(id)) return setSwitch(id, true); // turning on never needs administrator permission
+    if (flagSet) return setSwitch(id, false); // already allowed on this PC: no dialog, no prompt
+    origProtectedToggle(id, LABELS[id]); // opens the administrator confirmation dialog
+  }
+  window.handleProtectedToggle = (id) => switchClicked(id);
+  window.toggleSimpleSwitch = (id) => {
+    if (SWITCHES[id]) switchClicked(id);
   };
-  // The Recycle Bin switch belongs to the same setting, so it follows the same rules.
-  const origSimpleToggle = window.toggleSimpleSwitch;
-  window.toggleSimpleSwitch = function (id) {
-    if (id === "toggle-recycle") return window.handleProtectedToggle(id, "Recycle Bin");
-    origSimpleToggle(id);
-  };
-  window.confirmProtectedDisable = async function () {
+  window.confirmProtectedDisable = function () {
     if (!pendingProtectedToggleId || protectionBusy) return;
-    protectionBusy = true;
+    const id = pendingProtectedToggleId;
     cancelProtectedDisable(); // closes the dialog and clears the pending switch
-    showToast("Waiting for Windows to ask for administrator permission...");
-    try {
-      showProtection(await cv.invoke("set_protection_off"));
-      showToast("Built-in protection is off");
-    } catch (e) {
-      showToast(String(e)); // declined or failed: protection stays on
-    } finally {
-      protectionBusy = false;
-    }
+    setSwitch(id, false);
   };
 
   const isOn = (id) => document.getElementById(id).getAttribute("aria-checked") === "true";
@@ -80,7 +70,6 @@
   };
 
   function apply(s) {
-    // The master "built-in protections" setting drives all three skip switches.
     setSwitchState("toggle-diagnostics", !!s.diagnostic_logging_enabled);
     selectPerformance(s.performance || "balanced");
     selectTheme(s.appearance || "light");
@@ -90,7 +79,9 @@
 
   function collect() {
     return Object.assign({}, loaded, {
-      built_in_protections_enabled: isOn("toggle-system"),
+      skip_system_folders: isOn("toggle-system"),
+      skip_app_folders: isOn("toggle-apps"),
+      skip_recycle_bin: isOn("toggle-recycle"),
       performance: selected(".perf-card", "data-perf") || "balanced",
       appearance: selected(".theme-card", "data-theme") || "light",
       diagnostic_logging_enabled: isOn("toggle-diagnostics"),

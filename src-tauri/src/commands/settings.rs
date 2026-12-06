@@ -4,7 +4,7 @@
 
 use crate::error::{ErrorCode, IpcError, IpcResult};
 use crate::state::{data_dir, load_settings, load_settings_strict, save_settings_atomic};
-use core_engine::protections::{resolve_protections, ProtectionReason, ProtectionSet};
+use core_engine::protections::{resolve_protections, ProtectionReason, ProtectionSet, Skips};
 use core_engine::protections_for_paths;
 use core_engine::roots::{self, PathProblem, MAX_PATH_CHARS};
 use domain::{
@@ -32,20 +32,23 @@ pub fn save_settings(app: AppHandle, settings: AppSettings) -> IpcResult<()> {
     save_settings_atomic(&app, &settings)
 }
 
-/// Whether built-in protection is on, and why (plan 4.7). Protection is off only when the
-/// user preference is off **and** the machine flag is set.
+/// Which built-in protections are effectively on (plan 4.7), and whether an administrator has
+/// allowed them to be turned off on this PC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct ProtectionState {
-    pub effective_on: bool,
-    pub user_pref_on: bool,
+    pub system: bool,
+    pub apps: bool,
+    pub recycle: bool,
     pub machine_flag_off: bool,
 }
 
-/// The one rule for the protection setting; the same one `resolve_protections` applies.
-pub fn combine_protection(user_pref_on: bool, machine_flag_off: bool) -> ProtectionState {
+/// The one rule for the protection switches; the same one `resolve_protections` applies.
+pub fn combine_protection(settings: &AppSettings, machine_flag_off: bool) -> ProtectionState {
+    let skips = Skips::from_settings(settings, machine_flag_off);
     ProtectionState {
-        effective_on: user_pref_on || !machine_flag_off,
-        user_pref_on,
+        system: skips.system,
+        apps: skips.apps,
+        recycle: skips.recycle,
         machine_flag_off,
     }
 }
@@ -65,9 +68,9 @@ fn machine_flag_off() -> bool {
 }
 
 const MSG_PROTECTION_DECLINED: &str =
-    "Administrator permission was not granted, so built-in protection stays on.";
+    "Administrator permission was not granted, so this protection stays on.";
 const MSG_PROTECTION_FAILED: &str =
-    "Could not turn off built-in protection. It stays on. Please try again.";
+    "Could not turn off this protection. It stays on. Please try again.";
 /// How long the elevated helper may take once the UAC prompt has been answered.
 const HELPER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -93,61 +96,67 @@ fn helper_outcome(result: platform::Result<u32>) -> IpcResult<()> {
 
 #[tauri::command]
 pub fn get_protection_state(app: AppHandle) -> ProtectionState {
-    combine_protection(
-        load_settings(&app).built_in_protections_enabled,
-        machine_flag_off(),
-    )
+    combine_protection(&load_settings(&app), machine_flag_off())
 }
 
-/// Turns built-in protection off: relaunches this exe elevated (UAC) to set the machine flag,
-/// and only when that succeeded saves the user preference off. A declined prompt or any
-/// failure leaves everything unchanged.
+/// Sets one switch (`system`, `apps` or `recycle`) in `settings`.
+fn apply_switch(settings: &mut AppSettings, switch: &str, on: bool) -> IpcResult<()> {
+    match switch {
+        "system" => settings.skip_system_folders = on,
+        "apps" => settings.skip_app_folders = on,
+        "recycle" => settings.skip_recycle_bin = on,
+        _ => return Err(invalid_input("Unknown protection switch.")),
+    }
+    Ok(())
+}
+
+/// Turns one protection switch on or off. On just saves. Off saves too when an administrator
+/// already allowed it on this PC (the machine flag); otherwise it first relaunches this exe
+/// elevated (UAC) to set the flag. A declined prompt or any failure leaves everything unchanged.
 #[tauri::command]
-pub async fn set_protection_off(app: AppHandle) -> IpcResult<ProtectionState> {
-    let outcome = tauri::async_runtime::spawn_blocking(|| {
-        platform::elevation::run_elevated_and_wait(
-            &[std::ffi::OsString::from(
-                platform::elevation::PROTECTION_OFF_ARG,
-            )],
-            HELPER_TIMEOUT,
-        )
-    })
-    .await
-    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
-    helper_outcome(outcome)?;
-    // Trust but verify: the flag must really be set before the preference follows.
-    let flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
-        .await
-        .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
-    if !flag {
-        return Err(IpcError::internal(MSG_PROTECTION_FAILED));
+pub async fn set_protection_switch(
+    app: AppHandle,
+    switch: String,
+    on: bool,
+) -> IpcResult<ProtectionState> {
+    // Reject an unknown name before any prompt.
+    apply_switch(&mut AppSettings::default(), &switch, on)?;
+    let mut flag = false;
+    if !on {
+        flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
+            .await
+            .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
+        if !flag {
+            let outcome = tauri::async_runtime::spawn_blocking(|| {
+                platform::elevation::run_elevated_and_wait(
+                    &[std::ffi::OsString::from(
+                        platform::elevation::PROTECTION_OFF_ARG,
+                    )],
+                    HELPER_TIMEOUT,
+                )
+            })
+            .await
+            .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
+            helper_outcome(outcome)?;
+            // Trust but verify: the flag must really be set before the switch follows.
+            flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
+                .await
+                .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
+            if !flag {
+                return Err(IpcError::internal(MSG_PROTECTION_FAILED));
+            }
+        }
     }
     // Never write back guessed defaults over a settings file that could not be read.
     let mut settings = load_settings_strict(&app)?;
-    settings.built_in_protections_enabled = false;
+    apply_switch(&mut settings, &switch, on)?;
     save_settings_atomic(&app, &settings)?;
-    Ok(combine_protection(false, true))
-}
-
-/// Turns built-in protection on. No administrator prompt: setting the preference on is enough
-/// because protection is off only when both the preference and the machine flag say off. The
-/// machine flag is also cleared when this process happens to be elevated already.
-#[tauri::command]
-pub async fn set_protection_on(app: AppHandle) -> IpcResult<ProtectionState> {
-    let mut settings = load_settings_strict(&app)?;
-    settings.built_in_protections_enabled = true;
-    save_settings_atomic(&app, &settings)?;
-    tauri::async_runtime::spawn_blocking(|| {
-        if platform::elevation::is_elevated().unwrap_or(false) {
-            let _ = platform::registry::delete_hklm_value(
-                platform::registry::CLEARVAULT_KEY,
-                platform::registry::PROTECTION_OFF_VALUE,
-            );
-        }
-        combine_protection(true, machine_flag_off())
-    })
-    .await
-    .map_err(|_| IpcError::from_code(ErrorCode::Internal))
+    if on {
+        flag = tauri::async_runtime::spawn_blocking(machine_flag_off)
+            .await
+            .map_err(|_| IpcError::from_code(ErrorCode::Internal))?;
+    }
+    Ok(combine_protection(&settings, flag))
 }
 
 fn invalid_input(message: impl Into<String>) -> IpcError {
@@ -415,18 +424,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn protection_is_off_only_when_both_say_off() {
-        for (pref, flag, effective) in [
-            (true, false, true),
-            (true, true, true),
-            (false, false, true),
-            (false, true, false),
-        ] {
-            let state = combine_protection(pref, flag);
-            assert_eq!(state.effective_on, effective, "pref={pref} flag={flag}");
-            assert_eq!(state.user_pref_on, pref);
-            assert_eq!(state.machine_flag_off, flag);
+    fn a_switch_is_off_only_when_it_and_the_machine_flag_say_off() {
+        let mut settings = AppSettings::default();
+        apply_switch(&mut settings, "recycle", false).unwrap();
+        for (flag, expected) in [(false, (true, true, true)), (true, (true, true, false))] {
+            let s = combine_protection(&settings, flag);
+            assert_eq!((s.system, s.apps, s.recycle), expected, "flag={flag}");
+            assert_eq!(s.machine_flag_off, flag);
         }
+        apply_switch(&mut settings, "system", false).unwrap();
+        apply_switch(&mut settings, "apps", false).unwrap();
+        let s = combine_protection(&settings, true);
+        assert_eq!((s.system, s.apps, s.recycle), (false, false, false));
+        apply_switch(&mut settings, "apps", true).unwrap();
+        assert!(combine_protection(&settings, true).apps);
+        assert_eq!(
+            apply_switch(&mut settings, "bogus", true).unwrap_err().code,
+            ErrorCode::InvalidInput
+        );
     }
 
     #[test]

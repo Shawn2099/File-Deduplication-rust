@@ -55,9 +55,14 @@ pub enum AppearanceMode {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(default)]
+#[serde(from = "RawAppSettings")]
 pub struct AppSettings {
-    pub built_in_protections_enabled: bool,
+    /// Skip Windows system folders (a user switch; see `core_engine::protections::Skips`).
+    pub skip_system_folders: bool,
+    /// Skip installed-application folders.
+    pub skip_app_folders: bool,
+    /// Skip the Recycle Bin.
+    pub skip_recycle_bin: bool,
     pub performance: ScanPerformance,
     pub appearance: AppearanceMode,
     pub diagnostic_logging_enabled: bool,
@@ -67,11 +72,60 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            built_in_protections_enabled: true,
+            skip_system_folders: true,
+            skip_app_folders: true,
+            skip_recycle_bin: true,
             performance: ScanPerformance::Balanced,
             appearance: AppearanceMode::Light,
             diagnostic_logging_enabled: false,
             custom_excluded_folders: Vec::new(),
+        }
+    }
+}
+
+/// What `settings.json` holds on disk. Older files have one `built_in_protections_enabled`
+/// switch; when the three new switches are absent it supplies their value (read only, never
+/// written back).
+#[derive(Deserialize)]
+#[serde(default)]
+struct RawAppSettings {
+    built_in_protections_enabled: Option<bool>,
+    skip_system_folders: Option<bool>,
+    skip_app_folders: Option<bool>,
+    skip_recycle_bin: Option<bool>,
+    performance: ScanPerformance,
+    appearance: AppearanceMode,
+    diagnostic_logging_enabled: bool,
+    custom_excluded_folders: Vec<PathBuf>,
+}
+
+impl Default for RawAppSettings {
+    fn default() -> Self {
+        let d = AppSettings::default();
+        Self {
+            built_in_protections_enabled: None,
+            skip_system_folders: None,
+            skip_app_folders: None,
+            skip_recycle_bin: None,
+            performance: d.performance,
+            appearance: d.appearance,
+            diagnostic_logging_enabled: d.diagnostic_logging_enabled,
+            custom_excluded_folders: d.custom_excluded_folders,
+        }
+    }
+}
+
+impl From<RawAppSettings> for AppSettings {
+    fn from(raw: RawAppSettings) -> Self {
+        let old = raw.built_in_protections_enabled.unwrap_or(true);
+        Self {
+            skip_system_folders: raw.skip_system_folders.unwrap_or(old),
+            skip_app_folders: raw.skip_app_folders.unwrap_or(old),
+            skip_recycle_bin: raw.skip_recycle_bin.unwrap_or(old),
+            performance: raw.performance,
+            appearance: raw.appearance,
+            diagnostic_logging_enabled: raw.diagnostic_logging_enabled,
+            custom_excluded_folders: raw.custom_excluded_folders,
         }
     }
 }
@@ -833,7 +887,9 @@ mod tests {
     #[test]
     fn settings_round_trip_and_missing_fields_use_defaults() {
         let s = AppSettings {
-            built_in_protections_enabled: false,
+            skip_system_folders: false,
+            skip_app_folders: true,
+            skip_recycle_bin: false,
             performance: ScanPerformance::High,
             appearance: AppearanceMode::Dark,
             diagnostic_logging_enabled: true,
@@ -846,12 +902,33 @@ mod tests {
             serde_json::from_str(r#"{"performance":"low","appearance":"system"}"#).unwrap();
         assert_eq!(partial.performance, ScanPerformance::Low);
         assert_eq!(partial.appearance, AppearanceMode::System);
-        assert!(partial.built_in_protections_enabled);
+        assert!(
+            partial.skip_system_folders && partial.skip_app_folders && partial.skip_recycle_bin
+        );
         assert!(!partial.diagnostic_logging_enabled);
         assert!(partial.custom_excluded_folders.is_empty());
 
         let empty: AppSettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, AppSettings::default());
+    }
+
+    #[test]
+    fn old_protection_switch_migrates_to_all_three() {
+        let off: AppSettings =
+            serde_json::from_str(r#"{"built_in_protections_enabled":false}"#).unwrap();
+        assert!(!off.skip_system_folders && !off.skip_app_folders && !off.skip_recycle_bin);
+        let on: AppSettings =
+            serde_json::from_str(r#"{"built_in_protections_enabled":true}"#).unwrap();
+        assert!(on.skip_system_folders && on.skip_app_folders && on.skip_recycle_bin);
+        // New fields win over the old one; the old one is not written back.
+        let mixed: AppSettings = serde_json::from_str(
+            r#"{"built_in_protections_enabled":false,"skip_app_folders":true}"#,
+        )
+        .unwrap();
+        assert!(!mixed.skip_system_folders && mixed.skip_app_folders && !mixed.skip_recycle_bin);
+        assert!(!serde_json::to_string(&mixed)
+            .unwrap()
+            .contains("built_in_protections_enabled"));
     }
 
     #[test]

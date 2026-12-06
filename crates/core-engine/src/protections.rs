@@ -173,8 +173,7 @@ fn is_absolute_key(key: &[String]) -> bool {
 }
 
 /// The per-volume names of plan 4.1 (folders and files at the top of every volume).
-const PER_VOLUME: [&str; 17] = [
-    "$Recycle.Bin",
+const PER_VOLUME_SYSTEM: [&str; 15] = [
     "System Volume Information",
     "Recovery",
     "Windows.old",
@@ -190,8 +189,52 @@ const PER_VOLUME: [&str; 17] = [
     "swapfile.sys",
     "DumpStack.log",
     "DumpStack.log.tmp",
-    "MSOCache",
 ];
+const PER_VOLUME_APPS: [&str; 1] = ["MSOCache"];
+const PER_VOLUME_RECYCLE: [&str; 1] = ["$Recycle.Bin"];
+
+/// Which built-in categories a scan skips. System = Windows folders and per-volume system
+/// entries; apps = Program Files, ProgramData, per-profile app data and `MSOCache`;
+/// recycle = `$Recycle.Bin`. Cloud roots, ClearVault's data folder and the user's excluded
+/// folders are skipped whatever these say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Skips {
+    pub system: bool,
+    pub apps: bool,
+    pub recycle: bool,
+}
+
+impl Skips {
+    pub const ALL: Skips = Skips {
+        system: true,
+        apps: true,
+        recycle: true,
+    };
+
+    /// The one rule: a category is skipped unless its user switch is off **and** an
+    /// administrator allowed protections to be turned off on this PC (the machine flag).
+    pub fn from_settings(settings: &AppSettings, machine_flag_set: bool) -> Self {
+        let skip = |user_on: bool| user_on || !machine_flag_set;
+        Self {
+            system: skip(settings.skip_system_folders),
+            apps: skip(settings.skip_app_folders),
+            recycle: skip(settings.skip_recycle_bin),
+        }
+    }
+
+    pub fn any(self) -> bool {
+        self.system || self.apps || self.recycle
+    }
+
+    fn names(self) -> impl Iterator<Item = &'static str> {
+        let pick = |on: bool, names: &'static [&'static str]| if on { names } else { &[] };
+        pick(self.system, &PER_VOLUME_SYSTEM)
+            .iter()
+            .chain(pick(self.apps, &PER_VOLUME_APPS))
+            .chain(pick(self.recycle, &PER_VOLUME_RECYCLE))
+            .copied()
+    }
+}
 
 const PROTECTION_OFF_KEY: &str = r"SOFTWARE\Innovizta\ClearVaultCA";
 const PROTECTION_OFF_VALUE: &str = "ProtectionOff";
@@ -207,16 +250,16 @@ fn unresolved(what: &str) -> ProtectionError {
 /// `System32\config`, the per-volume list, Program Files/ProgramData, top-level `Program
 /// Files*` on each volume, per-profile `AppData\Local\Programs` and `WindowsApps`, cloud sync
 /// roots (always), `own_data_dir` (always) and `settings.custom_excluded_folders` (always).
-/// Built-in system/app entries are omitted only when `settings.built_in_protections_enabled`
-/// is false **and** the HKLM `ProtectionOff` flag is set (plan 4.7). Only drive-letter volumes
+/// Each built-in category (see [`Skips`]) is omitted only when its user switch is off **and**
+/// the HKLM `ProtectionOff` flag (an administrator allowed it) is set (plan 4.7). Only drive-letter volumes
 /// get per-volume entries. Any failure to resolve returns `Err`: fail closed, never partial.
 pub fn resolve_protections(
     volumes: &[PathBuf],
     settings: &AppSettings,
     own_data_dir: &Path,
 ) -> Result<ProtectionSet, ProtectionError> {
-    let built_in = settings.built_in_protections_enabled || !protection_flag_set()?;
-    resolve_protections_with(volumes, settings, own_data_dir, built_in)
+    let skips = Skips::from_settings(settings, protection_flag_set()?);
+    resolve_protections_with(volumes, settings, own_data_dir, skips)
 }
 
 /// True when the machine flag `HKLM\SOFTWARE\Innovizta\ClearVaultCA\ProtectionOff` is non-zero.
@@ -227,23 +270,24 @@ fn protection_flag_set() -> Result<bool, ProtectionError> {
     )
 }
 
-/// As [`resolve_protections`] with the decision made: `built_in_enabled == false` leaves out
-/// the system and application entries; cloud roots, `own_data_dir` and custom excluded
-/// folders are always included.
+/// As [`resolve_protections`] with the decision made: a category of `skips` that is false is
+/// left out; cloud roots, `own_data_dir` and custom excluded folders are always included.
 pub fn resolve_protections_with(
     volumes: &[PathBuf],
     settings: &AppSettings,
     own_data_dir: &Path,
-    built_in_enabled: bool,
+    skips: Skips,
 ) -> Result<ProtectionSet, ProtectionError> {
     use platform::known_folders::{get, user_profiles, KnownFolder};
     let mut out: Vec<(PathBuf, ProtectionReason)> = Vec::new();
     let mut seen_volumes: Vec<String> = Vec::new();
     let mut unready_volumes: Vec<String> = Vec::new();
 
-    if built_in_enabled {
+    if skips.system {
+        out.push((get(KnownFolder::Windows)?, ProtectionReason::Protected));
+    }
+    if skips.apps {
         for folder in [
-            KnownFolder::Windows,
             KnownFolder::ProgramFiles,
             KnownFolder::ProgramFilesX86,
             KnownFolder::ProgramData,
@@ -279,6 +323,8 @@ pub fn resolve_protections_with(
             local.join(r"Microsoft\WindowsApps"),
             ProtectionReason::AppData,
         ));
+    }
+    if skips.any() {
         for volume in volumes {
             let (Some(root), Some(key)) = (
                 crate::roots::volume_root_of(volume),
@@ -290,7 +336,7 @@ pub fn resolve_protections_with(
                 continue;
             }
             seen_volumes.push(key.clone());
-            if !volume_entries(&root, &mut out)? {
+            if !volume_entries(&root, skips, &mut out)? {
                 unready_volumes.push(key);
             }
         }
@@ -366,6 +412,7 @@ fn is_not_ready_code(code: i32) -> bool {
 /// fails closed.
 fn volume_entries(
     root: &Path,
+    skips: Skips,
     out: &mut Vec<(PathBuf, ProtectionReason)>,
 ) -> Result<bool, ProtectionError> {
     let is_share = root.to_string_lossy().starts_with(r"\\");
@@ -378,7 +425,7 @@ fn volume_entries(
             return Ok(false)
         }
         Err(e) if is_share && e.raw_os_error() == Some(5) => {
-            for name in PER_VOLUME {
+            for name in skips.names() {
                 out.push((root.join(name), ProtectionReason::Protected));
             }
             return Ok(true);
@@ -389,7 +436,7 @@ fn volume_entries(
             )))
         }
     };
-    for name in PER_VOLUME {
+    for name in skips.names() {
         out.push((root.join(name), ProtectionReason::Protected));
     }
     for entry in listing {
@@ -402,12 +449,12 @@ fn volume_entries(
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_uppercase();
         // A name that sorts as "Program Files" with anything after it ("Program Files (x86)").
-        if name.starts_with("PROGRAM FILES") {
+        if skips.apps && name.starts_with("PROGRAM FILES") {
             out.push((path.clone(), ProtectionReason::Protected));
         }
         // Another Windows install: unreadable or missing probes mean "not one" (an
         // unreadable folder cannot be scanned either).
-        if path.join(r"System32\config").is_dir() {
+        if skips.system && path.join(r"System32\config").is_dir() {
             out.push((path, ProtectionReason::Protected));
         }
     }
@@ -418,6 +465,12 @@ fn volume_entries(
 mod tests {
     use super::*;
     use ProtectionReason::{AppData, Cloud, Protected};
+
+    const NONE: Skips = Skips {
+        system: false,
+        apps: false,
+        recycle: false,
+    };
 
     fn set(entries: &[(&str, ProtectionReason)]) -> ProtectionSet {
         ProtectionSet::from_entries(
@@ -522,7 +575,7 @@ mod tests {
         std::fs::create_dir_all(vol.join("Photos")).unwrap();
         std::fs::create_dir_all(vol.join(r"NotWindows\System32")).unwrap(); // no config
         let mut out = Vec::new();
-        assert!(volume_entries(&vol, &mut out).unwrap());
+        assert!(volume_entries(&vol, Skips::ALL, &mut out).unwrap());
         let s = ProtectionSet::from_entries(out);
         assert_eq!(
             class(&s, &vol.join(r"Win10x\Users\x").to_string_lossy()),
@@ -568,7 +621,7 @@ mod tests {
         let gone = scratch("gone");
         std::fs::remove_dir_all(&gone).unwrap();
         let mut out = Vec::new();
-        assert_eq!(volume_entries(&gone, &mut out), Ok(false));
+        assert_eq!(volume_entries(&gone, Skips::ALL, &mut out), Ok(false));
         assert!(out.is_empty());
     }
 
@@ -586,7 +639,7 @@ mod tests {
             custom_excluded_folders: vec![PathBuf::from(r"D:\Mine")],
             ..AppSettings::default()
         };
-        let s = resolve_protections_with(&[system_drive()], &settings, &own, true).unwrap();
+        let s = resolve_protections_with(&[system_drive()], &settings, &own, Skips::ALL).unwrap();
         let windows =
             platform::known_folders::get(platform::known_folders::KnownFolder::Windows).unwrap();
         let pf = platform::known_folders::get(platform::known_folders::KnownFolder::ProgramFiles)
@@ -607,11 +660,13 @@ mod tests {
     fn protection_off_keeps_cloud_own_and_custom_only() {
         let own = scratch("off");
         let settings = AppSettings {
-            built_in_protections_enabled: false,
+            skip_system_folders: false,
+            skip_app_folders: false,
+            skip_recycle_bin: false,
             custom_excluded_folders: vec![PathBuf::from(r"D:\Mine")],
             ..AppSettings::default()
         };
-        let s = resolve_protections_with(&[system_drive()], &settings, &own, false).unwrap();
+        let s = resolve_protections_with(&[system_drive()], &settings, &own, NONE).unwrap();
         let windows =
             platform::known_folders::get(platform::known_folders::KnownFolder::Windows).unwrap();
         assert_eq!(s.classify(&windows), None);
@@ -624,13 +679,13 @@ mod tests {
     fn relative_inputs_fail_closed() {
         let ok = std::env::temp_dir();
         let bad_own =
-            resolve_protections_with(&[], &AppSettings::default(), Path::new("data"), false);
+            resolve_protections_with(&[], &AppSettings::default(), Path::new("data"), NONE);
         assert!(bad_own.is_err());
         let settings = AppSettings {
             custom_excluded_folders: vec![PathBuf::from("relative")],
             ..AppSettings::default()
         };
-        assert!(resolve_protections_with(&[], &settings, &ok, false).is_err());
+        assert!(resolve_protections_with(&[], &settings, &ok, NONE).is_err());
     }
 
     #[test]
@@ -639,7 +694,7 @@ mod tests {
             &[PathBuf::from(r"\\?\d:\x"), PathBuf::from(r"D:\")],
             &AppSettings::default(),
             &std::env::temp_dir(),
-            false,
+            NONE,
         )
         .unwrap();
         assert!(set.covers_volume(Path::new(r"D:\anything")));
@@ -658,9 +713,13 @@ mod tests {
             .map(|c| format!("{}:\\", c as char))
             .find(|r| !Path::new(r).exists());
         let Some(free) = free else { return };
-        let set =
-            resolve_protections_with(&[PathBuf::from(&free)], &AppSettings::default(), &own, true)
-                .unwrap();
+        let set = resolve_protections_with(
+            &[PathBuf::from(&free)],
+            &AppSettings::default(),
+            &own,
+            Skips::ALL,
+        )
+        .unwrap();
         assert!(set.covers_volume(Path::new(&free)));
         // Another test may have mapped the letter meanwhile; then there is nothing to assert.
         if !Path::new(&free).exists() {
@@ -675,12 +734,85 @@ mod tests {
         let local =
             platform::known_folders::get(platform::known_folders::KnownFolder::LocalAppData)
                 .unwrap();
-        let on = resolve_protections_with(&[], &AppSettings::default(), &own, true).unwrap();
+        let on = resolve_protections_with(&[], &AppSettings::default(), &own, Skips::ALL).unwrap();
         assert_eq!(on.classify(&local.join(r"Temp\a.bin")), Some(AppData));
         assert_eq!(on.classify(&local.join(r"Packages\p\a.bin")), Some(AppData));
         assert_eq!(on.classify(&local.join(r"Notes\a.bin")), None);
-        let off = resolve_protections_with(&[], &AppSettings::default(), &own, false).unwrap();
+        let off = resolve_protections_with(&[], &AppSettings::default(), &own, NONE).unwrap();
         assert_eq!(off.classify(&local.join(r"Temp\a.bin")), None);
         let _ = std::fs::remove_dir_all(&own);
+    }
+
+    fn skips_with(system: bool, apps: bool, recycle: bool) -> Skips {
+        Skips {
+            system,
+            apps,
+            recycle,
+        }
+    }
+
+    #[test]
+    fn categories_are_independent() {
+        let own = scratch("cats");
+        let windows =
+            platform::known_folders::get(platform::known_folders::KnownFolder::Windows).unwrap();
+        let pf = platform::known_folders::get(platform::known_folders::KnownFolder::ProgramFiles)
+            .unwrap();
+        let local =
+            platform::known_folders::get(platform::known_folders::KnownFolder::LocalAppData)
+                .unwrap();
+        let bin = system_drive().join("$Recycle.Bin");
+        let svi = system_drive().join("System Volume Information");
+        let resolve = |s: Skips| {
+            resolve_protections_with(&[system_drive()], &AppSettings::default(), &own, s).unwrap()
+        };
+        // Recycle off drops only $Recycle.Bin.
+        let s = resolve(skips_with(true, true, false));
+        assert_eq!(s.classify(&bin), None);
+        assert_eq!(s.classify(&windows), Some(Protected));
+        assert_eq!(s.classify(&svi), Some(Protected));
+        assert_eq!(s.classify(&pf), Some(Protected));
+        // System off drops Windows and per-volume system entries, not apps or the bin.
+        let s = resolve(skips_with(false, true, true));
+        assert_eq!(s.classify(&windows), None);
+        assert_eq!(s.classify(&svi), None);
+        assert_eq!(s.classify(&bin), Some(Protected));
+        assert_eq!(s.classify(&pf), Some(Protected));
+        assert_eq!(s.classify(&local.join("Temp")), Some(AppData));
+        // Apps off drops Program Files, temp and MSOCache, not system or the bin.
+        let s = resolve(skips_with(true, false, true));
+        assert_eq!(s.classify(&pf), None);
+        assert_eq!(s.classify(&local.join("Temp")), None);
+        assert_eq!(s.classify(&system_drive().join("MSOCache")), None);
+        assert_eq!(s.classify(&windows), Some(Protected));
+        assert_eq!(s.classify(&bin), Some(Protected));
+        // The own data folder is always skipped.
+        assert_eq!(resolve(NONE).classify(&own), Some(Protected));
+        let _ = std::fs::remove_dir_all(&own);
+    }
+
+    #[test]
+    fn user_switches_only_count_with_the_machine_flag() {
+        let off = AppSettings {
+            skip_system_folders: false,
+            skip_app_folders: false,
+            skip_recycle_bin: false,
+            ..AppSettings::default()
+        };
+        // Flag not set: everything is skipped whatever the switches say.
+        assert_eq!(Skips::from_settings(&off, false), Skips::ALL);
+        assert_eq!(
+            Skips::from_settings(&AppSettings::default(), true),
+            Skips::ALL
+        );
+        assert_eq!(Skips::from_settings(&off, true), NONE);
+        let mixed = AppSettings {
+            skip_recycle_bin: false,
+            ..AppSettings::default()
+        };
+        assert_eq!(
+            Skips::from_settings(&mixed, true),
+            skips_with(true, true, false)
+        );
     }
 }

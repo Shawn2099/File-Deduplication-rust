@@ -170,7 +170,7 @@ pub fn protections_for_paths(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protections::{resolve_protections_with, ProtectionReason};
+    use crate::protections::{resolve_protections_with, ProtectionReason, Skips};
     use crate::roots::ResolvedRoot;
     use std::cell::RefCell;
 
@@ -362,12 +362,13 @@ mod tests {
         let real_volume = volume_root_of(&dir).unwrap();
 
         // Typed volumes only (the old behaviour) misses the real volume's entries.
-        let typed_only = resolve_protections_with(&[subst.root()], &settings, &own, true).unwrap();
+        let typed_only =
+            resolve_protections_with(&[subst.root()], &settings, &own, Skips::ALL).unwrap();
         assert!(!typed_only.covers_volume(&real_volume));
 
         let prepared = prepare_scan_with(
             &typed,
-            &|volumes| resolve_protections_with(volumes, &settings, &own, true),
+            &|volumes| resolve_protections_with(volumes, &settings, &own, Skips::ALL),
             &|t, p| resolve_roots(t, p),
         )
         .unwrap();

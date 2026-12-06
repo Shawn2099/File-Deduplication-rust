@@ -420,7 +420,7 @@ mod settings_file_tests {
         let (s, recovered) = load_settings_from(&file);
         assert!(!recovered);
         assert_eq!(s.performance, ScanPerformance::High);
-        assert!(s.built_in_protections_enabled);
+        assert!(s.skip_system_folders && s.skip_app_folders && s.skip_recycle_bin);
     }
 
     #[test]
