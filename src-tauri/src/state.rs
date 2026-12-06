@@ -3,7 +3,7 @@
 
 use crate::error::{IpcError, MSG_INTERNAL, MSG_SAVE_SETTINGS_FAILED};
 use domain::{
-    AppSettings, DuplicateScanner, LicenseProvider, ReportExporter, ScanResult, ScanStage,
+    AppSettings, DuplicateScanner, LicenseProvider, ReportExporter, ScanFailureReason, ScanStage,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -29,6 +29,10 @@ pub struct ScanStatus {
     pub elapsed_ms: u64,
     pub error: Option<String>,
     pub has_duplicates: bool,
+    /// Why a failed scan failed; `null` otherwise.
+    pub reason_code: Option<ScanFailureReason>,
+    /// Files or folders the engine could not read during the scan.
+    pub skipped_count: u64,
 }
 
 #[derive(Default)]
@@ -36,7 +40,6 @@ pub struct ScanSlot {
     pub status: ScanStatus,
     pub started: Option<Instant>,
     pub cancel: Option<Arc<AtomicBool>>,
-    pub result: Option<ScanResult>,
     /// Bumped for every scan so a stale worker can never overwrite a newer scan's state.
     pub generation: u64,
 }
@@ -53,11 +56,14 @@ impl Shared {
 
 /// The app data folder, created if needed.
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, IpcError> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| IpcError::internal(e.to_string()))?;
-    std::fs::create_dir_all(&dir).map_err(|_| IpcError::internal(MSG_INTERNAL))?;
+    let dir = app.path().app_data_dir().map_err(|e| {
+        eprintln!("app data folder unavailable: {e}");
+        IpcError::internal(MSG_INTERNAL)
+    })?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        eprintln!("could not create the app data folder: {e}");
+        IpcError::internal(MSG_INTERNAL)
+    })?;
     Ok(dir)
 }
 
@@ -158,14 +164,94 @@ pub fn write_atomic(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     result
 }
 
+/// The prototype's `last_scan.json`; only read once, to import it into the snapshot store.
 pub fn last_scan_file(app: &AppHandle) -> Result<PathBuf, IpcError> {
     Ok(data_dir(app)?.join("last_scan.json"))
 }
 
-pub fn load_saved(app: &AppHandle) -> Option<ScanResult> {
-    let file = last_scan_file(app).ok()?;
-    let text = std::fs::read_to_string(file).ok()?;
-    serde_json::from_str(&text).ok()
+// ---------------------------------------------------------------------------
+// Scan-in-progress marker
+// ---------------------------------------------------------------------------
+
+/// Written when a scan starts and removed when it ends in any way. If it is still there at
+/// launch, the previous run died mid-scan.
+pub const SCAN_MARKER_NAME: &str = "scan_in_progress";
+
+static INTERRUPTED_PREVIOUS: AtomicBool = AtomicBool::new(false);
+
+/// True once if the previous run was interrupted mid-scan, then false again.
+pub fn take_interrupted_previous() -> bool {
+    INTERRUPTED_PREVIOUS.swap(false, Ordering::SeqCst)
+}
+
+/// Writes the marker atomically: start time (unix seconds) and the roots being scanned.
+pub fn write_scan_marker(dir: &Path, roots: &[PathBuf]) -> std::io::Result<()> {
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let body = serde_json::json!({
+        "started_unix": started,
+        "roots": roots.iter().map(|r| r.to_string_lossy()).collect::<Vec<_>>(),
+    });
+    write_atomic(&dir.join(SCAN_MARKER_NAME), body.to_string().as_bytes())
+}
+
+/// Removes the marker; a missing marker is fine.
+pub fn remove_scan_marker(dir: &Path) {
+    if let Err(e) = std::fs::remove_file(dir.join(SCAN_MARKER_NAME)) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            eprintln!("could not remove the scan marker: {e}");
+        }
+    }
+}
+
+/// Launch check: true (and the marker deleted) if a marker was left behind. The previous
+/// snapshot is not touched, because a scan only replaces it after it completed.
+pub fn consume_scan_marker(dir: &Path) -> bool {
+    let marker = dir.join(SCAN_MARKER_NAME);
+    let found = marker.exists();
+    if found {
+        remove_scan_marker(dir);
+    }
+    // A leftover temp file from an interrupted marker write is also stale.
+    let _ = std::fs::remove_file(dir.join(format!("{SCAN_MARKER_NAME}.tmp")));
+    found
+}
+
+/// How long exit waits for a cancelled scan to stop.
+pub const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Called before the process ends: asks a running scan to stop, waits up to `grace` for its
+/// worker to publish a terminal state, then removes the marker so the next launch does not
+/// report a false interruption. Blocking; call it off the UI thread where possible.
+pub fn shutdown_scan(app: &AppHandle, grace: std::time::Duration) {
+    let shared = app.state::<Shared>();
+    {
+        let slot = shared.lock();
+        if slot.status.state != "running" {
+            return;
+        }
+        if let Some(flag) = &slot.cancel {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+    let deadline = Instant::now() + grace;
+    while shared.lock().status.state == "running" && Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    if let Ok(dir) = data_dir(app) {
+        remove_scan_marker(&dir);
+    }
+}
+
+/// Called once from setup: records whether the previous run was interrupted.
+pub fn detect_interrupted_previous(app: &AppHandle) {
+    if let Ok(dir) = data_dir(app) {
+        if consume_scan_marker(&dir) {
+            INTERRUPTED_PREVIOUS.store(true, Ordering::SeqCst);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -252,5 +338,27 @@ mod settings_file_tests {
         assert!(!recovered);
         assert_eq!(s.performance, ScanPerformance::High);
         assert!(s.built_in_protections_enabled);
+    }
+
+    #[test]
+    fn marker_is_consumed_once_and_removed_on_end() {
+        let dir = scratch("marker");
+        assert!(!consume_scan_marker(&dir));
+        write_scan_marker(&dir, &[PathBuf::from(r"D:\Work")]).unwrap();
+        let text = std::fs::read_to_string(dir.join(SCAN_MARKER_NAME)).unwrap();
+        assert!(
+            text.contains("started_unix") && text.contains("Work"),
+            "{text}"
+        );
+        assert!(!dir.join("scan_in_progress.tmp").exists());
+        // A normal end removes it, so the next launch sees nothing.
+        remove_scan_marker(&dir);
+        assert!(!consume_scan_marker(&dir));
+        // A crash leaves it: the next launch sees it once and deletes it.
+        write_scan_marker(&dir, &[]).unwrap();
+        assert!(consume_scan_marker(&dir));
+        assert!(!dir.join(SCAN_MARKER_NAME).exists());
+        assert!(!consume_scan_marker(&dir));
+        remove_scan_marker(&dir); // removing a missing marker is harmless
     }
 }

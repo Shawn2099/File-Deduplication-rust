@@ -3,11 +3,29 @@
 use crate::error::{ErrorCode, IpcError, IpcResult};
 use crate::state::{data_dir, last_scan_file};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use storage::{LegacyImport, OpenOutcome, Store};
 use tauri::{AppHandle, Manager};
 
 pub const DB_FILE_NAME: &str = "snapshot.sqlite3";
+
+/// Set at startup when a corrupt snapshot database was set aside; read once by `get_app_state`.
+static SNAPSHOT_RECOVERED: AtomicBool = AtomicBool::new(false);
+
+/// True once after the snapshot database was found corrupt and replaced, then false again.
+pub fn take_snapshot_recovered() -> bool {
+    SNAPSHOT_RECOVERED.swap(false, Ordering::SeqCst)
+}
+
+/// Set at startup when the database could not be opened and results live in memory only.
+/// Not one-shot: the UI shows a persistent warning while it is true.
+static PERSISTENCE_UNAVAILABLE: AtomicBool = AtomicBool::new(false);
+
+/// True when scan results cannot be saved to disk in this session.
+pub fn persistence_unavailable() -> bool {
+    PERSISTENCE_UNAVAILABLE.load(Ordering::SeqCst)
+}
 
 pub struct StoreHandle(pub Mutex<Store>);
 
@@ -28,22 +46,37 @@ impl StoreHandle {
 /// is empty, and manages the handle. If the file cannot be used at all the app still starts
 /// with an in-memory store (no persistence) rather than failing to launch.
 pub fn init(app: &AppHandle) -> Result<(), IpcError> {
-    let store = match data_dir(app).and_then(|dir| {
-        Store::open(&dir.join(DB_FILE_NAME)).map_err(|e| IpcError::internal(e.to_string()))
-    }) {
-        Ok(store) => store,
-        Err(e) => {
-            eprintln!("snapshot store unavailable, using memory only: {e}");
-            Store::open_in_memory().map_err(|e| IpcError::internal(e.to_string()))?
+    let opened = data_dir(app).and_then(|dir| {
+        Store::open(&dir.join(DB_FILE_NAME)).map_err(|e| {
+            eprintln!("snapshot store open failed: {e}");
+            IpcError::from_code(ErrorCode::Internal)
+        })
+    });
+    let store = match opened {
+        Ok(mut store) => {
+            // The prototype's last_scan.json is only imported into a real, persistent store.
+            if let Ok(legacy) = last_scan_file(app) {
+                match store.import_legacy_json(&legacy) {
+                    Ok(LegacyImport::Imported) => {
+                        eprintln!("imported previous scan from last_scan.json")
+                    }
+                    Ok(_) => {}
+                    Err(e) => eprintln!("legacy scan import failed: {e}"),
+                }
+            }
+            store
+        }
+        Err(_) => {
+            eprintln!("snapshot store unavailable, using memory only");
+            PERSISTENCE_UNAVAILABLE.store(true, Ordering::SeqCst);
+            Store::open_in_memory().map_err(|e| {
+                eprintln!("in-memory snapshot store failed: {e}");
+                IpcError::from_code(ErrorCode::Internal)
+            })?
         }
     };
-    let mut store = store;
-    if let Ok(legacy) = last_scan_file(app) {
-        match store.import_legacy_json(&legacy) {
-            Ok(LegacyImport::Imported) => eprintln!("imported previous scan from last_scan.json"),
-            Ok(_) => {}
-            Err(e) => eprintln!("legacy scan import failed: {e}"),
-        }
+    if store.open_outcome() == OpenOutcome::RecoveredFromCorruption {
+        SNAPSHOT_RECOVERED.store(true, Ordering::SeqCst);
     }
     app.manage(StoreHandle(Mutex::new(store)));
     Ok(())
@@ -57,6 +90,28 @@ pub fn file_path(app: &AppHandle, id: u64) -> IpcResult<PathBuf> {
     match found {
         Ok(Some(path)) => Ok(path),
         Ok(None) => Err(ErrorCode::Missing.into()),
-        Err(e) => Err(IpcError::internal(e.to_string())),
+        Err(e) => {
+            eprintln!("file path lookup failed: {e}");
+            Err(IpcError::from_code(ErrorCode::Internal))
+        }
     }
+}
+
+/// Runs `work` against the store on the blocking pool (SQLite calls never run on the async
+/// executor). Storage errors are logged and reported as a friendly internal error.
+pub async fn with_store<T, F>(app: AppHandle, work: F) -> IpcResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&Store) -> Result<T, storage::StorageError> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(move || {
+        let handle = app.state::<StoreHandle>();
+        let store = handle.lock();
+        work(&store).map_err(|e| {
+            eprintln!("snapshot query failed: {e}");
+            IpcError::from_code(ErrorCode::Internal)
+        })
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
 }

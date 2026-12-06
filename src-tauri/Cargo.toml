@@ -23,3 +23,6 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 ed25519-dalek = "3"
+
+[dev-dependencies]
+testkit = { path = "../crates/testkit" }

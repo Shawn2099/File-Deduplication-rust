@@ -23,6 +23,7 @@ pub enum ErrorCode {
     ExportFailed,
     TrialExhausted,
     LicenceInvalid,
+    AccessDenied,
 }
 
 pub const MSG_INTERNAL: &str = "Something went wrong. Please try again.";
@@ -45,6 +46,8 @@ pub const MSG_EXPORT_FAILED: &str =
 pub const MSG_TRIAL_EXHAUSTED: &str =
     "Your free trial has ended. Activate ClearVault CA to continue.";
 pub const MSG_LICENCE_INVALID: &str = "This licence could not be verified.";
+
+pub const MSG_ACCESS_DENIED: &str = "ClearVault CA does not have permission to open this file.";
 
 pub const MSG_SCAN_FAILED: &str =
     "The scan could not be completed. Please check the selected locations and try again.";
@@ -74,6 +77,7 @@ impl ErrorCode {
             Self::ExportFailed => MSG_EXPORT_FAILED,
             Self::TrialExhausted => MSG_TRIAL_EXHAUSTED,
             Self::LicenceInvalid => MSG_LICENCE_INVALID,
+            Self::AccessDenied => MSG_ACCESS_DENIED,
         }
     }
 }
@@ -128,7 +132,7 @@ impl std::error::Error for IpcError {}
 mod tests {
     use super::*;
 
-    const ALL: [(ErrorCode, &str); 14] = [
+    const ALL: [(ErrorCode, &str); 15] = [
         (ErrorCode::Internal, "internal"),
         (ErrorCode::NotImplemented, "not_implemented"),
         (ErrorCode::InvalidInput, "invalid_input"),
@@ -143,6 +147,7 @@ mod tests {
         (ErrorCode::ExportFailed, "export_failed"),
         (ErrorCode::TrialExhausted, "trial_exhausted"),
         (ErrorCode::LicenceInvalid, "licence_invalid"),
+        (ErrorCode::AccessDenied, "access_denied"),
     ];
 
     #[test]

@@ -21,7 +21,8 @@ pub use error::StorageError;
 pub use query::MAX_PAGE;
 
 use domain::{
-    group_totals, FilterOptions, GroupPage, GroupQuery, ResultSummary, ScanResult, SkippedSummary,
+    group_totals, DuplicateFile, DuplicateGroup, FilterOptions, GroupPage, GroupQuery,
+    ResultSummary, ScanResult, SkippedSummary,
 };
 use paths::{clamp_i64, drive_of, fold, path_string};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -174,7 +175,7 @@ impl Store {
         };
         Ok(FilterOptions {
             extensions: column(
-                "SELECT DISTINCT ext_lower FROM grp WHERE ext_lower <> '' ORDER BY ext_lower",
+                "SELECT DISTINCT ext_lower FROM file WHERE ext_lower <> '' ORDER BY ext_lower",
             )?,
             drives: column("SELECT DISTINCT drive FROM file WHERE drive <> '' ORDER BY drive")?,
         })
@@ -184,6 +185,101 @@ impl Store {
     /// previous results read the same snapshot).
     pub fn query_groups(&self, query: &GroupQuery) -> Result<GroupPage, StorageError> {
         query::query_groups(&self.conn, query)
+    }
+
+    /// Rebuilds the stored scan as a `ScanResult` (for reports): groups in stored order with
+    /// their files, totals recomputed from the groups exactly as when the snapshot was
+    /// written. `None` when there is no snapshot.
+    pub fn load_scan_result(&self) -> Result<Option<ScanResult>, StorageError> {
+        let head = self
+            .conn
+            .query_row(
+                "SELECT scan_id, completed_at_utc, roots_json, total_files_scanned, \
+                 trial_limited FROM scan WHERE id = 1",
+                [],
+                |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, bool>(4)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((scan_id, completed_at_utc, roots, files_scanned, trial_limited)) = head else {
+            return Ok(None);
+        };
+        let roots: Vec<String> = serde_json::from_str(&roots)?;
+
+        let mut groups: Vec<DuplicateGroup> = Vec::new();
+        let mut group_stmt = self
+            .conn
+            .prepare("SELECT id, group_id, size_bytes FROM grp ORDER BY id")?;
+        let mut file_stmt = self.conn.prepare(
+            "SELECT group_id, file_name, path, modified FROM file ORDER BY group_id, id",
+        )?;
+        let mut index: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
+        let rows = group_stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (row_id, id, size) = row?;
+            index.insert(row_id, groups.len());
+            groups.push(DuplicateGroup {
+                id,
+                file_name: String::new(),
+                file_size_bytes: size.max(0) as u64,
+                extra_copies_bytes: 0,
+                files: Vec::new(),
+            });
+        }
+        let rows = file_stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, Option<i64>>(3)?,
+            ))
+        })?;
+        for row in rows {
+            let (gid, file_name, path, modified) = row?;
+            let Some(&i) = index.get(&gid) else { continue };
+            let size = groups[i].file_size_bytes;
+            groups[i].files.push(DuplicateFile {
+                extension: Path::new(&file_name)
+                    .extension()
+                    .map(|e| e.to_string_lossy().to_lowercase())
+                    .unwrap_or_default(),
+                path: PathBuf::from(path),
+                file_name,
+                size_bytes: size,
+                modified_timestamp: modified,
+            });
+        }
+        // Same derivation as the engine (`DuplicateGroup::new`): the stored order is already
+        // path A-Z, so the display name and extra bytes come out identical.
+        let groups: Vec<DuplicateGroup> = groups
+            .into_iter()
+            .map(|g| DuplicateGroup::new(g.id, g.file_size_bytes, g.files))
+            .collect();
+        let totals = group_totals(&groups);
+        Ok(Some(ScanResult {
+            scan_id,
+            completed_at_utc,
+            scanned_roots: roots.into_iter().map(PathBuf::from).collect(),
+            total_files_scanned: files_scanned.max(0) as u64,
+            total_groups: totals.total_groups,
+            extra_copies: totals.extra_copies,
+            extra_copies_bytes: totals.extra_copies_bytes,
+            trial_limited,
+            groups,
+        }))
     }
 
     /// The stored path of a file row, or `None` if the id is not in the current snapshot.
@@ -249,17 +345,14 @@ impl Store {
         {
             let mut ins_group = tx.prepare(
                 "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, \
-                 extra_bytes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                 extra_bytes, group_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
             let mut ins_file = tx.prepare(
-                "INSERT INTO file (group_id, file_name, path, path_lower, drive) \
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO file (group_id, file_name, path, path_lower, drive, modified, ext_lower) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
             for (n, g) in result.groups.iter().enumerate() {
-                let ext = Path::new(&g.file_name)
-                    .extension()
-                    .map(|e| fold(&e.to_string_lossy()))
-                    .unwrap_or_default();
+                let ext = ext_of(&g.file_name);
                 ins_group.execute(params![
                     g.file_name,
                     fold(&g.file_name),
@@ -267,6 +360,7 @@ impl Store {
                     clamp_i64(g.file_size_bytes),
                     g.files.len() as i64,
                     clamp_i64(g.file_size_bytes.saturating_mul(g.extra_copies())),
+                    g.id,
                 ])?;
                 let gid = tx.last_insert_rowid();
                 for f in &g.files {
@@ -277,6 +371,8 @@ impl Store {
                         path,
                         fold(&path),
                         drive_of(&path),
+                        f.modified_timestamp,
+                        ext_of(&f.file_name),
                     ])?;
                 }
                 after_group(n)?;
@@ -312,6 +408,14 @@ impl Store {
             }
         }
     }
+}
+
+/// Lower-cased extension of a file name, without the dot; empty when there is none.
+fn ext_of(file_name: &str) -> String {
+    Path::new(file_name)
+        .extension()
+        .map(|e| fold(&e.to_string_lossy()))
+        .unwrap_or_default()
 }
 
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {

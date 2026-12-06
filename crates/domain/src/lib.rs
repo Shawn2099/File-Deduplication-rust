@@ -144,9 +144,25 @@ pub enum LaunchScreen {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AppState {
-    pub licence: LicenseState,
+    /// Added with licensing in Phase 7; absent from the JSON until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub licence: Option<LicenseState>,
     pub has_previous_scan: bool,
     pub scan_running: bool,
+    /// The previous run ended mid-scan (crash, power loss). One-shot: true on the first
+    /// `get_app_state` after launch only.
+    #[serde(default)]
+    pub interrupted_previous: bool,
+    /// A corrupt settings file was replaced by defaults. One-shot.
+    #[serde(default)]
+    pub settings_recovered: bool,
+    /// A corrupt snapshot database was set aside and the previous results are gone. One-shot.
+    #[serde(default)]
+    pub snapshot_recovered: bool,
+    /// The snapshot database could not be opened, so scan results are kept in memory only
+    /// and lost on exit. Not one-shot: true for the whole session.
+    #[serde(default)]
+    pub persistence_unavailable: bool,
     pub launch_screen: LaunchScreen,
 }
 
@@ -522,9 +538,35 @@ pub enum ReportFormat {
 // Service traits
 // ---------------------------------------------------------------------------
 
+/// A finished scan plus what the engine reported about files it could not read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScanOutput {
+    pub result: ScanResult,
+    /// Files or folders the engine skipped (locked, unreadable, ...): warnings plus errors.
+    pub skipped_count: u64,
+    /// The first few engine messages, for the log only. They can contain paths and OS text,
+    /// so they are never shown to the user.
+    pub skipped_messages: Vec<String>,
+}
+
 /// Decoupled duplicate scanning engine contract.
 pub trait DuplicateScanner: Send + Sync {
     fn list_drives(&self) -> DomainResult<Vec<DriveInfo>>;
+
+    /// Like [`DuplicateScanner::scan`], also reporting skipped files. Engines that do not
+    /// track them can rely on this default (nothing skipped).
+    fn scan_detailed(
+        &self,
+        config: &ScanConfig,
+        cancel_flag: Arc<AtomicBool>,
+        on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
+    ) -> DomainResult<ScanOutput> {
+        Ok(ScanOutput {
+            result: self.scan(config, cancel_flag, on_progress)?,
+            skipped_count: 0,
+            skipped_messages: Vec::new(),
+        })
+    }
 
     fn scan(
         &self,

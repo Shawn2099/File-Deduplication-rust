@@ -60,9 +60,11 @@
         <div class="flex flex-col min-w-0 flex-1">
           <span class="font-label text-label-lg text-light-on-surface truncate">${esc(name)}</span>
           <span class="font-mono text-mono-sm text-light-on-surface-variant truncate" title="${esc(path)}">${esc(path)}</span>
+          <span class="loc-msg hidden font-body text-body-sm text-light-error" role="status"></span>
         </div>
       </div>
       <div class="flex items-center gap-gutter-sm shrink-0">
+        <span class="loc-badge hidden px-2.5 py-0.5 rounded font-label text-label-sm whitespace-nowrap"></span>
         <span class="overlap-badge hidden px-2.5 py-0.5 rounded bg-light-surface-variant text-light-primary font-label text-label-sm whitespace-nowrap">Covered by drive</span>
         <button type="button" onclick="removeCustomFolder(this)" aria-label="Remove ${esc(name)}" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error-container hover:text-light-error transition-colors duration-state-change">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
@@ -71,10 +73,73 @@
     list.appendChild(row);
   }
 
+  // ---- Location checks (check_locations) ----------------------------------------------------
+
+  const BAD = ["missing", "unreadable", "invalid"];
+  const BADGE = {
+    base: "loc-badge px-2.5 py-0.5 rounded font-label text-label-sm whitespace-nowrap",
+    error: "bg-light-error-container text-light-on-error-container",
+    info: "bg-light-surface-variant text-light-primary",
+    warn: "bg-amber-50 border border-amber-200 text-amber-700",
+  };
+  const BAD_LABEL = { missing: "Not found", unreadable: "Can't be opened", invalid: "Not valid" };
+  const customRows = () => [...document.querySelectorAll(".custom-folder-item")];
+  let checkSeq = 0;
+
+  function applyCheck(row, c) {
+    const badge = row.querySelector(".loc-badge");
+    const msg = row.querySelector(".loc-msg");
+    row.dataset.status = c ? c.status : "";
+    let text = "", tone = "", note = "";
+    if (c && BAD.includes(c.status)) { text = BAD_LABEL[c.status]; tone = "error"; note = c.message; }
+    else if (c && c.status === "nested_in") { text = `Inside ${c.nested_in || "another location"}`; tone = "info"; }
+    else if (c && c.status !== "ok") { text = "Notice"; tone = "warn"; note = c.message; } // statuses added later (protected, cloud): shown, not blocking
+    badge.textContent = text;
+    badge.className = `${BADGE.base} ${BADGE[tone] || ""} ${text ? "" : "hidden"}`;
+    msg.textContent = note || "";
+    msg.classList.toggle("hidden", !note);
+    msg.classList.toggle("text-light-error", !!c && BAD.includes(c.status));
+    msg.classList.toggle("text-light-on-surface-variant", !c || !BAD.includes(c.status));
+  }
+
+  // Checks every added folder together (nesting depends on the others). Resolves null when the
+  // check failed or a newer check replaced this one; start_scan validates again in any case.
+  async function checkAll() {
+    const mine = ++checkSeq;
+    const rows = customRows();
+    if (!rows.length) return [];
+    let results = [];
+    try {
+      for (let i = 0; i < rows.length; i += 64) {
+        results = results.concat(await cv.invoke("check_locations", { paths: rows.slice(i, i + 64).map((r) => r.dataset.path) }));
+      }
+    } catch (_) {
+      return null;
+    }
+    if (mine !== checkSeq) return null;
+    const byPath = new Map(results.map((c) => [String(c.path).toLowerCase(), c]));
+    rows.forEach((r, i) => applyCheck(r, results.length === rows.length ? results[i] : byPath.get(r.dataset.path.toLowerCase())));
+    return results;
+  }
+
   window.browseAndAddFolder = async function () {
-    const paths = await cv.invoke("pick_folders");
+    let paths = [];
+    try {
+      paths = await cv.invoke("pick_folders");
+    } catch (e) {
+      setError(String(e));
+      return;
+    }
     paths.forEach(addFolderRow);
     updateSummary();
+    checkAll();
+  };
+
+  const originalRemove = window.removeCustomFolder;
+  window.removeCustomFolder = function (btn) {
+    originalRemove(btn);
+    setError("");
+    checkAll();
   };
 
   // Persistent, visible error line above the Start Scan button.
@@ -95,23 +160,38 @@
     const drives = [...document.querySelectorAll(".drive-checkbox:checked")];
     const letters = drives.map((cb) => cb.dataset.drive);
     const roots = drives.map((cb) => cb.dataset.root);
-    document.querySelectorAll(".custom-folder-item").forEach((i) => {
-      if (!letters.includes(i.dataset.path.slice(0, 2).toUpperCase())) roots.push(i.dataset.path);
-    });
-    if (!roots.length) return;
+    const folderRows = customRows().filter((i) => !letters.includes(i.dataset.path.slice(0, 2).toUpperCase()));
+    if (!roots.length && !folderRows.length) return setError("Select at least one drive or folder.");
     starting = true;
     setError("");
-    label.textContent = "Starting…";
+    label.textContent = "Checking locations…";
     startBtn.classList.add("opacity-50", "pointer-events-none");
     startBtn.setAttribute("aria-disabled", "true");
-    try {
-      await cv.invoke("start_scan", { roots });
-      location.href = "scan_progress.html";
-    } catch (err) {
+    const reset = () => {
       starting = false;
       label.textContent = labelText;
       startBtn.classList.remove("opacity-50", "pointer-events-none");
       startBtn.removeAttribute("aria-disabled");
+    };
+    // Re-check right before starting: a folder may have disappeared since it was added.
+    await checkAll();
+    const bad = folderRows.filter((r) => BAD.includes(r.dataset.status));
+    if (bad.length) {
+      reset();
+      setError(bad.length === 1
+        ? "One of your folders cannot be scanned. Remove it or choose another folder."
+        : `${bad.length} of your folders cannot be scanned. Remove them or choose other folders.`);
+      bad[0].scrollIntoView({ block: "center" });
+      return;
+    }
+    folderRows.forEach((r) => roots.push(r.dataset.path));
+    label.textContent = "Starting…";
+    try {
+      await cv.invoke("start_scan", { roots });
+      location.href = "scan_progress.html";
+    } catch (err) {
+      reset();
+      // no_locations, folder_not_accessible, scan_running, previous_scan_stopping: the message is already friendly.
       setError(String(err));
     }
   });

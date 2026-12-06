@@ -55,7 +55,10 @@ fn where_clause(q: &GroupQuery) -> (String, Vec<Value>) {
         .map(|e| fold(e.trim().trim_start_matches('.')))
         .collect();
     if !exts.is_empty() {
-        clauses.push(format!("ext_lower IN ({})", placeholders(exts.len())));
+        clauses.push(format!(
+            "EXISTS (SELECT 1 FROM file f WHERE f.group_id = grp.id AND f.ext_lower IN ({}))",
+            placeholders(exts.len())
+        ));
         params.extend(exts.into_iter().map(Value::Text));
     }
 

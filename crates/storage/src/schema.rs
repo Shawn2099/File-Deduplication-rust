@@ -50,7 +50,29 @@ CREATE INDEX idx_file_group_drive ON file (group_id, drive);
 CREATE INDEX idx_file_drive      ON file (drive);
 ";
 
-pub(crate) const MIGRATIONS: &[&str] = &[V1];
+/// Version 2: keep what is needed to rebuild a `ScanResult` exactly (group id, file modified
+/// time) so reports built from the snapshot match what the scan produced.
+const V2: &str = "
+ALTER TABLE grp ADD COLUMN group_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE file ADD COLUMN modified INTEGER;
+";
+
+/// Version 3: a per-file lower-case extension, so the extension filter matches any file in a
+/// group (a group named `a.jpg` also holds `b.jpeg`). Existing rows are backfilled from the
+/// stored file name (SQLite `lower()` is ASCII-only, which covers real extensions; new rows
+/// are folded in Rust). `rtrim(name, <name without dots>)` keeps everything up to the last
+/// dot; a name with no dot, or only a leading one (`.bashrc`), has no extension.
+const V3: &str = "
+ALTER TABLE file ADD COLUMN ext_lower TEXT NOT NULL DEFAULT '';
+UPDATE file SET ext_lower = CASE
+    WHEN instr(file_name, '.') = 0 THEN ''
+    WHEN length(rtrim(file_name, replace(file_name, '.', ''))) = 1 THEN ''
+    ELSE lower(substr(file_name, length(rtrim(file_name, replace(file_name, '.', ''))) + 1))
+END;
+CREATE INDEX idx_file_group_ext ON file (group_id, ext_lower);
+";
+
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3];
 
 /// Applies every migration newer than the database's `user_version`, each in its own
 /// transaction together with the version bump.

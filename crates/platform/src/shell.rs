@@ -1,5 +1,5 @@
 //! Explorer integration: reveal a file with `SHParseDisplayName` + `SHOpenFolderAndSelectItems`
-//! (falling back to opening the parent folder) and open a file with `ShellExecuteW("open")`;
+//! (falling back to opening the parent folder) and open a file with `ShellExecuteExW("open")`;
 //! long paths go through `\\?\` (WP1.D, plan section 4.6).
 //!
 //! Both calls run on a short-lived thread with COM initialised (apartment threaded), so they are
@@ -10,11 +10,15 @@ use std::fmt;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::GetLastError;
 use windows::Win32::System::Com::{
     CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
 };
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-use windows::Win32::UI::Shell::{SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteW};
+use windows::Win32::UI::Shell::{
+    SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteExW, SEE_MASK_FLAG_NO_UI,
+    SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 /// Extensions that run code, install software or load code: the user must confirm first.
@@ -54,6 +58,75 @@ const RISKY_EXTENSIONS: &[&str] = &[
     "docm",
     "xlsm",
     "pptm",
+    "dotm",
+    "xlam",
+    "xltm",
+    "ppam",
+    "potm",
+    "ppsm",
+    "sldm",
+    "xlsb",
+    "xll",
+    "py",
+    "pyw",
+    "pyz",
+    "pyzw",
+    "ps1xml",
+    "ps2",
+    "ps2xml",
+    "psc1",
+    "psc2",
+    "psm1",
+    "psd1",
+    "sct",
+    "wsc",
+    "ws",
+    "gadget",
+    "application",
+    "jnlp",
+    "appref-ms",
+    "settingcontent-ms",
+    "diagcab",
+    "ocx",
+    "iso",
+    "img",
+    "vhd",
+    "vhdx",
+    "dot",
+    "xlt",
+    "xla",
+    "xlm",
+    "ppa",
+    "wll",
+    "ade",
+    "adp",
+    "mde",
+    "bas",
+    "vb",
+    "mst",
+    "msu",
+    "shs",
+    "shb",
+    "theme",
+    "themepack",
+    "library-ms",
+    "search-ms",
+    "iqy",
+    "xbap",
+    "xnk",
+    "ins",
+    "isp",
+    "job",
+    "rgs",
+    "vsmacros",
+    "drv",
+    "appinstaller",
+    "msh",
+    "msh1",
+    "msh2",
+    "mshxml",
+    "msh1xml",
+    "msh2xml",
 ];
 
 const MAX_PATH: usize = 260;
@@ -88,13 +161,16 @@ fn file_name(path: &Path) -> &OsStr {
     path.file_name().unwrap_or_default()
 }
 
-/// True when the path ends in `.` or a space. Windows strips those, so `foo.exe.` would still
-/// launch `foo.exe`; such paths are refused outright and can never be confirmed.
+/// True when the path ends in `.` or a space, or when the file name contains `:`.
+/// Windows strips trailing dots and spaces, so `foo.exe.` would still launch `foo.exe`, and
+/// `name:stream` addresses an NTFS alternate data stream; such paths are refused outright and
+/// can never be confirmed.
 pub fn is_blocked(path: &Path) -> bool {
-    matches!(
+    let trailing = matches!(
         path.as_os_str().encode_wide().last(),
         Some(c) if c == u16::from(b'.') || c == u16::from(b' ')
-    )
+    );
+    trailing || file_name(path).encode_wide().any(|c| c == u16::from(b':'))
 }
 
 /// The lower-cased text after the last dot of the file name (so `.exe` alone counts).
@@ -185,30 +261,48 @@ fn select_in_explorer(path: &Path) -> bool {
     unsafe { SHOpenFolderAndSelectItems(pidl.0, None, 0) }.is_ok()
 }
 
-fn shell_open(path: &Path) -> Result<(), ShellError> {
-    let w = wide(path);
-    // SAFETY: all string arguments are NUL terminated and outlive the call.
-    let h = unsafe {
-        ShellExecuteW(
-            None,
-            w!("open"),
-            PCWSTR(w.as_ptr()),
-            None,
-            None,
-            SW_SHOWNORMAL,
-        )
-    };
-    let code = h.0 as isize;
-    if code > 32 {
-        return Ok(());
-    }
-    Err(match code {
+/// Maps a `ShellExecuteEx` failure code (legacy `SE_ERR_*` value from `hInstApp`, or a Win32
+/// error from `GetLastError`) to a [`ShellError`].
+fn map_exec_code(code: isize) -> ShellError {
+    match code {
         2 | 3 => ShellError::NotFound,
         5 => ShellError::AccessDenied,
-        // SE_ERR_ASSOCINCOMPLETE (27) and SE_ERR_NOASSOC (31)
-        27 | 31 => ShellError::NoAssociation,
+        // SE_ERR_ASSOCINCOMPLETE (27), SE_ERR_NOASSOC (31), ERROR_NO_ASSOCIATION (1155)
+        27 | 31 | 1155 => ShellError::NoAssociation,
         other => ShellError::Failed(other as i32),
-    })
+    }
+}
+
+/// Runs the "open" verb with `ShellExecuteExW`. `SEE_MASK_NOASYNC` makes the call finish the
+/// verb on this thread before returning, so the short-lived COM thread cannot exit while the
+/// shell is still working; `SEE_MASK_FLAG_NO_UI` stops the shell showing its own error boxes
+/// (errors come back as codes and are mapped to friendly messages instead).
+fn shell_open(path: &Path) -> Result<(), ShellError> {
+    let w = wide(path);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpVerb: w!("open"),
+        lpFile: PCWSTR(w.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: `info` is fully initialised, and the strings it points to are NUL terminated
+    // and outlive the call.
+    let result = unsafe { ShellExecuteExW(&mut info) };
+    if result.is_ok() {
+        return Ok(());
+    }
+    // On failure `hInstApp` holds a legacy SE_ERR_* code (<= 32) when the shell set one;
+    // otherwise fall back to the thread's last Win32 error.
+    let legacy = info.hInstApp.0 as isize;
+    let code = if (1..=32).contains(&legacy) {
+        legacy
+    } else {
+        // SAFETY: reads the calling thread's last-error value.
+        unsafe { GetLastError() }.0 as isize
+    };
+    Err(map_exec_code(code))
 }
 
 /// Opens `path` with its default program (`ShellExecuteW`, verb "open"). The caller is
@@ -312,6 +406,70 @@ mod tests {
         for f in ["foo.exe", "foo.txt", r"C:\a b\c", ""] {
             assert!(!is_blocked(Path::new(f)), "{f:?}");
         }
+    }
+
+    #[test]
+    fn alternate_data_streams_are_blocked() {
+        for f in [
+            r"C:\a\report.pdf:evil.exe",
+            r"C:\a\b.txt:stream:$DATA",
+            "x.exe:y",
+            r"C:\a\:hidden",
+        ] {
+            assert!(is_blocked(Path::new(f)), "{f:?}");
+        }
+        // A drive letter is not a stream on the file itself.
+        for f in [r"C:\a\b.txt", r"C:\x\b.exe"] {
+            assert!(!is_blocked(Path::new(f)), "{f:?}");
+        }
+    }
+
+    #[test]
+    fn extended_risky_types_need_confirmation() {
+        for f in [
+            "a.dotm",
+            "a.xlam",
+            "a.xltm",
+            "a.ppam",
+            "a.potm",
+            "a.ppsm",
+            "a.sldm",
+            "a.xlsb",
+            "a.xll",
+            "a.py",
+            "a.pyw",
+            "a.ps1xml",
+            "a.psm1",
+            "a.psd1",
+            "a.sct",
+            "a.wsc",
+            "a.ws",
+            "a.gadget",
+            "a.application",
+            "a.jnlp",
+            "a.appref-ms",
+            "a.settingcontent-ms",
+            "a.diagcab",
+            "a.ocx",
+            "a.ISO",
+            "a.img",
+            "a.vhd",
+            "a.vhdx",
+            "a.cpl",
+            "a.msc",
+        ] {
+            assert!(nc(f), "{f}");
+        }
+    }
+
+    #[test]
+    fn exec_codes_map_to_friendly_errors() {
+        assert_eq!(map_exec_code(2), ShellError::NotFound);
+        assert_eq!(map_exec_code(3), ShellError::NotFound);
+        assert_eq!(map_exec_code(5), ShellError::AccessDenied);
+        assert_eq!(map_exec_code(31), ShellError::NoAssociation);
+        assert_eq!(map_exec_code(1155), ShellError::NoAssociation);
+        assert_eq!(map_exec_code(8), ShellError::Failed(8));
     }
 
     #[test]

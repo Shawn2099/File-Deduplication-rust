@@ -729,3 +729,72 @@ fn twenty_thousand_groups_first_page_is_fast() {
     assert_eq!(page.total_matching, 1);
     assert!(e.as_millis() < 200);
 }
+
+#[test]
+fn load_scan_result_round_trips_groups_files_and_totals() {
+    let mut r = sample();
+    // Fields the snapshot must keep so reports match the scan: modified time and group ids.
+    r.groups[0].files[0].modified_timestamp = Some(1_700_000_000);
+    r.groups[0].id = "grp-00001".into();
+    let s = loaded(&r);
+    let back = s.load_scan_result().unwrap().expect("snapshot present");
+    assert_eq!(back, r);
+    assert_eq!(back.total_groups, r.total_groups);
+    assert_eq!(back.extra_copies, r.extra_copies);
+    assert_eq!(back.extra_copies_bytes, r.extra_copies_bytes);
+}
+
+#[test]
+fn load_scan_result_is_none_without_snapshot() {
+    let s = Store::open_in_memory().unwrap();
+    assert!(s.load_scan_result().unwrap().is_none());
+}
+
+#[test]
+fn extension_filter_matches_any_file_in_the_group() {
+    // The group is named after its first file (a.jpg) but also holds b.jpeg.
+    let s = loaded(&result(vec![
+        group("g1", 10, &[r"C:\p\a.jpg", r"C:\q\b.jpeg"]),
+        group("g2", 20, &[r"C:\p\c.pdf", r"C:\q\d.pdf"]),
+    ]));
+    let mut q = query();
+    q.extensions = vec!["jpeg".into()];
+    assert_eq!(names(&s, &q), vec!["a.jpg"]);
+    q.extensions = vec!["JPG".into()];
+    assert_eq!(names(&s, &q), vec!["a.jpg"]);
+    q.extensions = vec!["jpg".into(), "pdf".into()];
+    assert_eq!(names(&s, &q).len(), 2);
+    q.extensions = vec!["png".into()];
+    assert!(names(&s, &q).is_empty());
+    assert_eq!(
+        s.filter_options().unwrap().extensions,
+        vec!["jpeg", "jpg", "pdf"]
+    );
+}
+
+#[test]
+fn v3_migration_backfills_file_extensions() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    schema::migrate(&mut conn, &schema::MIGRATIONS[..2]).unwrap();
+    conn.execute_batch(
+        "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, extra_bytes) \
+         VALUES ('a.jpg', 'a.jpg', 'jpg', 1, 2, 1);
+         INSERT INTO file (group_id, file_name, path, path_lower, drive) VALUES
+           (1, 'a.JPG', 'C:/a.JPG', 'c:/a.jpg', 'C:'),
+           (1, 'b.jpeg', 'C:/b.jpeg', 'c:/b.jpeg', 'C:'),
+           (1, 'x.tar.GZ', 'C:/x.tar.GZ', 'c:/x.tar.gz', 'C:'),
+           (1, 'noext', 'C:/noext', 'c:/noext', 'C:'),
+           (1, '.bashrc', 'C:/.bashrc', 'c:/.bashrc', 'C:'),
+           (1, 'trail.', 'C:/trail.', 'c:/trail.', 'C:');",
+    )
+    .unwrap();
+    schema::migrate(&mut conn, schema::MIGRATIONS).unwrap();
+    let exts: Vec<String> = conn
+        .prepare("SELECT ext_lower FROM file ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(exts, vec!["jpg", "jpeg", "gz", "", "", ""]);
+}

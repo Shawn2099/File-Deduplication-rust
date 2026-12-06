@@ -280,14 +280,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </div>
               <div class="flex flex-col gap-0.5">
                 <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Current stage</span>
-                <span id="scan-stage" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Calculating file hashes...</span>
+                <span id="scan-stage" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Comparing file contents...</span>
               </div>
             </div>
 
             <!-- C. Stage-Appropriate Files Processed & D. Elapsed Time -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <div id="stage-files-card" class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
-                <span id="stage-files-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Files hashed in this stage</span>
+                <span id="stage-files-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Files compared in this stage</span>
                 <span id="stage-files-count" class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">24,810 of 38,600 files</span>
               </div>
 

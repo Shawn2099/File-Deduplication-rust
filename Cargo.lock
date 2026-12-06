@@ -864,6 +864,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "testkit",
 ]
 
 [[package]]
@@ -943,6 +944,7 @@ dependencies = [
  "domain",
  "dunce",
  "sysinfo",
+ "testkit",
  "time 0.3.55",
  "windows-sys 0.61.2",
 ]

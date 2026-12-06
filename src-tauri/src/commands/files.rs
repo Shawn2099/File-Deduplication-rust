@@ -6,7 +6,7 @@
 //! Errors reject with `{ code, message }`: `missing`, `blocked`, `needs_confirmation`
 //! (re-send with `confirmed: true` after the user agrees) or `internal`.
 
-use crate::error::{ErrorCode, IpcError, IpcResult};
+use crate::error::{ErrorCode, IpcError, IpcResult, MSG_OPEN_FILE_FAILED};
 use platform::shell::{self, ShellError};
 use std::path::{Path, PathBuf};
 use tauri::AppHandle;
@@ -20,7 +20,12 @@ fn missing() -> IpcError {
 fn map_shell_error(e: ShellError) -> IpcError {
     match e {
         ShellError::NotFound => missing(),
-        other => IpcError::internal(other.to_string()),
+        ShellError::AccessDenied => ErrorCode::AccessDenied.into(),
+        ShellError::NoAssociation => IpcError::internal(ShellError::NoAssociation.to_string()),
+        ShellError::Failed(code) => {
+            eprintln!("shell call failed with code {code}");
+            IpcError::internal(MSG_OPEN_FILE_FAILED)
+        }
     }
 }
 
@@ -39,6 +44,19 @@ fn check_open_policy(path: &Path, confirmed: bool) -> IpcResult<()> {
         ));
     }
     Ok(())
+}
+
+/// `NotFound` when the file is gone, `AccessDenied` when Windows will not even let us look.
+fn check_exists(path: &Path) -> Result<(), ShellError> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Err(ShellError::AccessDenied),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(ShellError::NotFound),
+        Err(e) => {
+            eprintln!("could not check the file before opening: {e}");
+            Err(ShellError::NotFound)
+        }
+    }
 }
 
 async fn resolve(app: &AppHandle, file_id: u64) -> IpcResult<PathBuf> {
@@ -60,16 +78,16 @@ pub async fn reveal_file(app: AppHandle, file_id: u64) -> IpcResult<()> {
 #[tauri::command]
 pub async fn open_file(app: AppHandle, file_id: u64, confirmed: Option<bool>) -> IpcResult<()> {
     let path = resolve(&app, file_id).await?;
-    check_open_policy(&path, confirmed.unwrap_or(false))?;
+    let confirmed = confirmed.unwrap_or(false);
+    // Existence first: a file that is gone reports `missing` whatever its type, and the user
+    // is not asked to confirm opening something that no longer exists.
     tauri::async_runtime::spawn_blocking(move || {
-        if path.symlink_metadata().is_err() {
-            return Err(ShellError::NotFound);
-        }
-        shell::open(&path)
+        check_exists(&path).map_err(map_shell_error)?;
+        check_open_policy(&path, confirmed)?;
+        shell::open(&path).map_err(map_shell_error)
     })
     .await
     .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
-    .map_err(map_shell_error)
 }
 
 #[cfg(test)]
@@ -102,6 +120,21 @@ mod tests {
                 Some(ErrorCode::Blocked)
             );
         }
+    }
+
+    #[test]
+    fn missing_file_reports_missing_before_policy_and_denied_is_distinct() {
+        let gone = Path::new(
+            r"C:\definitely
+ot\here\setup.exe",
+        );
+        assert_eq!(check_exists(gone), Err(ShellError::NotFound));
+        let e = map_shell_error(ShellError::AccessDenied);
+        assert_eq!(e.code, ErrorCode::AccessDenied);
+        assert_eq!(
+            e.message,
+            "ClearVault CA does not have permission to open this file."
+        );
     }
 
     #[test]

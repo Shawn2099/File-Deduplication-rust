@@ -12,13 +12,16 @@ use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
 use czkawka_core::common::traits::Search;
 use czkawka_core::tools::duplicate::{DuplicateFinder, DuplicateFinderParameters};
 use domain::{
-    group_totals, DomainError, DomainResult, DriveInfo, DuplicateScanner, ScanConfig, ScanProgress,
-    ScanResult, ScanStage,
+    group_totals, DomainError, DomainResult, DriveInfo, DuplicateScanner, ScanConfig, ScanOutput,
+    ScanProgress, ScanResult, ScanStage,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Once};
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
+
+/// How many engine messages are kept for the log.
+const MAX_LOGGED_MESSAGES: usize = 20;
 
 static INIT_CACHE_PATHS: Once = Once::new();
 
@@ -53,6 +56,16 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
         cancel_flag: Arc<AtomicBool>,
         on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
     ) -> DomainResult<ScanResult> {
+        self.scan_detailed(config, cancel_flag, on_progress)
+            .map(|o| o.result)
+    }
+
+    fn scan_detailed(
+        &self,
+        config: &ScanConfig,
+        cancel_flag: Arc<AtomicBool>,
+        on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
+    ) -> DomainResult<ScanOutput> {
         if config.roots.is_empty() {
             return Err(DomainError::InvalidConfig(
                 "At least one drive or folder must be selected.".into(),
@@ -100,7 +113,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
         let (tx, rx) = unbounded::<ProgressData>();
         let stop_clone = Arc::clone(&cancel_flag);
 
-        let (results_map, files_seen_while_collecting) = std::thread::scope(|s| {
+        let (results_map, files_seen_while_collecting, skipped) = std::thread::scope(|s| {
             // Forwards progress and returns the highest file count seen while collecting.
             let progress_handle = s.spawn(move || {
                 let mut max_collected = 0u64;
@@ -121,7 +134,25 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
                 return Err(DomainError::Cancelled);
             }
 
-            Ok((finder.get_files_sorted_by_hash().clone(), files_seen))
+            // czkawka reports a stop through the flag (checked above); a critical message
+            // means it could not run at all, so there is nothing to trust in the results.
+            let messages = finder.get_text_messages();
+            if let Some(critical) = &messages.critical {
+                return Err(DomainError::ScanFailed(format!(
+                    "engine critical: {critical}"
+                )));
+            }
+            let skipped: Vec<String> = messages
+                .warnings
+                .iter()
+                .chain(messages.errors.iter())
+                .cloned()
+                .collect();
+            Ok((
+                finder.get_files_sorted_by_hash().clone(),
+                files_seen,
+                skipped,
+            ))
         })?;
 
         on_progress(ScanProgress {
@@ -137,7 +168,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             .format(&Rfc3339)
             .unwrap_or_else(|_| "1970-01-01T00:00:00Z".into());
 
-        Ok(ScanResult {
+        let result = ScanResult {
             scan_id: format!("scan-{}", now.unix_timestamp()),
             completed_at_utc,
             scanned_roots: config.roots.clone(),
@@ -150,6 +181,11 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             extra_copies_bytes: totals.extra_copies_bytes,
             trial_limited: false,
             groups,
+        };
+        Ok(ScanOutput {
+            result,
+            skipped_count: skipped.len() as u64,
+            skipped_messages: skipped.into_iter().take(MAX_LOGGED_MESSAGES).collect(),
         })
     }
 }

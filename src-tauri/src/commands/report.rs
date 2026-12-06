@@ -2,18 +2,16 @@
 //! WP3.C replaces `export_excel` / `export_pdf` with `export_report { source, format }`.
 
 use crate::error::{ErrorCode, IpcError, IpcResult, MSG_EXPORT_FAILED, MSG_NO_SCAN_RESULTS};
-use crate::state::{load_saved, AppServices, Shared};
+use crate::state::AppServices;
+use crate::store::with_store;
 use domain::{ReportFormat, ResultSource};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 /// Ask where to save, then write the report. Returns the saved path, or None if cancelled.
 async fn export_report_dialog(app: AppHandle, format: ReportFormat) -> IpcResult<Option<String>> {
-    let result = {
-        let shared = app.state::<Shared>();
-        let held = shared.lock().result.clone();
-        held.or_else(|| load_saved(&app))
-    };
+    // The report is built from the stored snapshot, so it matches the Results screen.
+    let result = with_store(app.clone(), |s| s.load_scan_result()).await?;
     let Some(result) = result else {
         return Err(IpcError::internal(MSG_NO_SCAN_RESULTS));
     };

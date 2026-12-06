@@ -1,16 +1,16 @@
 //! Trial and offline licence activation. Real implementation: Phase 7 (WP7.A).
 
-use crate::error::{IpcError, IpcResult};
+use crate::error::{ErrorCode, IpcError, IpcResult};
 use crate::state::AppServices;
 use domain::{ActivationRequest, LicenseState};
 use tauri::State;
 
 #[tauri::command]
 pub fn get_license_status(services: State<'_, AppServices>) -> IpcResult<LicenseState> {
-    services
-        .licensing
-        .status()
-        .map_err(|e| IpcError::internal(e.to_string()))
+    services.licensing.status().map_err(|e| {
+        eprintln!("licence status failed: {e}");
+        IpcError::from_code(ErrorCode::Internal)
+    })
 }
 
 /// Licence details for the Licence Management page (organisation, masked key, licence ID).

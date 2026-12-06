@@ -27,6 +27,7 @@ pub fn run_with_services(services: AppServices) {
         .setup(|app| {
             // Thread pool size is fixed for the process; a changed setting applies on next start.
             core_engine::apply_performance(load_settings(app.handle()).performance);
+            state::detect_interrupted_previous(app.handle());
             store::init(app.handle())?;
             Ok(())
         })
@@ -39,7 +40,6 @@ pub fn run_with_services(services: AppServices) {
             commands::scan::start_scan,
             commands::scan::cancel_scan,
             commands::scan::scan_status,
-            commands::results::get_results,
             commands::results::get_result_summary,
             commands::results::get_filter_options,
             commands::results::query_groups,
@@ -60,6 +60,13 @@ pub fn run_with_services(services: AppServices) {
             commands::diagnostics::open_logs_folder,
             commands::diagnostics::export_diagnostic_logs,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ClearVault CA");
+        .build(tauri::generate_context!())
+        .expect("error while building ClearVault CA")
+        .run(|app, event| {
+            // Every path that ends the process (window close, exit_app, OS shutdown) passes
+            // here; a scan still running must not leave its marker behind.
+            if let tauri::RunEvent::Exit = event {
+                state::shutdown_scan(app, state::SHUTDOWN_GRACE);
+            }
+        });
 }
