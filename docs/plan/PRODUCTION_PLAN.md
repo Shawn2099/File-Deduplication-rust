@@ -129,7 +129,7 @@ Exit: totals match across screen, Excel and PDF; scripts render correctly; 200,0
 - File type as categories with counts, only those present: Documents (pdf, doc/docx, xls/xlsx/xlsm, csv, txt, rtf, odt/ods, ppt/pptx), Images, Videos, Audio, Archives & backups (zip, rar, 7z, bak, …), Email (pst, ost, msg, eml), Accounting data (Tally, QuickBooks), Other. Exact extensions still searchable (".xlsx").
 - New default sort "Space used by extra copies (highest first)" = size × (copies − 1), same wording as the summary card; also Largest file, Most copies, File name A–Z, Recently modified. (The trial still *keeps* the first 50 groups A–Z; only the display sort changes.)
 - New "Last modified" filter: Any / over 1 year ago / over 3 years / over 5 years.
-- Search and File Size unchanged. Drive / Location filter unchanged. "Same / different folders" filter: not wanted.
+- Search unchanged. Drive / Location filter unchanged. **File Size filter removed** (user, 2026-12-06). "Same / different folders" filter: not wanted.
 
 **Report contents (fixed by the user 2026-12-06; design follows the contents):**
 1. Summary: organisation (licence) or TRIAL VERSION, scan date, locations scanned; key figures (files scanned, files with duplicates, extra copies, space used by extra copies); one plain sentence on where most duplicate space is.
