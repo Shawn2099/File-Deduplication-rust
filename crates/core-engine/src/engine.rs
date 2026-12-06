@@ -1,16 +1,14 @@
 //! The czkawka-backed scan: `CzkawkaEngineAdapter` implements `domain::DuplicateScanner`.
 
 use crate::drives;
-use crate::params::exclusion_set;
+use crate::params::{exclusion_set, new_finder};
 use crate::progress::{map_progress, step_progress};
 use crate::results::{build_groups, files_scanned_estimate};
 use crossbeam_channel::unbounded;
-use czkawka_core::common::config_cache_path::set_config_cache_path;
-use czkawka_core::common::model::{CheckingMethod, HashType};
 use czkawka_core::common::progress_data::{ProgressData, ToolStage};
-use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
+use czkawka_core::common::tool_data::CommonData;
 use czkawka_core::common::traits::Search;
-use czkawka_core::tools::duplicate::{DuplicateEntry, DuplicateFinder, DuplicateFinderParameters};
+use czkawka_core::tools::duplicate::DuplicateEntry;
 use domain::{
     group_totals, DomainError, DomainResult, DriveInfo, DuplicateScanner, ScanConfig, ScanOutput,
     ScanProgress, ScanResult,
@@ -18,36 +16,12 @@ use domain::{
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Once};
+use std::sync::Arc;
 use time::format_description::well_known::Rfc3339;
 use time::OffsetDateTime;
 
 /// How many engine messages are kept for the log.
 const MAX_LOGGED_MESSAGES: usize = 20;
-
-/// Wildcard patterns czkawka skips (matched against the full, lower-cased path; a pattern
-/// needs a `*`): folder-view files, Office owner files, temporary files and virtual disk
-/// images. Quality, not safety: these never form duplicate groups.
-const NOISE_EXCLUDED_ITEMS: [&str; 10] = [
-    r"*\desktop.ini",
-    r"*\thumbs.db",
-    r"*\ehthumbs.db",
-    r"*\.ds_store",
-    r"*\~$*",
-    "*.tmp",
-    "*.vhd",
-    "*.vhdx",
-    "*.vmdk",
-    "*.vdi",
-];
-
-static INIT_CACHE_PATHS: Once = Once::new();
-
-fn ensure_czkawka_paths_initialized() {
-    INIT_CACHE_PATHS.call_once(|| {
-        let _ = set_config_cache_path("ClearVaultCA", "ClearVaultCA");
-    });
-}
 
 /// The sub-second part of the modified time of every grouped file, read right after the
 /// search (the engine itself keeps whole seconds). A file that cannot be read is left out.
@@ -121,8 +95,6 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             return Err(DomainError::Cancelled);
         }
 
-        ensure_czkawka_paths_initialized();
-
         on_progress(step_progress(1, 0, 0, 0, 0));
 
         // `excluded_folders` is the complete, already-resolved protection list (plan 4.1);
@@ -130,33 +102,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
         let excluded = config.excluded_folders.clone();
         let protections = exclusion_set(&excluded);
 
-        // Both caches are always off (plan section 4.3 item 1): a stale cache could group
-        // different files. `config.performance` maps to the scan thread pool in Phase 1.
-        let use_prehash_cache = false;
-        let params = DuplicateFinderParameters::new(
-            CheckingMethod::Hash,
-            HashType::Blake3,
-            use_prehash_cache,
-            0,
-            0,
-            false,
-        );
-
-        let mut finder = DuplicateFinder::new(params);
-        finder.set_included_paths(config.roots.clone());
-        finder.set_excluded_paths(excluded.clone());
-        finder.set_excluded_items(
-            NOISE_EXCLUDED_ITEMS
-                .iter()
-                .map(|s| (*s).to_owned())
-                .collect(),
-        );
-        finder.set_minimal_file_size(1);
-        finder.set_use_cache(false);
-        // One file with two names (hard link) is not a duplicate (plan section 4.3 item 3).
-        finder.set_hide_hard_links(true);
-        // Hard read-only guarantee: never allow czkawka_core to delete/move/link anything.
-        finder.set_delete_method(DeleteMethod::None);
+        let mut finder = new_finder(config.roots.clone(), excluded.clone());
 
         let (tx, rx) = unbounded::<ProgressData>();
         let stop_clone = Arc::clone(&cancel_flag);

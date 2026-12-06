@@ -105,7 +105,7 @@
     const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
     refreshProtection();
-    showToast(perfChanged ? "Saved. Scan performance applies the next time ClearVault CA starts." : okMessage);
+    showToast(perfChanged ? "Applies the next time you start ClearVault CA." : okMessage);
     return true;
   }
 

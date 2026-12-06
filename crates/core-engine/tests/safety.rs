@@ -582,7 +582,12 @@ fn real_scan_reports_steps_in_order_and_never_backwards() {
     );
     assert!(matches!(end, ScanEnd::Completed { .. }));
     let mut tracker = core_engine::progress::StepTracker::new();
-    let views: Vec<_> = seen.lock().unwrap().iter().map(|p| tracker.update(p)).collect();
+    let views: Vec<_> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|p| tracker.update(p))
+        .collect();
     assert!(views.len() > 1);
     for w in views.windows(2) {
         assert!(w[1].step >= w[0].step);
@@ -592,8 +597,14 @@ fn real_scan_reports_steps_in_order_and_never_backwards() {
     }
     let steps: Vec<u8> = seen.lock().unwrap().iter().map(|p| p.step).collect();
     assert_eq!(steps.first(), Some(&1));
-    assert!(steps.contains(&3) && steps.contains(&4), "steps seen: {steps:?}");
+    assert!(
+        steps.contains(&3) && steps.contains(&4),
+        "steps seen: {steps:?}"
+    );
     assert_eq!(views.last().unwrap().step, 5);
     // The raw messages arrive in step order too.
-    assert!(steps.windows(2).all(|w| w[1] >= w[0]), "raw order: {steps:?}");
+    assert!(
+        steps.windows(2).all(|w| w[1] >= w[0]),
+        "raw order: {steps:?}"
+    );
 }

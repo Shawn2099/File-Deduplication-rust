@@ -36,7 +36,13 @@ fn stage_of(step: u8) -> ScanStage {
 }
 
 /// A raw progress update for `step`. `done`/`total` drive the percent; `files_*` the count.
-pub fn step_progress(step: u8, done: u64, total: u64, files: u64, files_total: u64) -> ScanProgress {
+pub fn step_progress(
+    step: u8,
+    done: u64,
+    total: u64,
+    files: u64,
+    files_total: u64,
+) -> ScanProgress {
     ScanProgress {
         stage: stage_of(step),
         files_processed: files,
@@ -148,7 +154,13 @@ mod tests {
     use super::*;
     use czkawka_core::common::model::CheckingMethod;
 
-    fn pd(stage: ToolStage, checked: usize, to_check: usize, bytes: u64, bytes_to: u64) -> ProgressData {
+    fn pd(
+        stage: ToolStage,
+        checked: usize,
+        to_check: usize,
+        bytes: u64,
+        bytes_to: u64,
+    ) -> ProgressData {
         ProgressData {
             stage,
             entries_checked: checked,
@@ -167,7 +179,10 @@ mod tests {
         for w in views.windows(2) {
             assert!(w[1].step >= w[0].step, "step went back: {w:?}");
             if w[1].step == w[0].step {
-                assert!(w[1].step_percent >= w[0].step_percent, "percent went back: {w:?}");
+                assert!(
+                    w[1].step_percent >= w[0].step_percent,
+                    "percent went back: {w:?}"
+                );
                 assert!(w[1].count >= w[0].count, "count went back: {w:?}");
             }
         }
@@ -181,7 +196,10 @@ mod tests {
         let dup = ToolStage::Duplicate;
         let step = |s| map_progress(&pd(s, 5, 10, 0, 0)).map(|p| p.step);
         assert_eq!(step(ToolStage::CollectingFolders), Some(1));
-        assert_eq!(step(ToolStage::CollectingFiles(CheckingMethod::Hash)), Some(1));
+        assert_eq!(
+            step(ToolStage::CollectingFiles(CheckingMethod::Hash)),
+            Some(1)
+        );
         assert_eq!(step(dup(DuplicateStage::HidingHardLinks)), Some(2));
         assert_eq!(step(dup(DuplicateStage::PreHashing)), Some(3));
         assert_eq!(step(dup(DuplicateStage::FullHashing)), Some(4));
@@ -189,7 +207,14 @@ mod tests {
         assert_eq!(step(dup(DuplicateStage::SavingHashCache)), None);
         assert_eq!(step(ToolStage::DeletingFiles), None);
         // Collecting is indeterminate; hashing prefers bytes.
-        let p = map_progress(&pd(ToolStage::CollectingFiles(CheckingMethod::Hash), 7, 0, 0, 0)).unwrap();
+        let p = map_progress(&pd(
+            ToolStage::CollectingFiles(CheckingMethod::Hash),
+            7,
+            0,
+            0,
+            0,
+        ))
+        .unwrap();
         assert_eq!((p.total, p.files_processed), (0, 7));
         let p = map_progress(&pd(dup(DuplicateStage::FullHashing), 1, 4, 50, 200)).unwrap();
         assert_eq!((p.done, p.total, p.files_total), (50, 200, 4));
@@ -215,7 +240,11 @@ mod tests {
         assert_eq!(views[2].step_percent, Some(50));
         assert_eq!(views[3].step, 3);
         assert_eq!(views[4].step_percent, Some(60));
-        assert_eq!(views[6].step_percent, Some(99), "capped until the step ends");
+        assert_eq!(
+            views[6].step_percent,
+            Some(99),
+            "capped until the step ends"
+        );
         assert_eq!(views[8].step_percent, Some(1));
         assert_eq!(views[9].step, 5);
     }

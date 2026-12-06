@@ -1,8 +1,12 @@
-//! Scan tuning: thread counts per performance setting. Phase 4 also moves every czkawka
-//! flag here and replaces the global thread pool with a per-scan pool.
+//! Scan tuning: every czkawka flag (`new_finder`) and the thread count per performance
+//! setting. The thread pool is sized once at start-up (`apply_performance`); a changed
+//! setting applies the next time the app starts.
 
 use crate::protections::{ProtectionReason, ProtectionSet};
 use crate::roots::{volume_key_of, volume_root_of, ResolvedRoots};
+use czkawka_core::common::model::{CheckingMethod, HashType};
+use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
+use czkawka_core::tools::duplicate::{DuplicateFinder, DuplicateFinderParameters};
 use domain::{ScanConfig, ScanPerformance};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
@@ -21,13 +25,73 @@ pub fn exclusion_set(excluded_folders: &[PathBuf]) -> ProtectionSet {
     )
 }
 
+/// Wildcard patterns czkawka skips (matched against the full, lower-cased path; a pattern
+/// needs a `*`): folder-view files, Office owner files, temporary files and virtual disk
+/// images. Quality, not safety: these never form duplicate groups. Always passed explicitly,
+/// so czkawka's own default list is never used.
+pub const NOISE_EXCLUDED_ITEMS: [&str; 10] = [
+    r"*\desktop.ini",
+    r"*\thumbs.db",
+    r"*\ehthumbs.db",
+    r"*\.ds_store",
+    r"*\~$*",
+    "*.tmp",
+    "*.vhd",
+    "*.vhdx",
+    "*.vmdk",
+    "*.vdi",
+];
+
+/// The one place every czkawka duplicate-finder setting is made. Settings not listed keep
+/// czkawka's defaults, which are the safe values: no reference folders, no dry run, no
+/// trash, no JSON output, no extension filter (all file types), no maximal size.
+///
+/// - Exact matching: size, then BLAKE3 of the content (`CheckingMethod::Hash`).
+/// - Both caches off, so a stale cache can never group different files, and czkawka never
+///   reads or writes a cache file (it then needs no `set_config_cache_path` either).
+/// - Minimal file size 1: empty files are deliberately not reported as duplicates (czkawka
+///   also raises 0 to 1 itself).
+/// - Hard links are one file with two names, not duplicates.
+/// - Delete method `None`: czkawka can never delete, move or link anything.
+/// - Name comparison is case-insensitive (it only matters for the name-based methods).
+pub fn new_finder(roots: Vec<PathBuf>, excluded_folders: Vec<PathBuf>) -> DuplicateFinder {
+    let params = DuplicateFinderParameters::new(
+        CheckingMethod::Hash,
+        HashType::Blake3,
+        false, // prehash cache
+        0,
+        0,
+        false, // case-sensitive name comparison
+    );
+    let mut finder = DuplicateFinder::new(params);
+    finder.set_included_paths(roots);
+    finder.set_excluded_paths(excluded_folders);
+    finder.set_excluded_items(
+        NOISE_EXCLUDED_ITEMS
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
+    );
+    finder.set_minimal_file_size(1);
+    finder.set_recursive_search(true);
+    finder.set_use_cache(false);
+    finder.set_delete_outdated_cache(false);
+    finder.set_save_also_as_json(false);
+    finder.set_hide_hard_links(true);
+    finder.set_use_reference_folders(false);
+    finder.set_dry_run(false);
+    finder.set_move_to_trash(false);
+    finder.set_delete_method(DeleteMethod::None);
+    finder
+}
+
 /// Scan thread count for a performance setting. `cores` is the machine's logical core count.
-/// Low = a quarter, Balanced = half, High = all; never fewer than one.
+/// Low = 2, Balanced = half the cores (at least 2), High = all cores.
 pub fn thread_count_for(performance: ScanPerformance, cores: usize) -> usize {
     let cores = cores.max(1);
     match performance {
-        ScanPerformance::Low => (cores / 4).max(1),
-        ScanPerformance::Balanced => (cores / 2).max(1),
+        ScanPerformance::Low => 2,
+        ScanPerformance::Balanced => (cores / 2).max(2),
         ScanPerformance::High => cores,
     }
 }
@@ -184,6 +248,7 @@ pub fn apply_performance(performance: ScanPerformance) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use czkawka_core::common::traits::Search;
 
     /// What czkawka does to a path it is given (`Directories::canonicalize_and_clear_path`
     /// without the file system): strip `\\?\` from `X:` paths, then `normalize_windows_path`.
@@ -256,11 +321,76 @@ mod tests {
 
     #[test]
     fn performance_maps_to_thread_counts() {
-        assert_eq!(thread_count_for(ScanPerformance::Low, 16), 4);
+        assert_eq!(thread_count_for(ScanPerformance::Low, 16), 2);
         assert_eq!(thread_count_for(ScanPerformance::Balanced, 16), 8);
         assert_eq!(thread_count_for(ScanPerformance::High, 16), 16);
-        assert_eq!(thread_count_for(ScanPerformance::Low, 2), 1);
-        assert_eq!(thread_count_for(ScanPerformance::Balanced, 1), 1);
+        assert_eq!(thread_count_for(ScanPerformance::Low, 1), 2);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 2), 2);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 1), 2);
         assert_eq!(thread_count_for(ScanPerformance::High, 0), 1);
+    }
+
+    #[test]
+    fn finder_flags_are_set_as_documented() {
+        let f = new_finder(vec![p(r"C:\Data")], vec![]);
+        let params = f.get_params();
+        assert_eq!(params.check_method, CheckingMethod::Hash);
+        assert_eq!(params.hash_type, HashType::Blake3);
+        assert!(!params.use_prehash_cache);
+        assert!(!params.case_sensitive_name_comparison);
+        assert!(!f.get_use_cache());
+        assert!(!f.get_delete_outdated_cache());
+        assert_eq!(f.get_minimal_file_size(), 1);
+        assert_eq!(f.get_maximal_file_size(), u64::MAX);
+        assert!(f.get_hide_hard_links());
+        assert!(f.get_recursive_search());
+        assert!(!f.get_use_reference_folders());
+        assert!(!f.get_dry_run());
+        assert!(!f.get_move_to_trash());
+        assert!(!f.get_save_also_as_json());
+        assert_eq!(f.get_delete_method(), DeleteMethod::None);
+    }
+
+    /// No extension filter, our exclusions only, empty files left out, nothing written to
+    /// czkawka's cache folder: the config/cache path is never set in this test process, and
+    /// czkawka panics if a cache is touched without it.
+    #[test]
+    fn scan_behaviour_matches_the_flags() {
+        let dir = tempfile::tempdir().unwrap();
+        let w = |name: &str, body: &[u8]| std::fs::write(dir.path().join(name), body).unwrap();
+        for name in [
+            "a.pdf",
+            "b.pdf",
+            "a.xyz",
+            "b.xyz",
+            "desktop.ini",
+            "x.tmp",
+            "y.tmp",
+        ] {
+            w(name, b"same content");
+        }
+        w("empty1.txt", b"");
+        w("empty2.txt", b"");
+        let roots = vec![dir.path().to_path_buf()];
+        let mut f = new_finder(roots, vec![]);
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        f.search(&stop, None);
+        let groups: Vec<Vec<String>> = f
+            .get_files_sorted_by_hash()
+            .values()
+            .flatten()
+            .map(|g| {
+                let mut v: Vec<String> = g
+                    .iter()
+                    .map(|e| e.path.file_name().unwrap().to_string_lossy().into_owned())
+                    .collect();
+                v.sort();
+                v
+            })
+            .collect();
+        // Every extension is considered; desktop.ini and *.tmp are excluded; empties are not
+        // duplicates.
+        assert_eq!(groups, vec![vec!["a.pdf", "a.xyz", "b.pdf", "b.xyz"]]);
+        assert!(f.get_text_messages().critical.is_none());
     }
 }
