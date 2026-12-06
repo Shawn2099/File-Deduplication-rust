@@ -1,64 +1,169 @@
-//! Drive listing for the Select Locations page.
+//! Drive listing for the Select Locations page (plan section 4.4).
 //!
-//! Rough listing via `sysinfo` (Phase 0). Phase 2 (WP2.C) replaces it with
-//! `GetLogicalDrives`/`GetDriveTypeW`/bus-type detection (plan section 4.4), which also
-//! detects network drives and unavailable media (`available: false`, `selectable: false`) and
-//! sets `usb` and reclassifies USB disks as `Removable`.
+//! Drives come from `platform::drives` (`GetLogicalDrives`, `GetDriveTypeW`, the storage bus
+//! type, `GetDiskFreeSpaceExW`). CD-ROM and RAM disks are hidden. A drive that cannot be read
+//! (no media, locked, disconnected network share) is listed with `available: false` and
+//! `selectable: false`. Network and removable drives are never preselected. A USB disk that
+//! Windows calls "fixed" is reported as removable with `usb: true`.
 
 use domain::{DomainError, DomainResult, DriveInfo, DriveKind};
-use std::collections::BTreeSet;
-use std::path::Path;
-use sysinfo::Disks;
+use platform::drives::{self, BusType, DriveType};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
-#[cfg(windows)]
-fn is_network_drive(root: &Path) -> bool {
-    use std::os::windows::ffi::OsStrExt;
-    const DRIVE_REMOTE: u32 = 4;
-    let wide: Vec<u16> = root.as_os_str().encode_wide().chain(Some(0)).collect();
-    // SAFETY: `wide` is a valid NUL-terminated UTF-16 string that outlives the call.
-    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(wide.as_ptr()) == DRIVE_REMOTE }
+/// How long the whole listing waits for slow drives (a disconnected network share can block
+/// inside Windows for tens of seconds). Drives that miss it are listed as unavailable.
+const PROBE_DEADLINE: Duration = Duration::from_secs(4);
+
+/// What Windows reported for one drive; the input of [`classify`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DriveProbe {
+    pub drive_type: DriveType,
+    pub bus: Option<BusType>,
+    /// The volume could be read now (`GetDiskFreeSpaceExW` succeeded).
+    pub available: bool,
 }
 
-#[cfg(not(windows))]
-fn is_network_drive(_root: &Path) -> bool {
-    false
+/// The decision for one drive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DriveClass {
+    pub kind: DriveKind,
+    pub usb: bool,
+    pub selectable: bool,
+    pub preselected: bool,
 }
 
-/// Lists the drives of this computer, sorted by root.
+/// Pure classification. `None` means hidden (CD-ROM, RAM disk, no such root).
+pub(crate) fn classify(p: &DriveProbe) -> Option<DriveClass> {
+    let usb = p.bus == Some(BusType::Usb);
+    let removable_bus = matches!(p.bus, Some(BusType::Usb | BusType::Sd | BusType::Mmc));
+    let kind = match p.drive_type {
+        DriveType::CdRom | DriveType::RamDisk | DriveType::NoRootDir | DriveType::Unknown => {
+            return None;
+        }
+        DriveType::Remote => DriveKind::Network,
+        DriveType::Removable => DriveKind::Removable,
+        DriveType::Fixed if removable_bus => DriveKind::Removable,
+        DriveType::Fixed => DriveKind::Internal,
+    };
+    Some(DriveClass {
+        kind,
+        usb: usb && kind != DriveKind::Network,
+        selectable: p.available,
+        preselected: p.available && kind == DriveKind::Internal,
+    })
+}
+
+struct Probed {
+    probe: DriveProbe,
+    total_bytes: u64,
+    free_bytes: u64,
+    label: String,
+}
+
+fn probe_drive(root: &Path, drive_type: DriveType) -> Probed {
+    // A network share has no local disk to ask for a bus type.
+    let bus = (drive_type != DriveType::Remote)
+        .then(|| drives::bus_type(root).ok())
+        .flatten();
+    let space = drives::disk_space(root).ok();
+    let label = if space.is_some() {
+        drives::volume_label(root).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    Probed {
+        probe: DriveProbe {
+            drive_type,
+            bus,
+            available: space.is_some(),
+        },
+        total_bytes: space.map_or(0, |s| s.total_bytes),
+        free_bytes: space.map_or(0, |s| s.free_bytes),
+        label,
+    }
+}
+
+/// Lists the drives of this computer, sorted by letter. Blocking: call it off the UI thread
+/// (the `list_drives` command already uses `spawn_blocking`).
 pub fn list_drives() -> DomainResult<Vec<DriveInfo>> {
-    let disks = Disks::new_with_refreshed_list()
+    let roots = drives::logical_drives()
         .map_err(|e| DomainError::ScanFailed(format!("Cannot list drives: {e}")))?;
-    let mut seen = BTreeSet::new();
-    let mut out = Vec::new();
 
-    for disk in disks.iter() {
-        let root = disk.mount_point().to_path_buf();
-        if !seen.insert(root.clone()) {
+    // Probe each visible drive on its own thread so one stuck share cannot hold up the rest.
+    let (tx, rx) = mpsc::channel::<(usize, Probed)>();
+    let mut pending: Vec<(usize, PathBuf, DriveType)> = Vec::new();
+    for root in roots {
+        let Ok(dt) = drives::drive_type(&root) else {
+            continue;
+        };
+        // Hidden types are never probed (no spin-up of optical drives).
+        let hidden = DriveProbe {
+            drive_type: dt,
+            bus: None,
+            available: false,
+        };
+        if classify(&hidden).is_none() {
             continue;
         }
-        let kind = if is_network_drive(&root) {
-            DriveKind::Network
-        } else if disk.is_removable() {
-            DriveKind::Removable
-        } else {
-            DriveKind::Internal
-        };
+        let idx = pending.len();
+        let (r, t) = (root.clone(), tx.clone());
+        let spawned = std::thread::Builder::new()
+            .name("drive-probe".into())
+            .spawn(move || {
+                let _ = t.send((idx, probe_drive(&r, dt)));
+            });
+        if spawned.is_err() {
+            return Err(DomainError::ScanFailed("Cannot list drives".into()));
+        }
+        pending.push((idx, root, dt));
+    }
+    drop(tx);
 
+    let mut results: Vec<Option<Probed>> = pending.iter().map(|_| None).collect();
+    let deadline = Instant::now() + PROBE_DEADLINE;
+    let mut remaining = pending.len();
+    while remaining > 0 {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(left) {
+            Ok((idx, p)) => {
+                results[idx] = Some(p);
+                remaining -= 1;
+            }
+            Err(_) => break, // timed out or all senders gone
+        }
+    }
+
+    let mut out = Vec::new();
+    for ((_, root, dt), res) in pending.into_iter().zip(results) {
+        let p = res.unwrap_or(Probed {
+            probe: DriveProbe {
+                drive_type: dt,
+                bus: None,
+                available: false,
+            },
+            total_bytes: 0,
+            free_bytes: 0,
+            label: String::new(),
+        });
+        let Some(class) = classify(&p.probe) else {
+            continue;
+        };
         out.push(DriveInfo {
             id: drive_id(&root),
-            label: disk.name().to_string_lossy().trim().to_string(),
-            kind,
-            available: true,
-            selectable: true,
-            usb: false,
-            preselected: kind == DriveKind::Internal,
-            total_bytes: disk.total_space(),
-            free_bytes: disk.available_space(),
+            label: p.label,
+            kind: class.kind,
+            available: p.probe.available,
+            selectable: class.selectable,
+            usb: class.usb,
+            preselected: class.preselected,
+            total_bytes: p.total_bytes,
+            free_bytes: p.free_bytes,
             root,
         });
     }
-
-    out.sort_by(|a, b| a.root.cmp(&b.root));
+    out.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(out)
 }
 
@@ -73,13 +178,97 @@ pub(crate) fn drive_id(root: &Path) -> String {
 mod tests {
     use super::*;
 
+    fn probe(drive_type: DriveType, bus: Option<BusType>, available: bool) -> DriveProbe {
+        DriveProbe {
+            drive_type,
+            bus,
+            available,
+        }
+    }
+
+    fn class(drive_type: DriveType, bus: Option<BusType>, available: bool) -> Option<DriveClass> {
+        classify(&probe(drive_type, bus, available))
+    }
+
     #[test]
-    fn list_drives_returns_at_least_one_drive() {
+    fn cdrom_ramdisk_and_missing_roots_are_hidden() {
+        for t in [
+            DriveType::CdRom,
+            DriveType::RamDisk,
+            DriveType::NoRootDir,
+            DriveType::Unknown,
+        ] {
+            assert_eq!(class(t, None, true), None, "{t:?}");
+        }
+    }
+
+    #[test]
+    fn internal_fixed_drive_is_preselected() {
+        let c = class(DriveType::Fixed, Some(BusType::Nvme), true).unwrap();
+        assert_eq!(c.kind, DriveKind::Internal);
+        assert!(c.selectable && c.preselected && !c.usb);
+        let c = class(DriveType::Fixed, None, true).unwrap();
+        assert_eq!(c.kind, DriveKind::Internal);
+    }
+
+    #[test]
+    fn usb_disk_reporting_fixed_is_removable() {
+        let c = class(DriveType::Fixed, Some(BusType::Usb), true).unwrap();
+        assert_eq!(c.kind, DriveKind::Removable);
+        assert!(c.usb && c.selectable && !c.preselected);
+    }
+
+    #[test]
+    fn sd_and_mmc_fixed_are_removable_but_not_usb() {
+        for b in [BusType::Sd, BusType::Mmc] {
+            let c = class(DriveType::Fixed, Some(b), true).unwrap();
+            assert_eq!(c.kind, DriveKind::Removable);
+            assert!(!c.usb && !c.preselected);
+        }
+    }
+
+    #[test]
+    fn removable_type_is_removable_and_never_preselected() {
+        let c = class(DriveType::Removable, None, true).unwrap();
+        assert_eq!(c.kind, DriveKind::Removable);
+        assert!(!c.preselected && c.selectable);
+        let c = class(DriveType::Removable, Some(BusType::Usb), true).unwrap();
+        assert!(c.usb);
+    }
+
+    #[test]
+    fn network_is_shown_but_not_preselected() {
+        let c = class(DriveType::Remote, None, true).unwrap();
+        assert_eq!(c.kind, DriveKind::Network);
+        assert!(c.selectable && !c.preselected && !c.usb);
+    }
+
+    #[test]
+    fn unavailable_drives_are_listed_but_not_selectable() {
+        for t in [DriveType::Fixed, DriveType::Removable, DriveType::Remote] {
+            let c = class(t, None, false).unwrap();
+            assert!(!c.selectable && !c.preselected, "{t:?}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn live_system_drive_is_available_and_internal() {
         let drives = list_drives().expect("list_drives should succeed");
-        assert!(!drives.is_empty());
+        let c = drives
+            .iter()
+            .find(|d| d.id == "C")
+            .expect("C: should be listed");
+        assert!(c.available && c.selectable && c.preselected);
+        assert_eq!(c.kind, DriveKind::Internal);
+        assert!(c.total_bytes > 0);
+        let ids: Vec<_> = drives.iter().map(|d| d.id.clone()).collect();
+        let mut sorted = ids.clone();
+        sorted.sort();
+        assert_eq!(ids, sorted);
         for d in &drives {
-            assert!(!d.id.is_empty());
-            assert_eq!(d.preselected, d.kind == DriveKind::Internal);
+            assert!(d.selectable <= d.available);
+            assert!(!d.preselected || d.kind == DriveKind::Internal);
         }
     }
 

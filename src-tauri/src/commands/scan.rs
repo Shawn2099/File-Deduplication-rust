@@ -8,8 +8,16 @@ use crate::state::{
     data_dir, load_settings, remove_scan_marker, write_scan_marker, AppServices, ScanStatus, Shared,
 };
 use crate::store::StoreHandle;
-use core_engine::completion::{inaccessible_roots, is_accessible, run_scan, ScanEnd, REAL_CHECKS};
-use domain::{DriveInfo, ScanConfig, ScanFailureReason, ScanResult, ScanStage, SkippedSummary};
+use core_engine::completion::{
+    drive_root_of, inaccessible_roots, is_accessible, run_scan_checked, ScanEnd, REAL_CHECKS,
+};
+use core_engine::{
+    resolve_protections, resolve_roots, scan_config, ProtectionReason, RootsError, SkipReason,
+    SkippedRoot,
+};
+use domain::{
+    DriveInfo, ScanFailureReason, ScanResult, ScanStage, SkippedLocation, SkippedSummary,
+};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -110,18 +118,51 @@ pub fn apply_end(status: &mut ScanStatus, end: ScanEnd) {
     }
 }
 
+/// Shown when protected locations cannot be worked out; the scan never starts then.
+const MSG_PROTECTIONS_UNCONFIRMED: &str =
+    "ClearVault CA could not confirm which folders are protected, so the scan did not start.";
+/// Shown when every selected location is protected, a cloud folder or unavailable.
+const MSG_NO_SCANNABLE_LOCATIONS: &str =
+    "None of the selected locations can be scanned because they are protected, in a cloud folder or not available. Choose other folders.";
+
+/// The stable text code for a skipped location, as shown to the UI (`protected`, `cloud`,
+/// `app_data`, `unavailable`, `missing`, `unreadable`).
+pub fn skip_reason_code(reason: SkipReason) -> &'static str {
+    match reason {
+        SkipReason::Protection(ProtectionReason::Protected) => "protected",
+        SkipReason::Protection(ProtectionReason::Cloud) => "cloud",
+        SkipReason::Protection(ProtectionReason::AppData) => "app_data",
+        SkipReason::Unavailable => "unavailable",
+        SkipReason::Missing => "missing",
+        SkipReason::Unreadable => "unreadable",
+    }
+}
+
+fn to_skipped_locations(skipped: &[SkippedRoot]) -> Vec<SkippedLocation> {
+    skipped
+        .iter()
+        .map(|s| SkippedLocation {
+            path: s.path.clone(),
+            reason: skip_reason_code(s.reason).into(),
+        })
+        .collect()
+}
+
 /// Saves a finished scan as the new snapshot (one transaction; on error the old one stays).
 pub fn persist_snapshot(
     store: &StoreHandle,
     result: &ScanResult,
     skipped_count: u64,
+    changed_during_scan: u64,
+    skipped_locations: &[SkippedLocation],
 ) -> Result<(), String> {
     let meta = SnapshotMeta {
         skipped: SkippedSummary {
             count: skipped_count,
             examples: Vec::new(),
         },
-        changed_during_scan: 0,
+        changed_during_scan,
+        skipped_locations: skipped_locations.to_vec(),
     };
     store
         .lock()
@@ -185,17 +226,44 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     if roots.is_empty() {
         return Err(ErrorCode::NoLocations.into());
     }
-    // Fail closed: every location must be readable before anything starts. Listing a network
-    // share can be slow, so this runs off the UI thread.
-    let (roots, unreadable) = tauri::async_runtime::spawn_blocking(move || {
-        let bad = inaccessible_roots(&roots, &is_accessible).len();
-        (roots, bad)
+    // Fail closed: protections and roots are resolved, and every scan root must be readable,
+    // before anything starts. Listing a network share can be slow, so this runs off the UI
+    // thread.
+    let settings = load_settings(&app);
+    let own_data = data_dir(&app).map_err(|_| IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED))?;
+    let resolve_settings = settings.clone();
+    let (resolved, protections) = tauri::async_runtime::spawn_blocking(move || {
+        let mut volumes: Vec<PathBuf> = roots.iter().filter_map(|r| drive_root_of(r)).collect();
+        volumes.sort();
+        volumes.dedup();
+        let protections =
+            resolve_protections(&volumes, &resolve_settings, &own_data).map_err(|e| {
+                eprintln!("protections could not be resolved: {e}");
+                IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED)
+            })?;
+        let resolved = resolve_roots(&roots, &protections).map_err(|e| match e {
+            RootsError::NoUsableRoots => {
+                IpcError::new(ErrorCode::NoLocations, MSG_NO_SCANNABLE_LOCATIONS)
+            }
+            other => {
+                eprintln!("selected locations could not be resolved: {other}");
+                IpcError::internal(MSG_SCAN_FAILED)
+            }
+        })?;
+        let access: Vec<PathBuf> = resolved
+            .scan_roots
+            .iter()
+            .map(|r| r.access.clone())
+            .collect();
+        let bad = inaccessible_roots(&access, &is_accessible).len();
+        if bad > 0 {
+            return Err(folder_not_accessible(bad));
+        }
+        Ok((resolved, protections))
     })
     .await
-    .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))?;
-    if unreadable > 0 {
-        return Err(folder_not_accessible(unreadable));
-    }
+    .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))??;
+    let skipped_locations = to_skipped_locations(&resolved.skipped);
 
     let claim_app = app.clone();
     let (generation, cancel) =
@@ -203,17 +271,23 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             .await
             .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))??;
 
-    let settings = load_settings(&app);
     let scanner = app.state::<AppServices>().scanner.clone();
-    let config = ScanConfig {
-        roots,
-        excluded_folders: settings.custom_excluded_folders,
-        use_built_in_protections: settings.built_in_protections_enabled,
-        performance: settings.performance,
-    };
+    // The engine gets `\\?\` paths and the complete protection list (built-in, cloud, own
+    // data folder and the user's custom folders).
+    let config = scan_config(
+        &resolved,
+        &protections,
+        settings.built_in_protections_enabled,
+        settings.performance,
+    );
+    let display_roots: Vec<PathBuf> = resolved
+        .scan_roots
+        .iter()
+        .map(|r| r.display.clone())
+        .collect();
     let data = data_dir(&app).ok();
     if let Some(dir) = &data {
-        if let Err(e) = write_scan_marker(dir, &config.roots) {
+        if let Err(e) = write_scan_marker(dir, &display_roots) {
             eprintln!("could not write the scan marker: {e}");
         }
     }
@@ -241,13 +315,15 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             slot.status.files_processed = p.files_processed;
         };
         let store = app.state::<StoreHandle>();
-        let end = run_scan(
+        let end = run_scan_checked(
             scanner.as_ref(),
             &config,
             cancel.clone(),
             &on_progress,
             &REAL_CHECKS,
-            &|result, skipped| persist_snapshot(&store, result, skipped),
+            &|result, skipped, changed| {
+                persist_snapshot(&store, result, skipped, changed, &skipped_locations)
+            },
         );
 
         // The marker goes before the terminal state is published, on every outcome.
@@ -290,9 +366,9 @@ pub fn scan_status(shared: State<'_, Shared>) -> ScanStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core_engine::completion::Checks;
+    use core_engine::completion::{run_scan, Checks};
     use core_engine::CzkawkaEngineAdapter;
-    use domain::ScanPerformance;
+    use domain::{ScanConfig, ScanPerformance};
     use std::sync::atomic::AtomicBool;
     use std::sync::Mutex;
     use storage::Store;
@@ -328,7 +404,7 @@ mod tests {
             Arc::new(AtomicBool::new(false)),
             &|_| {},
             &REAL_CHECKS,
-            &|r, s| persist_snapshot(&end_store, r, s),
+            &|r, s| persist_snapshot(&end_store, r, s, 0, &[]),
         );
         assert!(matches!(end, ScanEnd::Completed { .. }));
         let previous = end_store.lock().load_scan_result().unwrap().unwrap();
@@ -342,7 +418,7 @@ mod tests {
             Arc::new(AtomicBool::new(cancel)),
             &|_| {},
             checks,
-            &|r, s| persist_snapshot(store, r, s),
+            &|r, s| persist_snapshot(store, r, s, 0, &[]),
         )
     }
 

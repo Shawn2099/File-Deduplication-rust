@@ -399,6 +399,14 @@ pub struct SkippedSummary {
     pub examples: Vec<String>,
 }
 
+/// A selected location that was left out of a scan and why (`reason` is one of `protected`,
+/// `cloud`, `app_data`, `unavailable`, `missing`, `unreadable`). `path` is the on-screen form.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SkippedLocation {
+    pub path: PathBuf,
+    pub reason: String,
+}
+
 /// Output of `get_result_summary`. Field names follow the IPC contract (`groups`,
 /// `extra_bytes`), which shortens the `ScanResult` names.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -411,6 +419,9 @@ pub struct ResultSummary {
     pub trial_limited: bool,
     pub skipped: SkippedSummary,
     pub changed_during_scan: u64,
+    /// Selected locations left out before the scan started.
+    #[serde(default)]
+    pub skipped_locations: Vec<SkippedLocation>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -976,6 +987,10 @@ mod tests {
                 examples: vec![r"D:\locked.dat".into()],
             },
             changed_during_scan: 1,
+            skipped_locations: vec![SkippedLocation {
+                path: PathBuf::from(r"C:\Windows"),
+                reason: "protected".into(),
+            }],
         };
         assert_eq!(round_trip(&summary), summary);
         let options = FilterOptions {

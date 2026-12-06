@@ -33,20 +33,24 @@ pub enum ProtectionError {
 
 /// The protected path prefixes of one scan, resolved at run time on every selected volume.
 ///
-/// Matching (WP2.A) is by path component, case-insensitive, after normalising `\\?\`
-/// prefixes and trailing dots and spaces, so `C:\Windows` covers `C:\windows\x` but not
-/// `C:\WindowsApps2`. There is deliberately no public "empty" constructor: an empty set would
-/// let a scan read system folders, so the only ways to get one are [`resolve_protections`]
-/// and [`ProtectionSet::from_entries`] (for the resolver itself and tests).
+/// Matching is by path component, case-insensitive, after normalising `\\?\` prefixes and
+/// trailing dots and spaces, so `C:\Windows` covers `C:\windows\x` but not `C:\WindowsApps2`.
+/// 8.3 short names (`PROGRA~1`) are not expanded here: roots arrive in final-path form from
+/// `roots::resolve_roots`. There is deliberately no public "empty" constructor: an empty set
+/// would let a scan read system folders, so the only ways to get one are
+/// [`resolve_protections`] and [`ProtectionSet::from_entries`] (for the resolver and tests).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProtectionSet {
     entries: Vec<(PathBuf, ProtectionReason)>,
+    /// Normalised component key of each entry (same order as `entries`).
+    keys: Vec<Vec<String>>,
 }
 
 impl ProtectionSet {
-    /// Builds a set from already-resolved prefixes. Owner: WP2.A.
+    /// Builds a set from already-resolved prefixes.
     pub fn from_entries(entries: Vec<(PathBuf, ProtectionReason)>) -> Self {
-        Self { entries }
+        let keys = entries.iter().map(|(p, _)| component_key(p)).collect();
+        Self { entries, keys }
     }
 
     /// The resolved prefixes with their reasons, for `get_default_exclusions` and for the
@@ -55,38 +59,265 @@ impl ProtectionSet {
         &self.entries
     }
 
-    /// The reason `path` is protected, or `None` when it is outside every prefix.
-    /// If several prefixes match, `Cloud` wins, then `Protected`, then `AppData`.
-    ///
-    /// Stub rule (fail closed): until WP2.A implements matching this reports every path as
-    /// `Protected`. Owner: WP2.A.
-    pub fn classify(&self, _path: &Path) -> Option<ProtectionReason> {
-        Some(ProtectionReason::Protected)
+    /// The reason `path` is protected (it is, or is inside, a protected prefix), or `None`.
+    /// A path that merely contains protected folders is not protected. If several prefixes
+    /// match, `Cloud` wins, then `Protected`, then `AppData`.
+    pub fn classify(&self, path: &Path) -> Option<ProtectionReason> {
+        let key = component_key(path);
+        self.entries
+            .iter()
+            .zip(&self.keys)
+            .filter(|(_, k)| !k.is_empty() && key.starts_with(k))
+            .map(|((_, reason), _)| *reason)
+            .min_by_key(|r| match r {
+                ProtectionReason::Cloud => 0,
+                ProtectionReason::Protected => 1,
+                ProtectionReason::AppData => 2,
+            })
     }
 
     /// True when `path` must not be scanned or shown: `classify(path).is_some()`. Applied to
-    /// every result row after the scan as well as passed to the engine. Stub: always true.
+    /// every result row after the scan as well as passed to the engine.
     pub fn is_excluded(&self, path: &Path) -> bool {
         self.classify(path).is_some()
     }
 }
 
+/// Marker for the first component of a UNC path (`\\server\share`).
+const UNC_MARK: &str = r"\\";
+
+/// Normalises a path to upper-cased components: `/` becomes `\`, `\\?\`, `\\?\UNC\` and `\??\`
+/// prefixes are dropped (UNC keeps a marker), `.` and empty components vanish, `..` pops, and
+/// trailing dots and spaces are trimmed from every component (Windows ignores them).
+fn component_key(path: &Path) -> Vec<String> {
+    let text = path.to_string_lossy().replace('/', r"\");
+    let lower = text.to_ascii_lowercase();
+    let (rest, unc) = if lower.starts_with(r"\\?\unc\") {
+        (&text[8..], true)
+    } else if lower.starts_with(r"\\?\") || lower.starts_with(r"\\.\") || lower.starts_with(r"\??\")
+    {
+        (&text[4..], false)
+    } else if let Some(unc_rest) = text.strip_prefix(r"\\") {
+        (unc_rest, true)
+    } else {
+        (text.as_str(), false)
+    };
+    let mut out: Vec<String> = Vec::new();
+    if unc {
+        out.push(UNC_MARK.to_owned());
+    }
+    let floor = out.len();
+    for part in rest.split('\\') {
+        if part == ".." {
+            // Never pops the drive or the UNC marker/server.
+            if out.len() > floor + 1 {
+                out.pop();
+            }
+            continue;
+        }
+        // Empty parts, `.` and parts made only of dots and spaces vanish.
+        let part = part.trim_end_matches(['.', ' ']);
+        if !part.is_empty() {
+            out.push(part.to_uppercase());
+        }
+    }
+    out
+}
+
+fn is_drive(component: &str) -> bool {
+    let b = component.as_bytes();
+    b.len() == 2 && b[0].is_ascii_alphabetic() && b[1] == b':'
+}
+
+/// Absolute drive-letter or UNC key.
+fn is_absolute_key(key: &[String]) -> bool {
+    match key.first() {
+        Some(first) => first == UNC_MARK || is_drive(first),
+        None => false,
+    }
+}
+
+/// The per-volume names of plan 4.1 (folders and files at the top of every volume).
+const PER_VOLUME: [&str; 14] = [
+    "$Recycle.Bin",
+    "System Volume Information",
+    "Recovery",
+    "Windows.old",
+    "$Windows.~BT",
+    "$Windows.~WS",
+    "$WinREAgent",
+    "$SysReset",
+    "$GetCurrent",
+    "Config.Msi",
+    "PerfLogs",
+    "pagefile.sys",
+    "hiberfil.sys",
+    "swapfile.sys",
+];
+
+const PROTECTION_OFF_KEY: &str = r"SOFTWARE\Innovizta\ClearVaultCA";
+const PROTECTION_OFF_VALUE: &str = "ProtectionOff";
+
+fn unresolved(what: &str) -> ProtectionError {
+    ProtectionError::Unresolved(what.to_owned())
+}
+
 /// Resolves every protected location for a scan over `volumes` (the roots of the selected
 /// drives, used to find per-volume folders and other Windows installs).
 ///
-/// Includes (plan 4.1): the Windows directory and any directory holding `System32\config`,
-/// the per-volume list, Program Files/ProgramData, per-profile `AppData\Local\Programs` and
-/// `WindowsApps`, cloud sync roots (always), `own_data_dir` (always) and
-/// `settings.custom_excluded_folders`. Built-in system/app entries are omitted only when
-/// `settings.built_in_protections_enabled` is false **and** the HKLM `ProtectionOff` flag is
-/// set (plan 4.7). Any failure to resolve returns `Err`: fail closed, never a partial set.
-/// The stub always fails. Owner: WP2.A.
+/// Includes (plan 4.1): the Windows directory and any top-level directory holding
+/// `System32\config`, the per-volume list, Program Files/ProgramData, top-level `Program
+/// Files*` on each volume, per-profile `AppData\Local\Programs` and `WindowsApps`, cloud sync
+/// roots (always), `own_data_dir` (always) and `settings.custom_excluded_folders` (always).
+/// Built-in system/app entries are omitted only when `settings.built_in_protections_enabled`
+/// is false **and** the HKLM `ProtectionOff` flag is set (plan 4.7). Only drive-letter volumes
+/// get per-volume entries. Any failure to resolve returns `Err`: fail closed, never partial.
 pub fn resolve_protections(
-    _volumes: &[PathBuf],
-    _settings: &AppSettings,
-    _own_data_dir: &Path,
+    volumes: &[PathBuf],
+    settings: &AppSettings,
+    own_data_dir: &Path,
 ) -> Result<ProtectionSet, ProtectionError> {
-    Err(ProtectionError::NotImplemented)
+    let built_in = settings.built_in_protections_enabled || !protection_flag_set()?;
+    resolve_protections_with(volumes, settings, own_data_dir, built_in)
+}
+
+/// True when the machine flag `HKLM\SOFTWARE\Innovizta\ClearVaultCA\ProtectionOff` is non-zero.
+fn protection_flag_set() -> Result<bool, ProtectionError> {
+    Ok(
+        platform::registry::read_hklm_dword(PROTECTION_OFF_KEY, PROTECTION_OFF_VALUE)?
+            .is_some_and(|v| v != 0),
+    )
+}
+
+/// As [`resolve_protections`] with the decision made: `built_in_enabled == false` leaves out
+/// the system and application entries; cloud roots, `own_data_dir` and custom excluded
+/// folders are always included.
+pub fn resolve_protections_with(
+    volumes: &[PathBuf],
+    settings: &AppSettings,
+    own_data_dir: &Path,
+    built_in_enabled: bool,
+) -> Result<ProtectionSet, ProtectionError> {
+    use platform::known_folders::{get, user_profiles, KnownFolder};
+    let mut out: Vec<(PathBuf, ProtectionReason)> = Vec::new();
+
+    if built_in_enabled {
+        for folder in [
+            KnownFolder::Windows,
+            KnownFolder::ProgramFiles,
+            KnownFolder::ProgramFilesX86,
+            KnownFolder::ProgramData,
+        ] {
+            out.push((get(folder)?, ProtectionReason::Protected));
+        }
+        let mut profiles = user_profiles()?;
+        let local = get(KnownFolder::LocalAppData)?;
+        for profile in profiles.drain(..) {
+            out.push((
+                profile.join(r"AppData\Local\Programs"),
+                ProtectionReason::AppData,
+            ));
+            out.push((
+                profile.join(r"AppData\Local\Microsoft\WindowsApps"),
+                ProtectionReason::AppData,
+            ));
+        }
+        out.push((local.join("Programs"), ProtectionReason::AppData));
+        out.push((
+            local.join(r"Microsoft\WindowsApps"),
+            ProtectionReason::AppData,
+        ));
+        for volume in volumes {
+            if let Some(root) = drive_root(volume) {
+                volume_entries(&root, &mut out)?;
+            }
+        }
+    }
+
+    for root in platform::registry::user_sync_roots()? {
+        out.push((root, ProtectionReason::Cloud));
+    }
+    for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
+            let path = PathBuf::from(value);
+            if is_absolute_key(&component_key(&path)) {
+                out.push((path, ProtectionReason::Cloud));
+            }
+        }
+    }
+
+    if !is_absolute_key(&component_key(own_data_dir)) {
+        return Err(unresolved(
+            "the ClearVault data folder is not an absolute path",
+        ));
+    }
+    out.push((own_data_dir.to_path_buf(), ProtectionReason::Protected));
+
+    for folder in &settings.custom_excluded_folders {
+        if !is_absolute_key(&component_key(folder)) {
+            return Err(unresolved("an excluded folder is not an absolute path"));
+        }
+        out.push((folder.clone(), ProtectionReason::Protected));
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|(p, r)| seen.insert((component_key(p), *r)));
+    Ok(ProtectionSet::from_entries(out))
+}
+
+/// `X:\` for a drive-letter path (any form: `X:`, `x:\a`, `\\?\X:\a`); `None` for UNC and
+/// other volumes.
+fn drive_root(volume: &Path) -> Option<PathBuf> {
+    let key = component_key(volume);
+    let first = key.first().filter(|c| is_drive(c))?;
+    Some(PathBuf::from(format!(r"{first}\")))
+}
+
+/// Per-volume entries for the volume whose top-level folder is `root`: the plan 4.1 names,
+/// top-level `Program Files*` folders and any folder holding `System32\config`.
+/// A volume that is gone or not ready yields nothing (it cannot be scanned either); any other listing error fails closed.
+fn volume_entries(
+    root: &Path,
+    out: &mut Vec<(PathBuf, ProtectionReason)>,
+) -> Result<(), ProtectionError> {
+    let listing = match std::fs::read_dir(root) {
+        Ok(listing) => listing,
+        // Gone or not ready (path/drive not found, device not ready): nothing there to scan.
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                || matches!(e.raw_os_error(), Some(2 | 3 | 15 | 21)) =>
+        {
+            return Ok(())
+        }
+        Err(e) => {
+            return Err(ProtectionError::Unresolved(format!(
+                "cannot list a selected volume: {e}"
+            )))
+        }
+    };
+    for name in PER_VOLUME {
+        out.push((root.join(name), ProtectionReason::Protected));
+    }
+    for entry in listing {
+        let entry =
+            entry.map_err(|e| ProtectionError::Unresolved(format!("cannot list a volume: {e}")))?;
+        let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
+        if !is_dir {
+            continue;
+        }
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_uppercase();
+        // A name that sorts as "Program Files" with anything after it ("Program Files (x86)").
+        if name.starts_with("PROGRAM FILES") {
+            out.push((path.clone(), ProtectionReason::Protected));
+        }
+        // Another Windows install: unreadable or missing probes mean "not one" (an
+        // unreadable folder cannot be scanned either).
+        if path.join(r"System32\config").is_dir() {
+            out.push((path, ProtectionReason::Protected));
+        }
+    }
+    Ok(())
 }
 
 /// Default Windows protected/system exclusions applied when `use_built_in_protections` is true.
@@ -118,4 +349,223 @@ pub fn default_c_user_folders() -> Vec<PathBuf> {
     .map(|sub| profile.join(sub))
     .filter(|p| p.exists())
     .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ProtectionReason::{AppData, Cloud, Protected};
+
+    fn set(entries: &[(&str, ProtectionReason)]) -> ProtectionSet {
+        ProtectionSet::from_entries(
+            entries
+                .iter()
+                .map(|(p, r)| (PathBuf::from(p), *r))
+                .collect(),
+        )
+    }
+
+    fn class(s: &ProtectionSet, p: &str) -> Option<ProtectionReason> {
+        s.classify(Path::new(p))
+    }
+
+    #[test]
+    fn matches_by_component() {
+        let s = set(&[(r"C:\Windows", Protected)]);
+        assert_eq!(class(&s, r"C:\Windows"), Some(Protected));
+        assert_eq!(class(&s, r"C:\Windows\System32\x.dll"), Some(Protected));
+        assert_eq!(class(&s, r"C:\WindowsApps2"), None);
+        assert_eq!(class(&s, r"C:\WindowsApps2\x"), None);
+        assert_eq!(class(&s, r"C:\Win"), None);
+        assert_eq!(class(&s, r"D:\Windows"), None);
+        // A parent that merely contains a protected folder is not protected.
+        assert_eq!(class(&s, r"C:\"), None);
+        assert!(s.is_excluded(Path::new(r"C:\Windows\x")));
+        assert!(!s.is_excluded(Path::new(r"C:\Users")));
+    }
+
+    #[test]
+    fn case_trailing_dot_space_and_slashes() {
+        let s = set(&[(r"C:\Program Files", Protected)]);
+        for p in [
+            r"c:\PROGRAM FILES\a",
+            r"C:\Program Files.\a",
+            r"C:\Program Files \a",
+            r"C:\Program Files. . \a",
+            "C:/Program Files/a",
+            r"C:\\Program Files\\a",
+            r"C:\.\Program Files\a",
+            r"C:\x\..\Program Files\a",
+            r"C:\Program Files\a\..\..\Program Files",
+        ] {
+            assert_eq!(class(&s, p), Some(Protected), "{p}");
+        }
+        assert_eq!(class(&s, r"C:\Program Files (x86)"), None);
+        assert_eq!(class(&s, r"C:\Program Files\..\Users"), None);
+    }
+
+    #[test]
+    fn verbatim_and_unc_forms() {
+        let s = set(&[(r"C:\Windows", Protected), (r"\\Srv\Share\Cloud", Cloud)]);
+        assert_eq!(class(&s, r"\\?\C:\windows\x"), Some(Protected));
+        assert_eq!(class(&s, r"\\?\c:\Windows."), Some(Protected));
+        assert_eq!(class(&s, r"\??\C:\Windows"), Some(Protected));
+        assert_eq!(class(&s, r"\\?\C:\WindowsApps2"), None);
+        assert_eq!(class(&s, r"\\srv\share\cloud\a"), Some(Cloud));
+        assert_eq!(class(&s, r"\\?\UNC\SRV\SHARE\Cloud\a"), Some(Cloud));
+        assert_eq!(class(&s, r"\\srv\share\other"), None);
+        assert_eq!(class(&s, r"\\srv\share"), None);
+        // The UNC server never matches a drive path with the same names.
+        assert_eq!(class(&s, r"C:\Srv\Share\Cloud"), None);
+        // `..` cannot climb out of the server and share.
+        assert_eq!(class(&s, r"\\srv\share\..\..\..\share\cloud"), Some(Cloud));
+        // The same entry written as a verbatim path matches normal paths.
+        let v = set(&[(r"\\?\D:\Old", Protected)]);
+        assert_eq!(class(&v, r"d:\old\x"), Some(Protected));
+    }
+
+    #[test]
+    fn cloud_wins_over_protected_and_appdata() {
+        let s = set(&[
+            (r"C:\Users\a\AppData\Local\Programs", AppData),
+            (r"C:\Users\a", Protected),
+            (r"C:\Users\a\OneDrive", Cloud),
+        ]);
+        assert_eq!(class(&s, r"C:\Users\a\OneDrive\x"), Some(Cloud));
+        assert_eq!(
+            class(&s, r"C:\Users\a\AppData\Local\Programs\p"),
+            Some(Protected)
+        );
+        let only = set(&[(r"C:\Users\a\AppData\Local\Programs", AppData)]);
+        assert_eq!(
+            class(&only, r"C:\Users\a\AppData\Local\Programs\p"),
+            Some(AppData)
+        );
+        assert_eq!(class(&only, r"C:\Users\a\AppData\Local"), None);
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cv-prot-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn fake_volume_second_windows_and_program_files_are_found() {
+        let vol = scratch("vol");
+        std::fs::create_dir_all(vol.join(r"Win10x\System32\config")).unwrap();
+        std::fs::create_dir_all(vol.join(r"Program Files (Arm)\App")).unwrap();
+        std::fs::create_dir_all(vol.join("Photos")).unwrap();
+        std::fs::create_dir_all(vol.join(r"NotWindows\System32")).unwrap(); // no config
+        let mut out = Vec::new();
+        volume_entries(&vol, &mut out).unwrap();
+        let s = ProtectionSet::from_entries(out);
+        assert_eq!(
+            class(&s, &vol.join(r"Win10x\Users\x").to_string_lossy()),
+            Some(Protected)
+        );
+        assert_eq!(
+            class(&s, &vol.join(r"program files (arm)\App").to_string_lossy()),
+            Some(Protected)
+        );
+        assert_eq!(
+            class(&s, &vol.join(r"$Recycle.Bin\S-1").to_string_lossy()),
+            Some(Protected)
+        );
+        assert_eq!(
+            class(&s, &vol.join("pagefile.sys").to_string_lossy()),
+            Some(Protected)
+        );
+        assert_eq!(
+            class(&s, &vol.join(r"Photos\a.jpg").to_string_lossy()),
+            None
+        );
+        assert_eq!(
+            class(&s, &vol.join(r"NotWindows\a").to_string_lossy()),
+            None
+        );
+        assert_eq!(class(&s, &vol.to_string_lossy()), None);
+        let _ = std::fs::remove_dir_all(&vol);
+    }
+
+    #[test]
+    fn missing_volume_adds_nothing_and_is_not_an_error() {
+        let gone = scratch("gone");
+        std::fs::remove_dir_all(&gone).unwrap();
+        let mut out = Vec::new();
+        assert!(volume_entries(&gone, &mut out).is_ok());
+        assert!(out.is_empty());
+    }
+
+    fn system_drive() -> PathBuf {
+        PathBuf::from(format!(
+            "{}\\",
+            std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
+        ))
+    }
+
+    #[test]
+    fn resolves_on_this_machine() {
+        let own = scratch("own");
+        let settings = AppSettings {
+            custom_excluded_folders: vec![PathBuf::from(r"D:\Mine")],
+            ..AppSettings::default()
+        };
+        let s = resolve_protections_with(&[system_drive()], &settings, &own, true).unwrap();
+        let windows =
+            platform::known_folders::get(platform::known_folders::KnownFolder::Windows).unwrap();
+        let pf = platform::known_folders::get(platform::known_folders::KnownFolder::ProgramFiles)
+            .unwrap();
+        assert_eq!(s.classify(&windows.join("System32")), Some(Protected));
+        assert_eq!(s.classify(&pf.join("Anything")), Some(Protected));
+        assert_eq!(
+            s.classify(&system_drive().join("$Recycle.Bin")),
+            Some(Protected)
+        );
+        assert_eq!(s.classify(&own.join("settings.json")), Some(Protected));
+        assert_eq!(s.classify(Path::new(r"d:\mine\x")), Some(Protected));
+        assert_eq!(s.classify(&system_drive()), None);
+        let _ = std::fs::remove_dir_all(&own);
+    }
+
+    #[test]
+    fn protection_off_keeps_cloud_own_and_custom_only() {
+        let own = scratch("off");
+        let settings = AppSettings {
+            built_in_protections_enabled: false,
+            custom_excluded_folders: vec![PathBuf::from(r"D:\Mine")],
+            ..AppSettings::default()
+        };
+        let s = resolve_protections_with(&[system_drive()], &settings, &own, false).unwrap();
+        let windows =
+            platform::known_folders::get(platform::known_folders::KnownFolder::Windows).unwrap();
+        assert_eq!(s.classify(&windows), None);
+        assert_eq!(s.classify(&own), Some(Protected));
+        assert_eq!(s.classify(Path::new(r"D:\Mine")), Some(Protected));
+        let _ = std::fs::remove_dir_all(&own);
+    }
+
+    #[test]
+    fn relative_inputs_fail_closed() {
+        let ok = std::env::temp_dir();
+        let bad_own =
+            resolve_protections_with(&[], &AppSettings::default(), Path::new("data"), false);
+        assert!(bad_own.is_err());
+        let settings = AppSettings {
+            custom_excluded_folders: vec![PathBuf::from("relative")],
+            ..AppSettings::default()
+        };
+        assert!(resolve_protections_with(&[], &settings, &ok, false).is_err());
+    }
+
+    #[test]
+    fn drive_roots_from_volume_forms() {
+        assert_eq!(drive_root(Path::new(r"c:\x")), Some(PathBuf::from(r"C:\")));
+        assert_eq!(
+            drive_root(Path::new(r"\\?\D:\")),
+            Some(PathBuf::from(r"D:\"))
+        );
+        assert_eq!(drive_root(Path::new(r"\\srv\share")), None);
+    }
 }

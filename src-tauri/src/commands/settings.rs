@@ -3,9 +3,13 @@
 //! WP2.A adds the protected and cloud location statuses and the default-exclusions data.
 
 use crate::error::{ErrorCode, IpcError, IpcResult};
-use crate::state::{load_settings, save_settings_atomic};
+use crate::state::{data_dir, load_settings, save_settings_atomic};
+use core_engine::protections::{resolve_protections, ProtectionReason, ProtectionSet};
 use core_engine::roots::{self, PathProblem, MAX_PATH_CHARS};
-use domain::{AppSettings, DefaultExclusion, LocationCheck, LocationStatus};
+use domain::{
+    AppSettings, DefaultExclusion, LocationCheck, LocationStatus, MSG_LOCATION_CLOUD,
+    MSG_LOCATION_PROTECTED,
+};
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -77,18 +81,64 @@ fn location_message(problem: PathProblem) -> String {
 
 /// Checks each path: `ok`, `missing`, `unreadable`, `nested_in` (already covered by another
 /// selected location, see `LocationCheck::nested_in`) or `invalid`. Results are in input
-/// order. More than 64 paths is an `invalid_input` error.
-// WP2.A: `protected` and `cloud` statuses (LocationStatus already has the variants).
+/// order. A location that is, or is inside, a protected or cloud folder is `protected` or
+/// `cloud` (it will be skipped); one that merely contains protected folders stays `ok`. If
+/// the protected locations cannot be worked out the whole call fails with a friendly error,
+/// so nothing is silently shown as fine. More than 64 paths is an `invalid_input` error.
 #[tauri::command]
-pub async fn check_locations(paths: Vec<String>) -> IpcResult<Vec<LocationCheck>> {
+pub async fn check_locations(app: AppHandle, paths: Vec<String>) -> IpcResult<Vec<LocationCheck>> {
     if paths.len() > MAX_CHECK_PATHS {
         return Err(invalid_input(format!(
             "You can check up to {MAX_CHECK_PATHS} locations at a time."
         )));
     }
-    tauri::async_runtime::spawn_blocking(move || check_locations_blocking(paths))
-        .await
-        .map_err(|_| IpcError::from_code(ErrorCode::Internal))
+    let settings = load_settings(&app);
+    let own_data = data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        check_locations_resolving(paths, &settings, &own_data)
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}
+
+const MSG_PROTECTIONS_UNAVAILABLE: &str =
+    "ClearVault could not check which folders are protected. Please try again.";
+
+/// Resolves the protected locations for the volumes of `paths`, then checks them.
+pub fn check_locations_resolving(
+    paths: Vec<String>,
+    settings: &AppSettings,
+    own_data_dir: &Path,
+) -> IpcResult<Vec<LocationCheck>> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let volumes = volumes_of(&paths);
+    let protections = resolve_protections(&volumes, settings, own_data_dir).map_err(|e| {
+        eprintln!("protected locations could not be resolved: {e}");
+        IpcError::internal(MSG_PROTECTIONS_UNAVAILABLE)
+    })?;
+    Ok(check_locations_blocking(paths, &protections))
+}
+
+/// The distinct drive roots (`X:\`) the valid paths are on.
+fn volumes_of(paths: &[String]) -> Vec<PathBuf> {
+    use std::path::{Component, Prefix};
+    let mut out: Vec<PathBuf> = Vec::new();
+    for raw in paths {
+        if roots::validate_absolute(raw).is_err() {
+            continue;
+        }
+        if let Some(Component::Prefix(p)) = Path::new(raw).components().next() {
+            if let Prefix::Disk(d) | Prefix::VerbatimDisk(d) = p.kind() {
+                let root = PathBuf::from(format!("{}:\\", char::from(d.to_ascii_uppercase())));
+                if !out.contains(&root) {
+                    out.push(root);
+                }
+            }
+        }
+    }
+    out
 }
 
 fn result(path: &str, status: LocationStatus, message: impl Into<String>) -> LocationCheck {
@@ -100,8 +150,13 @@ fn result(path: &str, status: LocationStatus, message: impl Into<String>) -> Loc
     }
 }
 
-/// The blocking part of `check_locations`; touches the file system.
-pub fn check_locations_blocking(paths: Vec<String>) -> Vec<LocationCheck> {
+/// The blocking part of `check_locations`; touches the file system. `protections` decides
+/// the `protected` and `cloud` statuses (checked before the folder is opened, because
+/// protected folders are often unreadable).
+pub fn check_locations_blocking(
+    paths: Vec<String>,
+    protections: &ProtectionSet,
+) -> Vec<LocationCheck> {
     let path_bufs: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
     let covering = roots::covering_roots(&path_bufs);
     paths
@@ -121,6 +176,13 @@ pub fn check_locations_blocking(paths: Vec<String>) -> Vec<LocationCheck> {
                     location_message(PathProblem::NotAbsolute),
                 );
             };
+            match protections.classify(&folder) {
+                Some(ProtectionReason::Cloud) => {
+                    return result(raw, LocationStatus::Cloud, MSG_LOCATION_CLOUD)
+                }
+                Some(_) => return result(raw, LocationStatus::Protected, MSG_LOCATION_PROTECTED),
+                None => {}
+            }
             match probe_folder(&folder) {
                 Probe::Missing => {
                     result(raw, LocationStatus::Missing, "This folder was not found.")
@@ -172,10 +234,53 @@ fn probe_folder(folder: &Path) -> Probe {
     }
 }
 
-/// The folders ClearVault skips by default, with the reason. WP2.A.
+/// The folders ClearVault skips by default, with the reason, resolved now for this computer:
+/// system and application folders (when protection is on), cloud sync folders and
+/// ClearVault's own data folder. Only folders that exist are listed; the user's own excluded
+/// folders are not part of the list.
 #[tauri::command]
-pub fn get_default_exclusions() -> IpcResult<Vec<DefaultExclusion>> {
-    Err(IpcError::not_implemented())
+pub async fn get_default_exclusions(app: AppHandle) -> IpcResult<Vec<DefaultExclusion>> {
+    let mut settings = load_settings(&app);
+    settings.custom_excluded_folders.clear();
+    let own_data = data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || default_exclusions(&settings, &own_data))
+        .await
+        .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}
+
+fn default_exclusions(
+    settings: &AppSettings,
+    own_data_dir: &Path,
+) -> IpcResult<Vec<DefaultExclusion>> {
+    let volumes = platform::drives::logical_drives().unwrap_or_else(|_| {
+        let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+        vec![PathBuf::from(format!("{drive}\\"))]
+    });
+    let set = resolve_protections(&volumes, settings, own_data_dir).map_err(|e| {
+        eprintln!("protected locations could not be resolved: {e}");
+        IpcError::internal(MSG_PROTECTIONS_UNAVAILABLE)
+    })?;
+    let mut out: Vec<DefaultExclusion> = set
+        .entries()
+        .iter()
+        .filter(|(path, _)| {
+            !matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == ErrorKind::NotFound)
+        })
+        .map(|(path, reason)| DefaultExclusion {
+            path: path.clone(),
+            reason: reason_text(*reason).to_owned(),
+        })
+        .collect();
+    out.sort_by_key(|e| e.path.to_string_lossy().to_uppercase());
+    Ok(out)
+}
+
+fn reason_text(reason: ProtectionReason) -> &'static str {
+    match reason {
+        ProtectionReason::Protected => "Protected system or application folder",
+        ProtectionReason::Cloud => "Cloud sync folder",
+        ProtectionReason::AppData => "Installed application data",
+    }
 }
 
 #[cfg(test)]
@@ -232,6 +337,88 @@ mod tests {
         dir
     }
 
+    fn no_protections() -> ProtectionSet {
+        ProtectionSet::from_entries(Vec::new())
+    }
+
+    #[test]
+    fn protected_and_cloud_locations_are_flagged_but_parents_are_ok() {
+        let dir = scratch("prot");
+        let sys = dir.join("Windows");
+        let cloud = dir.join("OneDrive");
+        std::fs::create_dir_all(sys.join("System32")).unwrap();
+        std::fs::create_dir_all(cloud.join("Docs")).unwrap();
+        std::fs::create_dir_all(dir.join("WindowsApps2")).unwrap();
+        let set = ProtectionSet::from_entries(vec![
+            (sys.clone(), ProtectionReason::Protected),
+            (cloud.clone(), ProtectionReason::Cloud),
+        ]);
+        let out = check_locations_blocking(
+            vec![
+                s(&sys),
+                s(&sys.join("System32")),
+                s(&cloud.join("Docs")),
+                s(&dir),
+                s(&dir.join("WindowsApps2")),
+                s(&dir.join("windows")),
+            ],
+            &set,
+        );
+        let statuses: Vec<_> = out.iter().map(|c| c.status).collect();
+        assert_eq!(
+            statuses,
+            vec![
+                LocationStatus::Protected,
+                LocationStatus::Protected,
+                LocationStatus::Cloud,
+                LocationStatus::Ok,
+                // Not protected, only nested in the selected parent.
+                LocationStatus::NestedIn,
+                LocationStatus::Protected,
+            ]
+        );
+        assert_eq!(out[0].message, MSG_LOCATION_PROTECTED);
+        assert_eq!(out[2].message, MSG_LOCATION_CLOUD);
+    }
+
+    #[test]
+    fn unresolvable_protections_give_a_friendly_error() {
+        let relative_own = Path::new("data");
+        let err = check_locations_resolving(
+            vec![r"C:\x".to_owned()],
+            &AppSettings::default(),
+            relative_own,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, ErrorCode::Internal);
+        assert_eq!(err.message, MSG_PROTECTIONS_UNAVAILABLE);
+    }
+
+    #[test]
+    fn volumes_are_the_distinct_drive_roots() {
+        let v = volumes_of(&[
+            r"c:\a".into(),
+            r"C:\b".into(),
+            r"\\?\D:\x".into(),
+            r"\\srv\share".into(),
+            "relative".into(),
+        ]);
+        assert_eq!(v, vec![PathBuf::from(r"C:\"), PathBuf::from(r"D:\")]);
+    }
+
+    #[test]
+    fn default_exclusions_list_windows_and_program_files() {
+        let own = scratch("defaults");
+        let list = default_exclusions(&AppSettings::default(), &own).unwrap();
+        let has = |name: &str| {
+            list.iter()
+                .any(|e| e.path.to_string_lossy().to_lowercase().ends_with(name))
+        };
+        assert!(has(r"\windows"));
+        assert!(has(r"\program files"));
+        assert!(list.iter().all(|e| !e.reason.is_empty()));
+    }
+
     fn s(p: &Path) -> String {
         p.to_string_lossy().into_owned()
     }
@@ -243,14 +430,17 @@ mod tests {
         std::fs::create_dir_all(&sub).unwrap();
         let file = dir.join("a.txt");
         std::fs::write(&file, b"x").unwrap();
-        let out = check_locations_blocking(vec![
-            s(&dir),
-            s(&sub),
-            s(&dir.join("nope")),
-            s(&file),
-            r"relative\dir".into(),
-            format!(r"{}\..\x", s(&dir)),
-        ]);
+        let out = check_locations_blocking(
+            vec![
+                s(&dir),
+                s(&sub),
+                s(&dir.join("nope")),
+                s(&file),
+                r"relative\dir".into(),
+                format!(r"{}\..\x", s(&dir)),
+            ],
+            &no_protections(),
+        );
         let statuses: Vec<_> = out.iter().map(|c| c.status).collect();
         assert_eq!(
             statuses,
@@ -273,7 +463,7 @@ mod tests {
     #[test]
     fn check_json_shape() {
         let dir = scratch("json");
-        let out = check_locations_blocking(vec![s(&dir), s(&dir.join("x"))]);
+        let out = check_locations_blocking(vec![s(&dir), s(&dir.join("x"))], &no_protections());
         let v = serde_json::to_value(&out[0]).unwrap();
         assert_eq!(v["status"], "ok");
         assert!(v.get("nested_in").is_none());
@@ -283,6 +473,6 @@ mod tests {
 
     #[test]
     fn empty_input_gives_empty_output() {
-        assert!(check_locations_blocking(Vec::new()).is_empty());
+        assert!(check_locations_blocking(Vec::new(), &no_protections()).is_empty());
     }
 }

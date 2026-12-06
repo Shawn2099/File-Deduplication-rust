@@ -1,8 +1,8 @@
 //! The czkawka-backed scan: `CzkawkaEngineAdapter` implements `domain::DuplicateScanner`.
 
 use crate::drives;
+use crate::params::exclusion_set;
 use crate::progress::map_progress;
-use crate::protections::built_in_windows_exclusions;
 use crate::results::{build_groups, files_scanned_estimate};
 use crossbeam_channel::unbounded;
 use czkawka_core::common::config_cache_path::set_config_cache_path;
@@ -83,10 +83,10 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             files_processed: 0,
         });
 
-        let mut excluded = config.excluded_folders.clone();
-        if config.use_built_in_protections {
-            excluded.extend(built_in_windows_exclusions());
-        }
+        // `excluded_folders` is the complete, already-resolved protection list (plan 4.1);
+        // `use_built_in_protections` is informational and adds nothing here.
+        let excluded = config.excluded_folders.clone();
+        let protections = exclusion_set(&excluded);
 
         // Both caches are always off (plan section 4.3 item 1): a stale cache could group
         // different files. `config.performance` maps to the scan thread pool in Phase 1.
@@ -102,7 +102,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
 
         let mut finder = DuplicateFinder::new(params);
         finder.set_included_paths(config.roots.clone());
-        finder.set_excluded_paths(excluded);
+        finder.set_excluded_paths(excluded.clone());
         finder.set_minimal_file_size(1);
         finder.set_use_cache(false);
         // One file with two names (hard link) is not a duplicate (plan section 4.3 item 3).
@@ -160,7 +160,9 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             files_processed: 0,
         });
 
-        let (groups, files_in_groups) = build_groups(results_map);
+        let (groups, files_in_groups) = build_groups(results_map, &|p| {
+            !excluded.is_empty() && protections.is_excluded(p)
+        });
 
         let totals = group_totals(&groups);
         let now = OffsetDateTime::now_utc();
@@ -171,7 +173,11 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
         let result = ScanResult {
             scan_id: format!("scan-{}", now.unix_timestamp()),
             completed_at_utc,
-            scanned_roots: config.roots.clone(),
+            scanned_roots: config
+                .roots
+                .iter()
+                .map(|r| dunce::simplified(r).to_path_buf())
+                .collect(),
             total_files_scanned: files_scanned_estimate(
                 files_seen_while_collecting,
                 files_in_groups,

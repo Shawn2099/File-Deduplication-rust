@@ -178,6 +178,10 @@ fn snapshot_round_trip_summary_and_files() {
             examples: vec!["locked.db".into()],
         },
         changed_during_scan: 2,
+        skipped_locations: vec![domain::SkippedLocation {
+            path: r"C:\Windows".into(),
+            reason: "protected".into(),
+        }],
     };
     s.replace_snapshot_with_meta(&r, &meta).unwrap();
     assert!(s.has_snapshot().unwrap());
@@ -189,6 +193,7 @@ fn snapshot_round_trip_summary_and_files() {
     assert_eq!(sum.extra_bytes, r.extra_copies_bytes);
     assert_eq!(sum.skipped, meta.skipped);
     assert_eq!(sum.changed_during_scan, 2);
+    assert_eq!(sum.skipped_locations, meta.skipped_locations);
     assert!(!sum.trial_limited);
 
     let page = s.query_groups(&query()).unwrap();

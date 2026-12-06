@@ -8,12 +8,15 @@
 
 use crate::roots::SkippedRoot;
 use domain::{
-    DomainError, DuplicateScanner, ScanConfig, ScanFailureReason, ScanProgress, ScanResult,
+    group_totals, DomainError, DuplicateFile, DuplicateGroup, DuplicateScanner, ScanConfig,
+    ScanFailureReason, ScanProgress, ScanResult,
 };
+use rayon::prelude::*;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::UNIX_EPOCH;
 
 /// How many engine messages are written to the log.
 const LOGGED_MESSAGES: usize = 20;
@@ -145,19 +148,127 @@ impl CompletionReport {
 /// Why the post-scan check could not vouch for the result.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PostCheckError {
-    /// Contract stub (WP2.0) until WP2.D lands.
-    #[error("post-scan check is not implemented yet")]
-    NotImplemented,
+    /// The user stopped the scan while the check ran.
+    #[error("the post-scan check was cancelled")]
+    Cancelled,
+    /// The check itself failed (a panic in a worker); the text is for the log.
+    #[error("the post-scan check failed: {0}")]
+    Internal(String),
+}
+
+/// The `\\?\` form used to stat result files (long paths, trailing dots or spaces).
+fn access_form(path: &Path) -> PathBuf {
+    if !cfg!(windows) {
+        return path.to_path_buf();
+    }
+    let s = path.to_string_lossy().replace('/', "\\");
+    if s.starts_with(r"\\?\") {
+        PathBuf::from(s)
+    } else if let Some(unc) = s.strip_prefix(r"\\") {
+        PathBuf::from(format!(r"\\?\UNC\{unc}"))
+    } else if s.as_bytes().get(1) == Some(&b':') {
+        PathBuf::from(format!(r"\\?\{s}"))
+    } else {
+        PathBuf::from(s)
+    }
+}
+
+/// True when the file is still a regular file with the size and modified time the engine saw.
+/// Any error (missing, locked, access denied) counts as changed: fail closed.
+fn unchanged(file: &DuplicateFile) -> bool {
+    let Ok(meta) = std::fs::symlink_metadata(access_form(&file.path)) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() != file.size_bytes {
+        return false;
+    }
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .and_then(|d| i64::try_from(d.as_secs()).ok());
+    modified.is_some() && modified == file.modified_timestamp
 }
 
 /// Re-reads size and modified time of every file in `result` and drops rows that no longer
 /// match what the engine saw (changed or vanished during the scan), then drops groups left
-/// with fewer than 2 files and recomputes the totals. Returns how many files were dropped,
-/// to be reported as `changed_during_scan`. It runs inside [`run_scan`] after the engine
-/// finishes and before `persist`. Fail closed: `Err` means the result cannot be trusted and
-/// the scan ends as Failed (`Internal`). The stub always fails. Owner: WP2.D.
-pub fn post_check(_result: &mut ScanResult) -> Result<u64, PostCheckError> {
-    Err(PostCheckError::NotImplemented)
+/// with fewer than 2 files and recomputes the totals. Returns how many files were dropped
+/// for having changed, to be reported as `changed_during_scan`. It runs inside [`run_scan`]
+/// after the engine finishes and before `persist`. Fail closed: `Err` means the result
+/// cannot be trusted and the scan ends as Failed (`Internal`). Files are checked in parallel.
+pub fn post_check(result: &mut ScanResult) -> Result<u64, PostCheckError> {
+    post_check_cancellable(result, &AtomicBool::new(false))
+}
+
+/// [`post_check`] that stops early (with [`PostCheckError::Cancelled`]) when `cancel` is set.
+pub fn post_check_cancellable(
+    result: &mut ScanResult,
+    cancel: &AtomicBool,
+) -> Result<u64, PostCheckError> {
+    let groups = std::mem::take(&mut result.groups);
+    let checked = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        groups
+            .into_par_iter()
+            .map(|group| {
+                if cancel.load(Ordering::Relaxed) {
+                    return (None, 0);
+                }
+                let before = group.files.len();
+                if group.files.iter().all(unchanged) {
+                    return (Some(group), 0);
+                }
+                let DuplicateGroup {
+                    id,
+                    file_size_bytes,
+                    files,
+                    ..
+                } = group;
+                let kept: Vec<DuplicateFile> = files.into_iter().filter(unchanged).collect();
+                let changed = (before - kept.len()) as u64;
+                if kept.len() < 2 {
+                    (None, changed)
+                } else {
+                    (
+                        Some(DuplicateGroup::new(id, file_size_bytes, kept)),
+                        changed,
+                    )
+                }
+            })
+            .collect::<Vec<_>>()
+    }))
+    .map_err(|_| PostCheckError::Internal("worker panic".into()))?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(PostCheckError::Cancelled);
+    }
+
+    let mut changed_total = 0u64;
+    let mut modified_any = false;
+    let mut groups = Vec::with_capacity(checked.len());
+    for (group, changed) in checked {
+        changed_total += changed;
+        modified_any |= changed > 0;
+        groups.extend(group);
+    }
+    if modified_any {
+        // Display names can change when a copy is dropped: restore the A-Z order and ids.
+        groups.sort_by(|a, b| {
+            domain::cmp_groups_by_name(a, b).then_with(|| {
+                a.files
+                    .first()
+                    .map(|f| &f.path)
+                    .cmp(&b.files.first().map(|f| &f.path))
+            })
+        });
+        for (idx, group) in groups.iter_mut().enumerate() {
+            group.id = format!("grp-{:05}", idx + 1);
+        }
+    }
+    let totals = group_totals(&groups);
+    result.groups = groups;
+    result.total_groups = totals.total_groups;
+    result.extra_copies = totals.extra_copies;
+    result.extra_copies_bytes = totals.extra_copies_bytes;
+    Ok(changed_total)
 }
 
 /// Runs `scanner` over `config` and applies the completion rules.
@@ -165,7 +276,8 @@ pub fn post_check(_result: &mut ScanResult) -> Result<u64, PostCheckError> {
 /// `persist` saves a finished result (with its skipped count) and returns an error text for
 /// the log on failure; it runs only after every check passed, so a failed or cancelled scan
 /// never touches the stored snapshot. Panics in the scanner or in `persist` become
-/// `Failed { reason: Crashed }`.
+/// `Failed { reason: Crashed }`. The result is [`post_check`]ed first; use [`run_scan_checked`]
+/// to also receive the changed-during-scan count.
 pub fn run_scan(
     scanner: &dyn DuplicateScanner,
     config: &ScanConfig,
@@ -173,6 +285,26 @@ pub fn run_scan(
     on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
     checks: &Checks<'_>,
     persist: &dyn Fn(&ScanResult, u64) -> Result<(), String>,
+) -> ScanEnd {
+    run_scan_checked(
+        scanner,
+        config,
+        cancel,
+        on_progress,
+        checks,
+        &|result, skipped, _changed| persist(result, skipped),
+    )
+}
+
+/// [`run_scan`] whose `persist` also gets the number of files dropped by [`post_check`]
+/// (`changed_during_scan`).
+pub fn run_scan_checked(
+    scanner: &dyn DuplicateScanner,
+    config: &ScanConfig,
+    cancel: Arc<AtomicBool>,
+    on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
+    checks: &Checks<'_>,
+    persist: &dyn Fn(&ScanResult, u64, u64) -> Result<(), String>,
 ) -> ScanEnd {
     let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| {
         scanner.scan_detailed(config, cancel.clone(), on_progress)
@@ -185,7 +317,7 @@ pub fn run_scan(
     if cancel.load(Ordering::Relaxed) {
         return ScanEnd::Cancelled;
     }
-    let output = match outcome {
+    let mut output = match outcome {
         Err(_) => return failed(ScanFailureReason::Crashed, 0),
         Ok(Err(DomainError::Cancelled)) => return ScanEnd::Cancelled,
         Ok(Err(e)) => {
@@ -213,7 +345,24 @@ pub fn run_scan(
         return failed(vanished_reason(&lost, checks.exists), skipped);
     }
 
-    let saved = std::panic::catch_unwind(AssertUnwindSafe(|| persist(&output.result, skipped)));
+    // Files may have changed while the scan ran: drop them before anything is saved.
+    let changed = match post_check_cancellable(&mut output.result, &cancel) {
+        Ok(n) => n,
+        Err(PostCheckError::Cancelled) => return ScanEnd::Cancelled,
+        Err(e) => {
+            eprintln!("{e}");
+            return failed(ScanFailureReason::Internal, skipped);
+        }
+    };
+    // The roots must also still be readable after the check (a drive pulled during it).
+    let lost = inaccessible_roots(&config.roots, checks.accessible);
+    if !lost.is_empty() {
+        return failed(vanished_reason(&lost, checks.exists), skipped);
+    }
+
+    let saved = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        persist(&output.result, skipped, changed)
+    }));
     match saved {
         Err(_) => failed(ScanFailureReason::Crashed, skipped),
         Ok(Err(e)) => {

@@ -7,10 +7,15 @@ use std::path::Path;
 
 /// Builds the stable group list from czkawka's size -> hash groups map.
 ///
+/// Every row is re-checked with `is_excluded` (the protection set): a row inside a protected
+/// location is dropped even if the engine returned it, and a group left with fewer than two
+/// files is dropped (WP2.D).
+///
 /// Returns the groups sorted A-Z by display name (ties: first path), ids assigned in that
 /// order, and the number of files placed in groups.
 pub(crate) fn build_groups(
     results_map: BTreeMap<u64, Vec<Vec<DuplicateEntry>>>,
+    is_excluded: &dyn Fn(&Path) -> bool,
 ) -> (Vec<DuplicateGroup>, u64) {
     let mut groups = Vec::new();
     let mut files_in_groups = 0u64;
@@ -20,23 +25,29 @@ pub(crate) fn build_groups(
             if entries.len() < 2 {
                 continue;
             }
-            files_in_groups += entries.len() as u64;
             let files: Vec<DuplicateFile> = entries
                 .into_iter()
-                .map(|entry| {
+                .filter_map(|entry| {
                     // czkawka lowercases Windows paths; restore the real casing.
-                    let path = dunce::canonicalize(&entry.path).unwrap_or(entry.path);
+                    let path = dunce::canonicalize(&entry.path).unwrap_or(entry.path.clone());
+                    if is_excluded(&path) || is_excluded(&entry.path) {
+                        return None;
+                    }
                     let file_name = file_name_of(&path);
                     let extension = extension_of(&path);
-                    DuplicateFile {
+                    Some(DuplicateFile {
                         path,
                         file_name,
                         extension,
                         size_bytes: entry.size,
                         modified_timestamp: i64::try_from(entry.modified_date).ok(),
-                    }
+                    })
                 })
                 .collect();
+            if files.len() < 2 {
+                continue;
+            }
+            files_in_groups += files.len() as u64;
             groups.push(DuplicateGroup::new(String::new(), file_size, files));
         }
     }
@@ -90,6 +101,38 @@ mod tests {
     fn files_scanned_estimate_never_below_files_in_groups() {
         assert_eq!(files_scanned_estimate(0, 3), 3);
         assert_eq!(files_scanned_estimate(1200, 3), 1200);
+    }
+
+    fn entry(path: &str) -> DuplicateEntry {
+        DuplicateEntry {
+            path: std::path::PathBuf::from(path),
+            modified_date: 1,
+            size: 5,
+            hash: String::new(),
+        }
+    }
+
+    #[test]
+    fn excluded_rows_and_short_groups_are_dropped() {
+        let mut map = BTreeMap::new();
+        map.insert(
+            5,
+            vec![
+                vec![
+                    entry(r"Z:\ok.txt"),
+                    entry(r"Z:\ok.txt"),
+                    entry(r"Z:\prot\c.txt"),
+                ],
+                vec![entry(r"Z:\ok\d.txt"), entry(r"Z:\prot\e.txt")],
+            ],
+        );
+        let (groups, files) = build_groups(map, &|p| p.starts_with(r"Z:\prot"));
+        assert_eq!(groups.len(), 1);
+        assert_eq!(files, 2);
+        assert!(groups[0]
+            .files
+            .iter()
+            .all(|f| !f.path.starts_with(r"Z:\prot")));
     }
 
     #[test]

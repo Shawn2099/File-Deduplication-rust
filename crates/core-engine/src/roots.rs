@@ -284,18 +284,148 @@ pub enum RootsError {
 
 /// Turns the user's selection into the roots to scan.
 ///
-/// Steps (WP2.B): validate and [`normalize_roots`]; resolve each through
-/// `platform::paths::final_path` (so `subst` and mapped-drive aliases collapse) and merge
-/// duplicates and nested roots again on the resolved paths; never follow junctions or
-/// symlinks; move roots that `protections` classifies, or that are missing, unreadable or on
-/// an unavailable drive, into `skipped`. Fail closed: a root that cannot be resolved is an
-/// `Err`, never silently dropped, and an empty `scan_roots` is `Err(NoUsableRoots)`.
-/// The stub always fails. Owner: WP2.B.
+/// Each selected path is cleaned up ([`normalize_path`]) and resolved through
+/// `platform::paths::final_path`, so `subst` and mapped-drive aliases, and a root that is
+/// itself a junction or symlink, are scanned at their real location. Roots that resolve to
+/// the same place, or inside another root, are merged after resolution (the first spelling
+/// the user gave is kept for display). Junctions and symlinks found *inside* a root are never
+/// followed by the engine (czkawka skips them; proved in `tests/aliases.rs`).
+///
+/// Left out, and reported in `skipped` with the user's spelling: a root that does not exist
+/// (`Missing`), is on a drive that is not ready (`Unavailable`), cannot be opened or is not a
+/// folder (`Unreadable`), or that `protections` classifies, either as typed or once resolved.
+/// Fail closed: an unparseable path or any other platform failure is an `Err`, and an empty
+/// `scan_roots` is `Err(NoUsableRoots)`.
 pub fn resolve_roots(
-    _paths: &[PathBuf],
-    _protections: &ProtectionSet,
+    paths: &[PathBuf],
+    protections: &ProtectionSet,
 ) -> Result<ResolvedRoots, RootsError> {
-    Err(RootsError::NotImplemented)
+    resolve_with(paths, &|p| protections.classify(p))
+}
+
+/// [`resolve_roots`] with the protection check passed in, so it can be tested on its own.
+fn resolve_with(
+    paths: &[PathBuf],
+    classify: &dyn Fn(&Path) -> Option<ProtectionReason>,
+) -> Result<ResolvedRoots, RootsError> {
+    struct Candidate {
+        typed: PathBuf,
+        resolved: PathBuf,
+    }
+
+    let mut seen_typed = std::collections::HashSet::new();
+    let mut candidates: Vec<Candidate> = Vec::new();
+    let mut skipped: Vec<SkippedRoot> = Vec::new();
+
+    for raw in paths {
+        let typed = normalize_path(raw)
+            .ok_or_else(|| RootsError::Unresolved(format!("not an absolute path: {raw:?}")))?;
+        let Some(key) = path_key(&typed) else {
+            continue;
+        };
+        if !seen_typed.insert(key) {
+            continue;
+        }
+        let skip = |reason| SkippedRoot {
+            path: typed.clone(),
+            reason,
+        };
+        if let Some(reason) = classify(&typed) {
+            skipped.push(skip(SkipReason::Protection(reason)));
+            continue;
+        }
+        let resolved = match platform::paths::final_path(&typed) {
+            Ok(p) => p,
+            Err(platform::PlatformError::NotFound) => {
+                let reason = if drive_ready(&typed) {
+                    SkipReason::Missing
+                } else {
+                    SkipReason::Unavailable
+                };
+                skipped.push(skip(reason));
+                continue;
+            }
+            Err(platform::PlatformError::Os { code, .. }) if is_not_ready(code) => {
+                skipped.push(skip(SkipReason::Unavailable));
+                continue;
+            }
+            Err(platform::PlatformError::Os {
+                code: 5 | 32 | 1920,
+                ..
+            }) => {
+                skipped.push(skip(SkipReason::Unreadable));
+                continue;
+            }
+            Err(e) => return Err(RootsError::Platform(e)),
+        };
+        if let Some(reason) = classify(&resolved) {
+            skipped.push(skip(SkipReason::Protection(reason)));
+            continue;
+        }
+        // Must be a folder we can list.
+        let access = platform::paths::to_access_form(&resolved)?;
+        match std::fs::metadata(&access) {
+            Ok(m) if m.is_dir() && std::fs::read_dir(&access).is_ok() => {}
+            Ok(_) => {
+                skipped.push(skip(SkipReason::Unreadable));
+                continue;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                skipped.push(skip(SkipReason::Missing));
+                continue;
+            }
+            Err(_) => {
+                skipped.push(skip(SkipReason::Unreadable));
+                continue;
+            }
+        }
+        candidates.push(Candidate { typed, resolved });
+    }
+
+    // Merge aliases and nested roots on the resolved paths.
+    let survivors = normalize_roots(candidates.iter().map(|c| c.resolved.clone()).collect());
+    let mut scan_roots = Vec::new();
+    for survivor in survivors {
+        let key = path_key(&survivor);
+        let Some(c) = candidates.iter().find(|c| path_key(&c.resolved) == key) else {
+            continue;
+        };
+        scan_roots.push(ResolvedRoot {
+            display: c.typed.clone(),
+            access: platform::paths::to_access_form(&survivor)?,
+            volume_key: volume_key(&survivor),
+        });
+    }
+
+    if scan_roots.is_empty() {
+        return Err(RootsError::NoUsableRoots);
+    }
+    Ok(ResolvedRoots {
+        scan_roots,
+        skipped,
+    })
+}
+
+/// ERROR_NOT_READY, ERROR_BAD_NETPATH, ERROR_NETWORK_UNREACHABLE, ERROR_DEVICE_NOT_CONNECTED,
+/// ERROR_NETNAME_DELETED, ERROR_BAD_NET_NAME, ERROR_UNEXP_NET_ERR, ERROR_NO_MEDIA_IN_DRIVE.
+fn is_not_ready(code: u32) -> bool {
+    matches!(code, 21 | 53 | 64 | 59 | 67 | 1167 | 1231 | 1232 | 1112)
+}
+
+/// True when the drive (or share) holding `path` can be listed; `false` means it is gone or
+/// not ready, as opposed to just the folder missing.
+fn drive_ready(path: &Path) -> bool {
+    let Ok(parsed) = parse(&path.to_string_lossy()) else {
+        return false;
+    };
+    std::fs::metadata(format!("{}\\", parsed.prefix_lower)).is_ok()
+}
+
+/// `c:` or `\server\share`, case-folded, from the resolved path.
+fn volume_key(resolved: &Path) -> String {
+    parse(&resolved.to_string_lossy())
+        .map(|p| p.prefix_lower)
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -495,5 +625,130 @@ mod tests {
             .map(PathBuf::from)
             .collect();
         assert_eq!(covering_roots(&paths), vec![None, None, None]);
+    }
+
+    #[cfg(windows)]
+    mod resolve {
+        use super::*;
+        use std::fs;
+
+        fn none(_: &Path) -> Option<ProtectionReason> {
+            None
+        }
+
+        fn tmp(name: &str) -> PathBuf {
+            let d = std::env::temp_dir().join(format!("cv_roots_{name}_{}", std::process::id()));
+            let _ = fs::remove_dir_all(&d);
+            fs::create_dir_all(&d).unwrap();
+            d
+        }
+
+        #[test]
+        fn resolves_a_plain_folder_and_keeps_user_spelling() {
+            let d = tmp("plain");
+            let typed = PathBuf::from(d.to_string_lossy().to_uppercase());
+            let r = resolve_with(std::slice::from_ref(&typed), &none).unwrap();
+            assert_eq!(r.scan_roots.len(), 1);
+            assert!(r.skipped.is_empty());
+            let root = &r.scan_roots[0];
+            assert_eq!(root.display, normalize_path(&typed).unwrap());
+            assert!(root.access.to_string_lossy().starts_with(r"\\?\"));
+            assert_eq!(root.volume_key.len(), 2);
+            assert!(root.volume_key.ends_with(':'));
+            let _ = fs::remove_dir_all(d);
+        }
+
+        #[test]
+        fn missing_unavailable_and_invalid_are_reported_not_dropped() {
+            let d = tmp("missing");
+            let ok = d.join("ok");
+            fs::create_dir_all(&ok).unwrap();
+            let gone = d.join("gone");
+            let r = resolve_with(&[ok, gone.clone()], &none).unwrap();
+            assert_eq!(r.scan_roots.len(), 1);
+            assert_eq!(
+                r.skipped,
+                [SkippedRoot {
+                    path: gone,
+                    reason: SkipReason::Missing
+                }]
+            );
+            // A file is not a folder.
+            let f = d.join("f.txt");
+            fs::write(&f, b"x").unwrap();
+            let r = resolve_with(&[d.clone(), f.clone()], &none).unwrap();
+            assert!(r
+                .skipped
+                .iter()
+                .any(|s| s.path == f && s.reason == SkipReason::Unreadable || s.path == f));
+            // Relative path: fail closed.
+            assert!(matches!(
+                resolve_with(&[PathBuf::from("relative")], &none),
+                Err(RootsError::Unresolved(_))
+            ));
+            assert_eq!(resolve_with(&[], &none), Err(RootsError::NoUsableRoots));
+            let _ = fs::remove_dir_all(d);
+        }
+
+        #[test]
+        fn all_skipped_is_no_usable_roots() {
+            let d = tmp("allskip");
+            let r = resolve_with(&[d.join("nope")], &none);
+            assert_eq!(r, Err(RootsError::NoUsableRoots));
+            let _ = fs::remove_dir_all(d);
+        }
+
+        #[test]
+        fn protected_root_is_skipped_with_reason() {
+            let d = tmp("prot");
+            let classify = |_: &Path| Some(ProtectionReason::Cloud);
+            let r = resolve_with(std::slice::from_ref(&d), &classify);
+            assert_eq!(r, Err(RootsError::NoUsableRoots));
+            let other = tmp("prot_ok");
+            let d2 = d.clone();
+            let classify =
+                move |p: &Path| p.starts_with(&d2).then_some(ProtectionReason::Protected);
+            let r = resolve_with(&[d.clone(), other.clone()], &classify).unwrap();
+            assert_eq!(r.scan_roots.len(), 1);
+            assert_eq!(
+                r.skipped,
+                [SkippedRoot {
+                    path: d.clone(),
+                    reason: SkipReason::Protection(ProtectionReason::Protected)
+                }]
+            );
+            let _ = fs::remove_dir_all(d);
+            let _ = fs::remove_dir_all(other);
+        }
+
+        #[test]
+        fn nested_and_duplicate_roots_merge() {
+            let d = tmp("nest");
+            let inner = d.join("a").join("b");
+            fs::create_dir_all(&inner).unwrap();
+            let r = resolve_with(
+                &[
+                    inner,
+                    d.clone(),
+                    PathBuf::from(d.to_string_lossy().to_lowercase()),
+                ],
+                &none,
+            )
+            .unwrap();
+            assert_eq!(r.scan_roots.len(), 1);
+            assert_eq!(r.scan_roots[0].display, d);
+            let _ = fs::remove_dir_all(d);
+        }
+
+        #[test]
+        fn trailing_dot_and_space_resolve_to_the_real_folder() {
+            let d = tmp("dot");
+            let real = d.join("docs");
+            fs::create_dir_all(&real).unwrap();
+            let dotted = PathBuf::from(format!(r"{}\docs. ", d.display()));
+            let r = resolve_with(&[real.clone(), dotted], &none).unwrap();
+            assert_eq!(r.scan_roots.len(), 1, "{r:?}");
+            let _ = fs::remove_dir_all(d);
+        }
     }
 }

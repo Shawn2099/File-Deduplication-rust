@@ -22,10 +22,11 @@ pub use query::MAX_PAGE;
 
 use domain::{
     group_totals, DuplicateFile, DuplicateGroup, FilterOptions, GroupPage, GroupQuery,
-    ResultSummary, ScanResult, SkippedSummary,
+    ResultSummary, ScanResult, SkippedLocation, SkippedSummary,
 };
 use paths::{clamp_i64, drive_of, fold, path_string};
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -46,6 +47,18 @@ pub enum OpenOutcome {
 pub struct SnapshotMeta {
     pub skipped: SkippedSummary,
     pub changed_during_scan: u64,
+    /// Selected locations left out before the scan (protected, cloud, unavailable, ...).
+    pub skipped_locations: Vec<SkippedLocation>,
+}
+
+/// What the `skipped_json` column holds: the engine's skipped files plus the skipped
+/// locations. `locations` has a default so snapshots written before Phase 2 still load.
+#[derive(Serialize, Deserialize)]
+struct StoredSkipped {
+    count: u64,
+    examples: Vec<String>,
+    #[serde(default)]
+    locations: Vec<SkippedLocation>,
 }
 
 /// Result of [`Store::import_legacy_json`].
@@ -153,6 +166,7 @@ impl Store {
             return Ok(None);
         };
         let roots: Vec<String> = serde_json::from_str(&roots)?;
+        let skipped: StoredSkipped = serde_json::from_str(&skipped)?;
         Ok(Some(ResultSummary {
             scanned_at_utc: at,
             roots: roots.into_iter().map(PathBuf::from).collect(),
@@ -160,8 +174,12 @@ impl Store {
             extra_copies: extra as u64,
             extra_bytes: bytes as u64,
             trial_limited: trial,
-            skipped: serde_json::from_str(&skipped)?,
+            skipped: SkippedSummary {
+                count: skipped.count,
+                examples: skipped.examples,
+            },
             changed_during_scan: changed as u64,
+            skipped_locations: skipped.locations,
         }))
     }
 
@@ -334,7 +352,11 @@ impl Store {
                 result.completed_at_utc,
                 serde_json::to_string(&roots)?,
                 clamp_i64(result.total_files_scanned),
-                serde_json::to_string(&meta.skipped)?,
+                serde_json::to_string(&StoredSkipped {
+                    count: meta.skipped.count,
+                    examples: meta.skipped.examples.clone(),
+                    locations: meta.skipped_locations.clone(),
+                })?,
                 clamp_i64(meta.changed_during_scan),
                 result.trial_limited,
                 totals.total_groups as i64,

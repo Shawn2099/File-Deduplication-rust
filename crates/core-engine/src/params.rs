@@ -1,8 +1,25 @@
 //! Scan tuning: thread counts per performance setting. Phase 4 also moves every czkawka
 //! flag here and replaces the global thread pool with a per-scan pool.
 
-use domain::ScanPerformance;
+use crate::protections::{ProtectionReason, ProtectionSet};
+use crate::roots::ResolvedRoots;
+use domain::{ScanConfig, ScanPerformance};
+use std::path::PathBuf;
 use std::sync::Once;
+
+/// The exclusion set a scan runs with: exactly the folders the caller resolved
+/// (`resolve_protections` entries plus the user's custom folders), handed to the engine as
+/// `ScanConfig::excluded_folders`. The engine passes them to czkawka and re-checks every
+/// result row against the same set. The engine adds nothing of its own, so the caller is the
+/// single source of truth for what is protected.
+pub fn exclusion_set(excluded_folders: &[PathBuf]) -> ProtectionSet {
+    ProtectionSet::from_entries(
+        excluded_folders
+            .iter()
+            .map(|p| (p.clone(), ProtectionReason::Protected))
+            .collect(),
+    )
+}
 
 /// Scan thread count for a performance setting. `cores` is the machine's logical core count.
 /// Low = a quarter, Balanced = half, High = all; never fewer than one.
@@ -12,6 +29,30 @@ pub fn thread_count_for(performance: ScanPerformance, cores: usize) -> usize {
         ScanPerformance::Low => (cores / 4).max(1),
         ScanPerformance::Balanced => (cores / 2).max(1),
         ScanPerformance::High => cores,
+    }
+}
+
+/// The engine configuration for resolved roots and protections: `\?\` access paths in,
+/// every protection entry (built-in, cloud, own data folder, custom folders) as an exclusion.
+pub fn scan_config(
+    resolved: &ResolvedRoots,
+    protections: &ProtectionSet,
+    use_built_in_protections: bool,
+    performance: ScanPerformance,
+) -> ScanConfig {
+    ScanConfig {
+        roots: resolved
+            .scan_roots
+            .iter()
+            .map(|r| r.access.clone())
+            .collect(),
+        excluded_folders: protections
+            .entries()
+            .iter()
+            .map(|(path, _)| path.clone())
+            .collect(),
+        use_built_in_protections,
+        performance,
     }
 }
 

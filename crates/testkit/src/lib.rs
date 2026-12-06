@@ -168,6 +168,69 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// Creates a directory junction `link` pointing at `target` (`mklink /J`, no admin needed).
+/// The junction is not recorded in any manifest. Windows only.
+#[cfg(windows)]
+pub fn make_junction(link: &Path, target: &Path) -> io::Result<()> {
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link.to_string_lossy().replace('/', "\\"))
+        .arg(target.to_string_lossy().replace('/', "\\"))
+        .output()?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        ))
+    }
+}
+
+/// A `subst` drive letter pointing at a folder, removed again on drop. Windows only.
+#[cfg(windows)]
+#[derive(Debug)]
+pub struct Subst {
+    letter: char,
+}
+
+#[cfg(windows)]
+impl Subst {
+    /// Maps the highest free drive letter to `target`; `None` when no letter is free or
+    /// `subst` fails (callers skip their test then).
+    pub fn new(target: &Path) -> Option<Self> {
+        for letter in ('F'..='Z').rev() {
+            if Path::new(&format!("{letter}:\\")).exists() {
+                continue;
+            }
+            let ok = std::process::Command::new("subst")
+                .arg(format!("{letter}:"))
+                .arg(target)
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+            if ok {
+                return Some(Self { letter });
+            }
+        }
+        None
+    }
+
+    /// The drive root, such as `Z:\`.
+    pub fn root(&self) -> PathBuf {
+        PathBuf::from(format!("{}:\\", self.letter))
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Subst {
+    fn drop(&mut self) {
+        let _ = std::process::Command::new("subst")
+            .arg(format!("{}:", self.letter))
+            .arg("/D")
+            .output();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

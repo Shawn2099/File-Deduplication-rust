@@ -14,22 +14,36 @@
     const icon = letter.toUpperCase() === "C:" ? "computer" : s.icon;
     const name = `${d.label || "Local Disk"} (${letter})`;
     const used = d.total_bytes ? `${cv.formatBytes(d.total_bytes - d.free_bytes)} used of ${cv.formatBytes(d.total_bytes)}` : "";
-    const on = d.preselected;
+    const off = d.selectable === false || d.available === false;
+    const on = d.preselected && !off;
+    const look = off
+      ? "border border-light-outline-variant opacity-60 cursor-not-allowed"
+      : `${on ? "border-2 border-light-primary" : "border border-light-outline-variant hover:border-light-outline"} cursor-pointer`;
+    const badge = off ? "Not available" : s.badge;
     return `
-      <label class="drive-card h-full min-h-[124px] flex items-center gap-gutter-lg p-gutter-lg rounded-md bg-light-surface ${on ? "border-2 border-light-primary" : "border border-light-outline-variant hover:border-light-outline"} cursor-pointer transition-colors duration-state-change">
-        <input type="checkbox" ${on ? "checked" : ""} data-drive="${esc(letter.toUpperCase())}" data-root="${esc(d.root)}" class="drive-checkbox w-5 h-5 rounded text-light-primary focus:ring-light-primary shrink-0">
+      <label class="drive-card h-full min-h-[124px] flex items-center gap-gutter-lg p-gutter-lg rounded-md bg-light-surface ${look} transition-colors duration-state-change"${off ? ' aria-disabled="true"' : ""}>
+        <input type="checkbox" ${on ? "checked" : ""} ${off ? "disabled" : ""} data-drive="${esc(letter.toUpperCase())}" data-root="${esc(d.root)}" class="drive-checkbox w-5 h-5 rounded text-light-primary focus:ring-light-primary shrink-0">
         <div class="w-12 h-12 rounded ${s.box} flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-[26px]" aria-hidden="true">${icon}</span>
         </div>
         <div class="flex flex-col gap-1.5 flex-1 min-w-0">
           <div class="flex items-center justify-between gap-gutter-sm">
             <span class="font-title text-title-md text-light-on-surface truncate">${esc(name)}</span>
-            <span class="px-2.5 py-1 rounded ${s.box} font-label text-label-sm whitespace-nowrap">${s.badge}</span>
+            <span class="px-2.5 py-1 rounded ${s.box} font-label text-label-sm whitespace-nowrap">${badge}</span>
           </div>
           <span class="font-body text-body-md text-light-on-surface-variant tabular-nums">${used}</span>
         </div>
       </label>`;
   }
+
+  // Select All / Clear skip drives that cannot be selected (no media, disconnected).
+  window.selectAllDrives = function (checked) {
+    document.querySelectorAll(".drive-checkbox:not(:disabled)").forEach((cb) => {
+      cb.checked = checked;
+      updateDriveCardStyle(cb);
+    });
+    updateSummary();
+  };
 
   async function loadDrives() {
     const grid = document.querySelector('section[aria-label="Drive selection"] .grid');
