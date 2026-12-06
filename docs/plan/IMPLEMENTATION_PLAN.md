@@ -37,7 +37,8 @@ Precedence when documents disagree: PRD Addendum > PRD > this plan > Stitch mock
 
 | Need | Choice |
 |---|---|
-| App shell | Tauri v2, NSIS installer only (per-machine, offline WebView2 bootstrapper) |
+| Versions | Latest **stable** release of every dependency when a phase starts. No alpha/beta/rc (Tauri 3 is alpha, so V1 stays on Tauri 2). As of 2026-12-06: Tauri 2.13, tauri-plugin-dialog 2.9, React 19.3, Vite 8, TypeScript 7, Tailwind 4.3, rusqlite 0.43, rust_xlsxwriter 0.105, ed25519-dalek 3, windows 0.101. |
+| App shell | Tauri 2 (latest stable), NSIS installer only (per-machine, offline WebView2 bootstrapper) |
 | Engine | `czkawka_core` 12.0.2 (`DuplicateFinder`, `CheckingMethod::Hash`, `HashType::Blake3`) |
 | UI | React 19 + TypeScript + Vite; Tailwind CSS v4 compiled at build time (`@tailwindcss/vite`); no CDN |
 | Icons | `material-symbols` npm package (Apache-2.0), bundled locally |
@@ -143,7 +144,15 @@ Rules:
 
 ## 6. UI design and porting rules
 
-Source mockups: `docs/ui/stitch_auditclips_file_deduplication_software/stitch_auditclips_file_deduplication_software/<screen>/code.html`. Port their layout, colour tokens and spacing into React components. Do not copy their CDN links, demo data or inline scripts.
+Source mockups: `docs/ui/stitch_auditclips_file_deduplication_software/stitch_auditclips_file_deduplication_software/<screen>/code.html`.
+
+**Use the Stitch UI directly, with minimal changes.** For each screen:
+1. Copy its `<body>` markup into a React component nearly verbatim: `class`→`className`, `for`→`htmlFor`, inline `style` strings→objects, self-close void tags. Keep the Tailwind classes as they are.
+2. Move the `tailwind.config` block (colours, radius, spacing, font sizes) from the mockup `<head>` into one shared Tailwind v4 `@theme` in `ui/src/styles/theme.css`, so the existing class names keep working. Colours become CSS variables for the later dark theme.
+3. Replace demo data with props and backend data; replace inline `<script>` behaviour with React state.
+4. Drop the CDN `<script>`/`<link>` tags; Tailwind is compiled and Material Symbols is bundled.
+5. Factor repeated blocks (menu, dialogs, path rows) into shared components only where two or more screens use them.
+6. Apply only the fixes below. Anything else in the mockup stays as designed.
 
 Fix while porting:
 - Native Windows title bar and window controls (Minimise, Maximise, Restore, Close). Remove any drawn title bar.
