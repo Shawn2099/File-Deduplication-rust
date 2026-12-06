@@ -774,6 +774,7 @@ dependencies = [
  "crossbeam-channel",
  "czkawka_core",
  "domain",
+ "dunce",
  "sysinfo",
  "time",
 ]

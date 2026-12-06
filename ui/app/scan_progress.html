@@ -1,0 +1,479 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scanning — ClearVault CA</title>
+  <script src="vendor/tailwind.js"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#006C4A',
+        'warning': '#B45309',
+        'network-container': '#F3E8FF',
+        'on-network-container': '#6B21A8',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#EFF6FF',
+        'light-secondary': '#006C4A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#065F46',
+        'light-tertiary': '#334155',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F1F5F9',
+        'light-on-tertiary-container': '#1E293B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F2F4F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E0E3E5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#EFF6FF',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#93C5FD',
+        'dark-primary': '#93C5FD',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#EFF6FF',
+        'dark-secondary': '#6EE7B7',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#065F46',
+        'dark-on-secondary-container': '#D1FAE5',
+        'dark-tertiary': '#CBD5E1',
+        'dark-on-tertiary': '#0F172A',
+        'dark-tertiary-container': '#1E293B',
+        'dark-on-tertiary-container': '#F1F5F9',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B1120',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#0B1120',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-variant': '#1E293B',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F8FAFC',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#1D4ED8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'headline': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'title': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'body': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'label': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'mono': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes indeterminate-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+    .progress-indeterminate {
+      width: 35% !important;
+      animation: indeterminate-slide 1.5s ease-in-out infinite;
+    }
+  
+  @keyframes cvContentIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes cvMenuIn { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes cvDialogIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+  main { animation: cvContentIn 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+  #app-menu-dropdown:not(.hidden) { animation: cvMenuIn 140ms cubic-bezier(0.2, 0, 0, 1) both; transform-origin: top right; }
+  [role="dialog"]:not(.hidden) > div { animation: cvDialogIn 150ms cubic-bezier(0.2, 0, 0, 1) both; }
+  button, a { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out, box-shadow 120ms ease-out; }
+  button:active:not(:disabled), a:active { transform: scale(0.985); }
+  @media (prefers-reduced-motion: reduce) { main, #app-menu-dropdown, [role="dialog"] > div, button, a { animation: none !important; transition: none !important; transform: none !important; } }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar (Identical to Page 1) -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="body-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="body-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" onclick="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" onclick="openCloseScanDialog()" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Fixed Three-Step Progress Indicator (Step 1 Completed, Step 2 Active, Step 3 Pending) -->
+      <div class="border-b border-light-outline-variant bg-light-surface px-gutter-xl py-3.5 flex items-center justify-center gap-gutter-lg shrink-0">
+        <div class="flex items-center gap-gutter-sm text-light-secondary">
+          <span class="w-6 h-6 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center font-label text-label-sm">✓</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Select Location</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-primary">
+          <span class="w-6 h-6 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-sm tabular-nums">2</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Scanning</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-on-surface">
+          <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface flex items-center justify-center font-label text-label-sm tabular-nums">3</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Results &amp; Report</span>
+        </div>
+      </div>
+
+      <!-- Centrally Positioned Main Scanning Section -->
+      <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl bg-light-surface flex items-center justify-center">
+        <div class="w-full max-w-[720px] flex flex-col gap-gutter-xl">
+
+          <!-- Heading & Supporting Text -->
+          <section class="flex flex-col gap-gutter-sm text-center items-center">
+            <h1 class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Scanning for duplicates</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose" data-design-text-token="body-md">
+              Please wait while ClearVault checks your selected locations.
+            </p>
+          </section>
+
+          <!-- Minimal Scanning Panel -->
+          <section aria-label="Scan progress" class="bg-light-surface border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-xl">
+
+            <!-- A. Overall Progress (Prominent % + Horizontal Bar) -->
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-baseline justify-between gap-gutter-md">
+                <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Overall progress</span>
+                <span id="scan-percent" class="font-display text-display-lg text-light-primary tabular-nums" data-design-text-token="display-lg">64%</span>
+              </div>
+
+              <div id="scan-bar-track" class="w-full h-5 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Overall scan progress">
+                <div id="scan-bar" class="h-full bg-light-primary rounded-full transition-all duration-surface-enter" style="width: 64%;"></div>
+              </div>
+            </div>
+
+            <!-- B. Current Processing Stage -->
+            <div class="p-gutter-lg rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-md">
+              <div class="w-10 h-10 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">sync</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Current stage</span>
+                <span id="scan-stage" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Calculating file hashes...</span>
+              </div>
+            </div>
+
+            <!-- C. Stage-Appropriate Files Processed & D. Elapsed Time -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div id="stage-files-card" class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
+                <span id="stage-files-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Files hashed in this stage</span>
+                <span id="stage-files-count" class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">24,810 of 38,600 files</span>
+              </div>
+
+              <div class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
+                <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Elapsed time</span>
+                <span id="elapsed-time" class="font-display text-2xl font-bold text-light-on-surface tabular-nums">01:39</span>
+              </div>
+            </div>
+
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Fixed Bottom Footer with Cancel Scan -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
+        <div class="max-w-[960px] w-full mx-auto flex items-center justify-end gap-gutter-md">
+          <button type="button" onclick="openCancelDialog()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 hover:border-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel Scan</span>
+          </button>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Cancel Confirmation Dialog -->
+  <div id="cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-dialog-title" class="hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md">
+    <div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-sm">
+        <h2 id="cancel-dialog-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Cancel this scan?</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+          Your scan will stop. You can return to the location selection screen and start again.
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+        <button type="button" onclick="closeCancelDialog()" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Keep Scanning</span>
+        </button>
+        <a href="start_scan.html" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-error text-light-on-error hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Cancel Scan</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Close During Scanning Confirmation Dialog -->
+  <div id="close-scan-dialog" role="dialog" aria-modal="true" aria-labelledby="close-scan-title" class="hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md">
+    <div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+      <div class="p-gutter-lg flex items-start gap-gutter-md bg-light-surface">
+        <div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">warning</span>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <h2 id="close-scan-title" class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Close ClearVault CA?</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            A scan is currently in progress. Closing the application will interrupt the scan. Do you want to close anyway?
+          </p>
+        </div>
+      </div>
+      <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
+        <a href="start_scan.html" class="h-10 inline-flex items-center px-gutter-md rounded border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-label text-label-sm">Close Application</a>
+        <button type="button" onclick="closeCloseScanDialog()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue Scanning</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleAppMenu() {
+      const menu = document.getElementById('app-menu-dropdown');
+      const btn = document.getElementById('app-menu-btn');
+      const isHidden = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', String(isHidden));
+    }
+
+    function openCancelDialog() {
+      document.getElementById('cancel-dialog').classList.remove('hidden');
+    }
+
+    function closeCancelDialog() {
+      document.getElementById('cancel-dialog').classList.add('hidden');
+    }
+
+    function openCloseScanDialog() {
+      document.getElementById('close-scan-dialog').classList.remove('hidden');
+    }
+
+    function closeCloseScanDialog() {
+      document.getElementById('close-scan-dialog').classList.add('hidden');
+    }
+
+    let elapsedSeconds = 99;
+    let simPercent = 64;
+    const elapsedEl = document.getElementById('elapsed-time');
+    const simTimer = setInterval(() => {
+      elapsedSeconds++;
+      const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+      const secs = String(elapsedSeconds % 60).padStart(2, '0');
+      elapsedEl.textContent = `${mins}:${secs}`;
+
+      if (simPercent < 100) {
+        simPercent = Math.min(100, simPercent + 6);
+        const processed = Math.round((simPercent / 100) * 18420);
+        updateScanProgress({
+          percent: simPercent,
+          stage: simPercent < 100 ? 'Comparing file contents' : 'Scan complete — opening results...',
+          stageLabel: 'Files compared',
+          processed,
+          total: 18420
+        });
+        if (simPercent === 100) {
+          clearInterval(simTimer);
+          const footer = document.querySelector('footer .max-w-\\[960px\\]');
+          if (footer && !document.getElementById('view-results-btn')) {
+            const btn = document.createElement('a');
+            btn.id = 'view-results-btn';
+            btn.href = 'scan_results.html';
+            btn.className = 'h-11 inline-flex items-center justify-center gap-1.5 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg';
+            btn.innerHTML = '<span>View Results</span><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>';
+            footer.appendChild(btn);
+          }
+        }
+      }
+    }, 1000);
+
+    function updateScanProgress({ percent, stage, stageLabel, processed, total }) {
+      const percentEl = document.getElementById('scan-percent');
+      const barEl = document.getElementById('scan-bar');
+      const trackEl = document.getElementById('scan-bar-track');
+      const stageEl = document.getElementById('scan-stage');
+      const filesCardEl = document.getElementById('stage-files-card');
+      const filesLabelEl = document.getElementById('stage-files-label');
+      const filesCountEl = document.getElementById('stage-files-count');
+
+      if (typeof percent === 'number' && !Number.isNaN(percent)) {
+        const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+        percentEl.textContent = `${clamped}%`;
+        percentEl.classList.remove('hidden');
+        barEl.classList.remove('progress-indeterminate');
+        barEl.style.width = `${clamped}%`;
+        trackEl.setAttribute('aria-valuenow', String(clamped));
+      } else {
+        percentEl.classList.add('hidden');
+        barEl.classList.add('progress-indeterminate');
+        trackEl.removeAttribute('aria-valuenow');
+      }
+
+      if (stage) {
+        stageEl.textContent = stage;
+      }
+
+      if (typeof processed === 'number' && typeof total === 'number' && total > 0) {
+        filesCardEl.classList.remove('hidden');
+        if (stageLabel) filesLabelEl.textContent = stageLabel;
+        filesCountEl.textContent = `${processed.toLocaleString()} of ${total.toLocaleString()} files`;
+      } else {
+        filesCardEl.classList.add('hidden');
+      }
+    }
+  
+    // cvMenuListener
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('app-menu-dropdown');
+      const btn = document.getElementById('app-menu-btn');
+      if (menu && btn && !menu.classList.contains('hidden') && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeCancelDialog();
+        closeCloseScanDialog();
+        const menu = document.getElementById('app-menu-dropdown');
+        const btn = document.getElementById('app-menu-btn');
+        if (menu && btn && !menu.classList.contains('hidden')) {
+          menu.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      }
+    });
+  </script>
+
+
+  <script src="app.js"></script>
+  <script src="wire/scan_progress.js"></script>
+</body></html>

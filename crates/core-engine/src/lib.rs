@@ -207,10 +207,12 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
                 let files: Vec<DuplicateFile> = entries
                     .into_iter()
                     .map(|entry| {
-                        let file_name = file_name_of(&entry.path);
-                        let extension = extension_of(&entry.path);
+                        // czkawka lowercases Windows paths; restore the real casing.
+                        let path = dunce::canonicalize(&entry.path).unwrap_or(entry.path);
+                        let file_name = file_name_of(&path);
+                        let extension = extension_of(&path);
                         DuplicateFile {
-                            path: entry.path,
+                            path,
                             file_name,
                             extension,
                             size_bytes: entry.size,

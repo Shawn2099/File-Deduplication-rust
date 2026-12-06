@@ -4,26 +4,27 @@
   "version": "0.1.0",
   "identifier": "com.innovizta.clearvault-ca",
   "build": {
-    "beforeDevCommand": "npm --prefix ../ui run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm --prefix ../ui run build",
-    "frontendDist": "../ui/dist"
+    "frontendDist": "../ui/app"
   },
   "app": {
     "windows": [
       {
         "title": "ClearVault CA",
-        "width": 1180,
-        "height": 760,
-        "minWidth": 960,
-        "minHeight": 640,
+        "width": 1240,
+        "height": 820,
+        "minWidth": 1024,
+        "minHeight": 680,
         "resizable": true,
-        "label": "main"
+        "label": "main",
+        "decorations": false,
+        "center": true,
+        "url": "index.html"
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
-    }
+      "csp": null
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,

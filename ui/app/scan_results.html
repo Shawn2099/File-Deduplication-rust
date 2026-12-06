@@ -1,0 +1,776 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Duplicate Scan Results — ClearVault CA</title>
+  <script src="vendor/tailwind.js"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#006C4A',
+        'warning': '#B45309',
+        'network-container': '#F3E8FF',
+        'on-network-container': '#6B21A8',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#EFF6FF',
+        'light-secondary': '#006C4A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D1FAE5',
+        'light-on-secondary-container': '#065F46',
+        'light-tertiary': '#334155',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F1F5F9',
+        'light-on-tertiary-container': '#1E293B',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F2F4F6',
+        'light-on-background': '#191C1E',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E0E3E5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#EFF6FF',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#93C5FD',
+        'dark-primary': '#93C5FD',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#EFF6FF',
+        'dark-secondary': '#6EE7B7',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#065F46',
+        'dark-on-secondary-container': '#D1FAE5',
+        'dark-tertiary': '#CBD5E1',
+        'dark-on-tertiary': '#0F172A',
+        'dark-tertiary-container': '#1E293B',
+        'dark-on-tertiary-container': '#F1F5F9',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#0B1120',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#0B1120',
+        'dark-surface-container-low': '#1E293B',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-variant': '#1E293B',
+        'dark-on-surface-variant': '#94A3B8',
+        'dark-outline': '#64748B',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F8FAFC',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#1D4ED8',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'headline': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'title': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'body': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'label': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+        'mono': ['"Segoe UI"', 'system-ui', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  @keyframes cvContentIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes cvMenuIn { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes cvDialogIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+  main { animation: cvContentIn 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+  #app-menu-dropdown:not(.hidden) { animation: cvMenuIn 140ms cubic-bezier(0.2, 0, 0, 1) both; transform-origin: top right; }
+  [role="dialog"]:not(.hidden) > div { animation: cvDialogIn 150ms cubic-bezier(0.2, 0, 0, 1) both; }
+  button, a { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out, box-shadow 120ms ease-out; }
+  button:active:not(:disabled), a:active { transform: scale(0.985); }
+  @media (prefers-reduced-motion: reduce) { main, #app-menu-dropdown, [role="dialog"] > div, button, a { animation: none !important; transition: none !important; transform: none !important; } }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar (Consistent with Pages 1 & 2) -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="body-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="body-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" onclick="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Fixed Three-Step Progress Indicator (Steps 1 & 2 Completed, Step 3 Active) -->
+      <div class="border-b border-light-outline-variant bg-light-surface px-gutter-xl py-3.5 flex items-center justify-center gap-gutter-lg shrink-0">
+        <a href="start_scan.html" class="flex items-center gap-gutter-sm text-light-secondary hover:underline">
+          <span class="w-6 h-6 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center font-label text-label-sm">✓</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Select Location</span>
+        </a>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-secondary">
+          <span class="w-6 h-6 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center font-label text-label-sm">✓</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Scanning</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-primary">
+          <span class="w-6 h-6 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-sm tabular-nums">3</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Results &amp; Report</span>
+        </div>
+      </div>
+
+      <!-- Single Vertically Scrollable Main Content Area -->
+      <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg bg-light-surface">
+        <div class="max-w-[960px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+          <!-- 1. Main Heading & Summary Cards -->
+          <section class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <h1 class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Duplicate Files Found</h1>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+                These files have copies in more than one location.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Files with Duplicates</span>
+                <span class="font-display text-display-lg-mobile text-light-on-surface tabular-nums" data-design-text-token="display-lg-mobile">412</span>
+              </div>
+
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Extra Copies Found</span>
+                <span class="font-display text-display-lg-mobile text-light-on-surface tabular-nums" data-design-text-token="display-lg-mobile">894</span>
+              </div>
+
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Space Used by Extra Copies</span>
+                <span class="font-display text-display-lg-mobile text-light-primary tabular-nums" data-design-text-token="display-lg-mobile">18.4 GB</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Search, Filter & Sort Controls -->
+          <section aria-label="Search and filter results" class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <div class="relative flex-1 min-w-[240px]">
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="search-input" type="search" oninput="applyFilters()" placeholder="Search by file name or location..." class="w-full h-11 rounded border border-light-outline-variant bg-light-surface pl-11 pr-4 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+              </div>
+
+              <select id="filter-type" aria-label="Filter by file type" onchange="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">File Type: All</option>
+                <option value="pdf">PDF (.pdf)</option>
+                <option value="xlsx">Excel (.xlsx)</option>
+                <option value="zip">Archive (.zip)</option>
+                <option value="docx">Word (.docx)</option>
+              </select>
+
+              <select id="filter-location" aria-label="Filter by drive or location" onchange="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">Drive / Location: All</option>
+                <option value="D:\">Drive D:\</option>
+                <option value="E:\">Drive E:\</option>
+                <option value="Z:\">Network Z:\</option>
+              </select>
+
+              <select id="filter-size" aria-label="Filter by file size" onchange="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">File Size: Any</option>
+                <option value="10">10 MB or larger</option>
+                <option value="50">50 MB or larger</option>
+                <option value="100">100 MB or larger</option>
+              </select>
+
+              <button type="button" onclick="resetFilters()" class="h-11 px-3 rounded text-light-primary hover:bg-light-surface-container-low font-label text-label-sm whitespace-nowrap transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Clear Filters</span>
+              </button>
+            </div>
+
+            <!-- Result Count & Sort Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-1">
+              <div class="flex items-center gap-gutter-md">
+                <span id="results-range" class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">Showing 1–50 of 412 groups</span>
+                <button type="button" onclick="toggleAllGroups(true)" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Expand All</button>
+                <button type="button" onclick="toggleAllGroups(false)" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Collapse All</button>
+              </div>
+
+              <div class="flex items-center gap-gutter-sm">
+                <label for="sort-select" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Sort by:</label>
+                <select id="sort-select" onchange="applyFilters()" class="h-9 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                  <option value="size-desc">File Size (Largest first)</option>
+                  <option value="copies-desc">Number of Copies</option>
+                  <option value="name-asc">Filename (A–Z)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Grouped Hierarchical Duplicate List (All Expanded by Default) -->
+          <section aria-label="Duplicate groups list" class="border border-light-outline-variant rounded-md bg-light-surface overflow-hidden">
+            <div id="groups-container" class="divide-y divide-light-outline-variant">
+              <!-- Populated by script -->
+            </div>
+          </section>
+
+          <!-- Pagination Bar -->
+          <section aria-label="Results pagination" class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-sm">
+            <span id="pagination-info" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Page 1 of 9 (412 total groups)</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" onclick="showToast(&#39;Viewing first page of duplicate groups&#39;)" class="h-9 px-3.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Previous</span>
+              </button>
+              <button type="button" onclick="showToast(&#39;Loaded next 50 duplicate groups&#39;)" class="h-9 px-3.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Next</span>
+              </button>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Fixed Bottom Action Bar (Scan Again + Create Report) -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md relative z-20">
+        <div class="max-w-[960px] w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Double-click any file location to open it in Windows Explorer.
+          </p>
+
+          <div class="flex items-center gap-gutter-sm">
+            <button type="button" onclick="openNewScanModal()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+              <span data-design-text-token="body-md">Scan Again</span>
+            </button>
+
+            <div class="relative">
+              <button id="create-report-btn" type="button" onclick="toggleReportMenu()" aria-expanded="false" aria-haspopup="menu" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+                <span data-design-text-token="label-lg">Create Report</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_less</span>
+              </button>
+
+              <!-- Create Report Options Popover (PDF & Excel) -->
+              <div id="report-menu" role="menu" class="hidden absolute right-0 bottom-13 w-80 bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-2 z-40">
+                <div class="px-3 py-2 border-b border-light-outline-variant">
+                  <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Export Duplicate Report</span>
+                </div>
+
+                <button type="button" role="menuitem" onclick="exportReport(&#39;PDF&#39;)" class="w-full text-left flex items-start gap-gutter-sm px-3 py-2.5 mt-1 rounded hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[20px] text-light-error mt-0.5" aria-hidden="true">picture_as_pdf</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">PDF Report</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Professionally formatted for printing and sharing.</span>
+                  </div>
+                </button>
+
+                <button type="button" role="menuitem" onclick="exportReport(&#39;Excel&#39;)" class="w-full text-left flex items-start gap-gutter-sm px-3 py-2.5 rounded hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[20px] text-light-secondary mt-0.5" aria-hidden="true">table_view</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Excel Report</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Structured spreadsheet for sorting and analysis.</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Windows Explorer Right-Click Context Menu -->
+  <div id="path-context-menu" role="menu" class="hidden fixed z-50 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-lg py-1.5">
+    <button type="button" role="menuitem" onclick="handleContextAction(&#39;open-file&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">open_in_new</span>
+      <span data-design-text-token="body-sm">Open File</span>
+    </button>
+    <button type="button" role="menuitem" onclick="handleContextAction(&#39;open-folder&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">folder_open</span>
+      <span data-design-text-token="body-sm">Open Containing Folder</span>
+    </button>
+    <div class="my-1 border-t border-light-outline-variant"></div>
+    <button type="button" role="menuitem" onclick="handleContextAction(&#39;copy-path&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">content_copy</span>
+      <span data-design-text-token="body-sm">Copy Full Path</span>
+    </button>
+  </div>
+
+  <!-- Status Toast -->
+  <div id="results-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-3 rounded-md shadow-lg flex items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-[18px] text-light-inverse-primary" aria-hidden="true">check_circle</span>
+    <span id="results-toast-msg" class="font-body text-body-sm" data-design-text-token="body-sm">Done</span>
+  </div>
+
+  <script>
+    const DUPLICATE_GROUPS = [
+      {
+        id: 'grp-1',
+        filename: 'Tally_Data_FY25_Backup.zip',
+        ext: 'zip',
+        icon: 'folder_zip',
+        iconColor: 'text-light-primary',
+        sizeMB: 428.5,
+        sizeLabel: '428.5 MB per copy',
+        expanded: true,
+        paths: [
+          'D:\\Client_Audits\\FY2025-26\\Tally_Backups\\Mehta_Grp\\Tally_Data_FY25_Backup.zip',
+          'E:\\GST_Backups\\Tally_Archives\\2025\\Tally_Data_FY25_Backup.zip',
+          'Z:\\Firm_Archive\\Client_Backups\\Mehta_Grp\\Tally_Data_FY25_Backup.zip',
+          'D:\\Old_Records\\FY25_Temp\\Tally_Data_FY25_Backup.zip'
+        ]
+      },
+      {
+        id: 'grp-2',
+        filename: 'Audit_Report_2025.pdf',
+        ext: 'pdf',
+        icon: 'picture_as_pdf',
+        iconColor: 'text-light-error',
+        sizeMB: 28.6,
+        sizeLabel: '28.6 MB per copy',
+        expanded: true,
+        paths: [
+          'D:\\Client_Audits\\FY2025-26\\Reports\\Audit_Report_2025.pdf',
+          'E:\\GST_Backups\\Reports\\Audit_Report_2025.pdf',
+          'Z:\\Firm_Archive\\2025\\Audit_Report_2025.pdf',
+          'D:\\Old_Records\\Audit_Report_2025.pdf'
+        ]
+      },
+      {
+        id: 'grp-3',
+        filename: 'GSTR2B_Nov2025_MehtaLLP.xlsx',
+        ext: 'xlsx',
+        icon: 'table_view',
+        iconColor: 'text-light-secondary',
+        sizeMB: 14.2,
+        sizeLabel: '14.2 MB per copy',
+        expanded: true,
+        paths: [
+          'D:\\Client_Audits\\FY2025-26\\GST_Exports\\GSTR2B_Nov2025_MehtaLLP.xlsx',
+          'E:\\GST_Backups\\Monthly_Returns\\Nov2025\\GSTR2B_Nov2025_MehtaLLP.xlsx',
+          'Z:\\Firm_Archive\\GST_Filings\\MehtaLLP\\GSTR2B_Nov2025_MehtaLLP.xlsx'
+        ]
+      },
+      {
+        id: 'grp-4',
+        filename: 'KYC_PAN_Directors_Scan.pdf',
+        ext: 'pdf',
+        icon: 'picture_as_pdf',
+        iconColor: 'text-light-error',
+        sizeMB: 52.1,
+        sizeLabel: '52.1 MB per copy',
+        expanded: true,
+        paths: [
+          'D:\\Client_Audits\\FY2025-26\\KYC_Records\\KYC_PAN_Directors_Scan.pdf',
+          'E:\\Compliance_Vault\\Director_KYC\\KYC_PAN_Directors_Scan.pdf',
+          'Z:\\Firm_Archive\\Onboarding\\KYC_PAN_Directors_Scan.pdf',
+          'D:\\Shared_Scans\\2025\\KYC_PAN_Directors_Scan.pdf',
+          'E:\\Pending_Review\\KYC_PAN_Directors_Scan.pdf'
+        ]
+      },
+      {
+        id: 'grp-5',
+        filename: 'BalanceSheet_Final_v3.xlsx',
+        ext: 'xlsx',
+        icon: 'table_view',
+        iconColor: 'text-light-secondary',
+        sizeMB: 6.4,
+        sizeLabel: '6.4 MB per copy',
+        expanded: true,
+        paths: [
+          'D:\\Client_Audits\\FY2025-26\\Working_Papers\\BalanceSheet_Final_v3.xlsx',
+          'Z:\\Firm_Archive\\Financial_Statements\\BalanceSheet_Final_v3.xlsx'
+        ]
+      }
+    ];
+
+    let selectedPathKey = null;
+    let contextTargetPath = '';
+
+    function renderGroups() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const typeFilter = document.getElementById('filter-type').value;
+      const locFilter = document.getElementById('filter-location').value;
+      const sizeFilter = document.getElementById('filter-size').value;
+      const sortBy = document.getElementById('sort-select').value;
+
+      let filtered = DUPLICATE_GROUPS.filter((g) => {
+        if (typeFilter !== 'all' && g.ext !== typeFilter) return false;
+        if (sizeFilter !== 'all' && g.sizeMB < Number(sizeFilter)) return false;
+        if (locFilter !== 'all' && !g.paths.some((p) => p.startsWith(locFilter))) return false;
+        if (query) {
+          const matchName = g.filename.toLowerCase().includes(query);
+          const matchExt = g.ext.toLowerCase().includes(query);
+          const matchPath = g.paths.some((p) => p.toLowerCase().includes(query));
+          if (!matchName && !matchExt && !matchPath) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'size-desc') return b.sizeMB - a.sizeMB;
+        if (sortBy === 'copies-desc') return b.paths.length - a.paths.length;
+        return a.filename.localeCompare(b.filename);
+      });
+
+      const container = document.getElementById('groups-container');
+      const rangeEl = document.getElementById('results-range');
+
+      if (filtered.length === 0) {
+        rangeEl.textContent = 'Showing 0 of 412 groups';
+        container.innerHTML = `
+          <div class="p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[32px] text-light-outline" aria-hidden="true">search_off</span>
+            <p class="font-title text-title-md text-light-on-surface">No matching duplicate groups</p>
+            <p class="font-body text-body-md text-light-on-surface-variant">Try clearing your search or adjusting the filters above.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const isUnfiltered = !query && typeFilter === 'all' && locFilter === 'all' && sizeFilter === 'all';
+      rangeEl.textContent = isUnfiltered
+        ? 'Showing 1–50 of 412 groups'
+        : `Showing 1–${filtered.length} of ${filtered.length} matching groups`;
+
+      container.innerHTML = filtered.map((group) => {
+        const chevronIcon = group.expanded ? 'expand_more' : 'chevron_right';
+        const rowsHtml = group.expanded ? `
+          <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface">
+            ${group.paths.map((filePath, idx) => {
+              const rowKey = `${group.id}-${idx}`;
+              const isSelected = selectedPathKey === rowKey;
+              const rowBg = isSelected ? 'bg-light-surface-variant border-l-4 border-l-light-primary' : 'hover:bg-light-surface-container-low';
+              const escapedPath = filePath.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+              const wrappablePath = filePath.replace(/\\/g, '\\<wbr>');
+              return `
+                <div
+                  role="button"
+                  tabindex="0"
+                  title="Double-click to open this file in Windows Explorer"
+                  onclick="selectPathRow('${rowKey}')"
+                  ondblclick="locateInExplorer('${escapedPath}')"
+                  oncontextmenu="openPathContextMenu(event, '${escapedPath}')"
+                  class="group pl-12 pr-gutter-lg py-3 flex items-start gap-gutter-sm cursor-pointer select-text transition-colors duration-state-change ${rowBg}"
+                >
+                  <span class="material-symbols-outlined text-[18px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">folder</span>
+                  <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1" data-design-text-token="body-md">${wrappablePath}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+          <div>
+            <button
+              type="button"
+              onclick="toggleGroup('${group.id}')"
+              aria-expanded="${group.expanded}"
+              class="w-full px-gutter-lg py-3.5 bg-light-surface-container hover:bg-light-surface-variant flex flex-wrap items-center justify-between gap-gutter-md text-left transition-colors duration-state-change"
+            >
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant shrink-0" aria-hidden="true">${chevronIcon}</span>
+                <span class="material-symbols-outlined text-[22px] ${group.iconColor} shrink-0" aria-hidden="true">${group.icon}</span>
+                <span class="font-title text-title-md text-light-on-surface break-all" data-design-text-token="title-md">${group.filename}</span>
+              </div>
+
+              <div class="flex items-center gap-gutter-md shrink-0">
+                <span class="inline-flex items-center px-3 py-1 rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm tabular-nums whitespace-nowrap" data-design-text-token="label-sm">
+                  ${group.paths.length} copies found
+                </span>
+                <span class="font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap" data-design-text-token="body-md">
+                  ${group.sizeLabel}
+                </span>
+              </div>
+            </button>
+            ${rowsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleGroup(groupId) {
+      const grp = DUPLICATE_GROUPS.find((g) => g.id === groupId);
+      if (grp) {
+        grp.expanded = !grp.expanded;
+        renderGroups();
+      }
+    }
+
+    function toggleAllGroups(expand) {
+      DUPLICATE_GROUPS.forEach((g) => { g.expanded = expand; });
+      renderGroups();
+    }
+
+    function applyFilters() {
+      renderGroups();
+    }
+
+    function resetFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-type').value = 'all';
+      document.getElementById('filter-location').value = 'all';
+      document.getElementById('filter-size').value = 'all';
+      renderGroups();
+    }
+
+    function selectPathRow(rowKey) {
+      selectedPathKey = rowKey;
+      renderGroups();
+    }
+
+    function locateInExplorer(filePath) {
+      showToast(`Opening Windows Explorer: ${filePath}`);
+    }
+
+    function openPathContextMenu(event, filePath) {
+      event.preventDefault();
+      contextTargetPath = filePath;
+      const menu = document.getElementById('path-context-menu');
+      menu.style.left = `${Math.min(event.clientX, window.innerWidth - 240)}px`;
+      menu.style.top = `${Math.min(event.clientY, window.innerHeight - 160)}px`;
+      menu.classList.remove('hidden');
+    }
+
+    function handleContextAction(action) {
+      document.getElementById('path-context-menu').classList.add('hidden');
+      if (action === 'open-file') {
+        showToast(`Opening file: ${contextTargetPath}`);
+      } else if (action === 'open-folder') {
+        showToast(`Opening containing folder for: ${contextTargetPath}`);
+      } else if (action === 'copy-path') {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(contextTargetPath).catch(() => {});
+        }
+        showToast('Full path copied to clipboard');
+      }
+    }
+
+    function toggleAppMenu() {
+      const menu = document.getElementById('app-menu-dropdown');
+      const btn = document.getElementById('app-menu-btn');
+      const isHidden = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', String(isHidden));
+    }
+
+    function toggleReportMenu() {
+      const menu = document.getElementById('report-menu');
+      const btn = document.getElementById('create-report-btn');
+      const isHidden = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden');
+      btn.setAttribute('aria-expanded', String(isHidden));
+    }
+
+    function exportReport(format) {
+      document.getElementById('report-menu').classList.add('hidden');
+      document.getElementById('create-report-btn').setAttribute('aria-expanded', 'false');
+      showToast(`${format} report generated with all 412 duplicate groups and file paths.`);
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('results-toast');
+      document.getElementById('results-toast-msg').textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+
+    document.addEventListener('click', (e) => {
+      const ctx = document.getElementById('path-context-menu');
+      if (!ctx.classList.contains('hidden') && !ctx.contains(e.target)) {
+        ctx.classList.add('hidden');
+      }
+      const rpt = document.getElementById('report-menu');
+      const rptBtn = document.getElementById('create-report-btn');
+      if (!rpt.classList.contains('hidden') && !rpt.contains(e.target) && !rptBtn.contains(e.target)) {
+        rpt.classList.add('hidden');
+        rptBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    renderGroups();
+  
+    // cvMenuListener
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('app-menu-dropdown');
+      const btn = document.getElementById('app-menu-btn');
+      if (menu && btn && !menu.classList.contains('hidden') && !menu.contains(e.target) && !btn.contains(e.target)) {
+        menu.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeNewScanModal();
+        const menu = document.getElementById('app-menu-dropdown');
+        const btn = document.getElementById('app-menu-btn');
+        if (menu && btn && !menu.classList.contains('hidden')) {
+          menu.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      }
+    });
+
+    function openNewScanModal() {
+      document.getElementById('new-scan-modal').classList.remove('hidden');
+    }
+
+    function closeNewScanModal() {
+      const el = document.getElementById('new-scan-modal');
+      if (el) el.classList.add('hidden');
+    }
+  </script>
+
+  <!-- Start a New Scan Confirmation Modal -->
+  <div id="new-scan-modal" role="dialog" aria-modal="true" aria-labelledby="new-scan-title" class="hidden fixed inset-0 z-50 bg-light-on-surface/35 flex items-center justify-center p-gutter-md">
+    <div class="w-full max-w-[460px] bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+      <div class="h-10 bg-light-surface-container-low border-b border-light-outline-variant px-4 flex items-center justify-between select-none">
+        <div class="flex items-center gap-2">
+          <div class="w-5 h-5 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+        <button type="button" onclick="closeNewScanModal()" aria-label="Close dialog" class="w-7 h-7 rounded-sm flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="p-gutter-lg flex items-start gap-gutter-md bg-light-surface">
+        <div class="w-10 h-10 rounded-full bg-light-surface-variant border border-light-outline-variant text-light-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">search</span>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <h2 id="new-scan-title" class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Start a New Scan?</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Your current results are available in Previous Scan Results. Do you want to continue to a new scan?
+          </p>
+        </div>
+      </div>
+      <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
+        <button type="button" onclick="closeNewScanModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
+        <a href="start_scan.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue</a>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="app.js"></script>
+  <script src="wire/results.js"></script>
+</body></html>
