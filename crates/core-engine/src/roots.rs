@@ -1,3 +1,423 @@
 //! Scan roots: normalising the selected locations and dropping nested and duplicate roots
-//! (path-component, case-insensitive), then resolving aliases such as `subst` drives
-//! (production plan WP1.C and WP2.B). Empty until those packages land.
+//! (path-component, case-insensitive), production plan WP1.C. Alias resolution such as
+//! `subst` drives (GetFinalPathNameByHandleW) is WP2.B and needs the file system; nothing
+//! here touches it.
+//!
+//! Everything in this module is a pure function over Windows path syntax (drive paths and
+//! UNC paths), so it behaves identically on any host and is cheap to test.
+//!
+//! Rules:
+//! * surrounding whitespace is trimmed, `/` becomes `\`, repeated separators collapse and
+//!   `.` components are dropped;
+//! * `\\?\C:\x` and `\\?\UNC\server\share\x` are treated as `C:\x` and `\\server\share\x`;
+//! * trailing separators are removed except on a drive root (`D:\`);
+//! * paths are compared component by component, case-insensitively, so `D:\Work` is inside
+//!   `D:\` but not inside `D:\Wor` and does not swallow `D:\Workspace`;
+//! * the spelling the user gave is kept for display.
+
+use std::path::{Path, PathBuf};
+
+/// Windows' limit for an extended-length path, in UTF-16 units.
+pub const MAX_PATH_CHARS: usize = 32_767;
+
+/// Why a path string is not an acceptable absolute location.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathProblem {
+    Empty,
+    TooLong,
+    /// Relative, drive-relative (`D:x`) or otherwise not a drive or UNC path.
+    NotAbsolute,
+    /// Contains a `..` component.
+    ParentComponent,
+    /// NUL, control characters or one of `< > " | ? *`, or a stray `:`.
+    InvalidCharacters,
+}
+
+/// A parsed absolute path. `*_lower` fields are the comparison form.
+#[derive(Debug, Clone)]
+struct Parsed {
+    prefix_lower: String,
+    comps_lower: Vec<String>,
+    display: String,
+}
+
+impl Parsed {
+    fn key(&self) -> String {
+        join(&self.prefix_lower, &self.comps_lower, true)
+    }
+
+    /// `self` equals `other` or lies inside it.
+    fn is_within(&self, other: &Parsed) -> bool {
+        self.prefix_lower == other.prefix_lower
+            && self.comps_lower.len() >= other.comps_lower.len()
+            && self.comps_lower[..other.comps_lower.len()] == other.comps_lower[..]
+    }
+
+    fn is_same(&self, other: &Parsed) -> bool {
+        self.prefix_lower == other.prefix_lower && self.comps_lower == other.comps_lower
+    }
+}
+
+fn join(prefix: &str, comps: &[String], drive_root_slash: bool) -> String {
+    let mut out = prefix.to_owned();
+    if comps.is_empty() {
+        if drive_root_slash && prefix.ends_with(':') {
+            out.push('\\');
+        }
+        return out;
+    }
+    for c in comps {
+        out.push('\\');
+        out.push_str(c);
+    }
+    out
+}
+
+fn is_invalid_char(c: char) -> bool {
+    c.is_control() || matches!(c, '<' | '>' | '"' | '|' | '?' | '*')
+}
+
+/// Parses `raw` as an absolute Windows path.
+fn parse(raw: &str) -> Result<Parsed, PathProblem> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(PathProblem::Empty);
+    }
+    if trimmed.chars().count() > MAX_PATH_CHARS {
+        return Err(PathProblem::TooLong);
+    }
+    let mut s = trimmed.replace('/', "\\");
+
+    // Verbatim prefixes: `\\?\UNC\server\share` -> `\\server\share`, `\\?\C:\` -> `C:\`.
+    if let Some(rest) = strip_prefix_ci(&s, "\\\\?\\UNC\\") {
+        s = format!("\\\\{rest}");
+    } else if let Some(rest) = strip_prefix_ci(&s, "\\\\?\\") {
+        s = rest.to_owned();
+    } else if s.starts_with("\\\\.\\") {
+        return Err(PathProblem::NotAbsolute);
+    }
+
+    let (prefix_display, rest): (String, &str) = if let Some(unc) = s.strip_prefix("\\\\") {
+        let mut parts = unc.splitn(3, '\\');
+        let server = parts.next().unwrap_or("");
+        let share = parts.next().unwrap_or("");
+        if server.is_empty() || share.is_empty() {
+            return Err(PathProblem::NotAbsolute);
+        }
+        (format!("\\\\{server}\\{share}"), parts.next().unwrap_or(""))
+    } else {
+        let mut chars = s.chars();
+        match (chars.next(), chars.next(), chars.next()) {
+            (Some(d), Some(':'), Some('\\')) if d.is_ascii_alphabetic() => {
+                (format!("{d}:"), &s[3..])
+            }
+            _ => return Err(PathProblem::NotAbsolute),
+        }
+    };
+
+    if prefix_display.chars().any(is_invalid_char) {
+        return Err(PathProblem::InvalidCharacters);
+    }
+
+    let mut display_comps = Vec::new();
+    for seg in rest.split('\\') {
+        match seg {
+            "" | "." => continue,
+            ".." => return Err(PathProblem::ParentComponent),
+            _ => {}
+        }
+        if seg.chars().any(|c| is_invalid_char(c) || c == ':') {
+            return Err(PathProblem::InvalidCharacters);
+        }
+        display_comps.push(seg.to_owned());
+    }
+
+    let comps_lower: Vec<String> = display_comps.iter().map(|c| c.to_lowercase()).collect();
+    Ok(Parsed {
+        prefix_lower: prefix_display.to_lowercase(),
+        display: join(&prefix_display, &display_comps, true),
+        comps_lower,
+    })
+}
+
+fn strip_prefix_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = s.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| &s[prefix.len()..])
+}
+
+/// Checks that `raw` is an acceptable absolute path (drive or UNC, no `..`, not too long).
+pub fn validate_absolute(raw: &str) -> Result<(), PathProblem> {
+    parse(raw).map(|_| ())
+}
+
+/// The cleaned-up spelling of one path (trimmed, `\` separators, no trailing separator except
+/// on a drive root), or `None` if it is not an acceptable absolute path.
+pub fn normalize_path(path: &Path) -> Option<PathBuf> {
+    parse(&path.to_string_lossy())
+        .ok()
+        .map(|p| PathBuf::from(p.display))
+}
+
+/// A case-folded comparison key: two paths name the same location (ignoring aliases) exactly
+/// when their keys are equal. `None` if the path is not an acceptable absolute path.
+pub fn path_key(path: &Path) -> Option<String> {
+    parse(&path.to_string_lossy()).ok().map(|p| p.key())
+}
+
+/// Normalises the selected roots.
+///
+/// Entries that are not acceptable absolute paths are dropped, as are exact duplicates and any
+/// root nested inside another. Survivors keep the caller's order and are returned in their
+/// cleaned-up original spelling; when duplicates differ only in case the first one wins.
+pub fn normalize_roots(roots: Vec<PathBuf>) -> Vec<PathBuf> {
+    let parsed: Vec<Parsed> = roots
+        .iter()
+        .filter_map(|r| parse(&r.to_string_lossy()).ok())
+        .collect();
+    parsed
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| covering_index(&parsed, *i, p).is_none())
+        .map(|(_, p)| PathBuf::from(&p.display))
+        .collect()
+}
+
+/// Index of a root in `all` that covers `all[i]`: an earlier identical root or any root that
+/// strictly contains it.
+fn covering_index(all: &[Parsed], i: usize, p: &Parsed) -> Option<usize> {
+    all.iter().enumerate().find_map(|(j, other)| {
+        if j == i || !p.is_within(other) {
+            return None;
+        }
+        let covers = if p.is_same(other) { j < i } else { true };
+        covers.then_some(j)
+    })
+}
+
+/// For each input path, the (normalised) other path in the same list that already covers it,
+/// or `None`. Unparseable entries give `None`. Where several cover a path the outermost wins.
+/// This is what `check_locations` reports as `nested_in`.
+pub fn covering_roots(paths: &[PathBuf]) -> Vec<Option<PathBuf>> {
+    let parsed: Vec<Option<Parsed>> = paths
+        .iter()
+        .map(|p| parse(&p.to_string_lossy()).ok())
+        .collect();
+    let valid: Vec<(usize, &Parsed)> = parsed
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| p.as_ref().map(|p| (i, p)))
+        .collect();
+    parsed
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let p = p.as_ref()?;
+            valid
+                .iter()
+                .filter(|(j, other)| *j != i && p.is_within(other) && (!p.is_same(other) || *j < i))
+                .min_by_key(|(j, other)| (other.comps_lower.len(), *j))
+                .map(|(_, other)| PathBuf::from(&other.display))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn norm(items: &[&str]) -> Vec<String> {
+        normalize_roots(items.iter().map(PathBuf::from).collect())
+            .into_iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn keeps_unrelated_roots_in_order() {
+        assert_eq!(norm(&[r"E:\Data", r"D:\Work"]), [r"E:\Data", r"D:\Work"]);
+    }
+
+    #[test]
+    fn drops_exact_duplicates_keeping_first_spelling() {
+        assert_eq!(norm(&[r"D:\Work", r"d:\WORK"]), [r"D:\Work"]);
+        assert_eq!(norm(&[r"d:\work", r"D:\Work", r"D:\Work\"]), [r"d:\work"]);
+    }
+
+    #[test]
+    fn drops_nested_roots_in_any_order() {
+        assert_eq!(norm(&[r"D:\Work\A\B", r"D:\Work"]), [r"D:\Work"]);
+        assert_eq!(norm(&[r"D:\Work", r"D:\work\a"]), [r"D:\Work"]);
+        assert_eq!(norm(&[r"D:\a\b\c", r"E:\x", r"D:\a"]), [r"E:\x", r"D:\a"]);
+    }
+
+    #[test]
+    fn drive_root_swallows_folders() {
+        assert_eq!(norm(&[r"D:\Work", r"D:\", r"E:\"]), [r"D:\", r"E:\"]);
+        assert_eq!(norm(&["d:\\", r"D:\Work"]), [r"d:\"]);
+    }
+
+    #[test]
+    fn work_does_not_swallow_workspace() {
+        assert_eq!(
+            norm(&[r"D:\Work", r"D:\Workspace"]),
+            [r"D:\Work", r"D:\Workspace"]
+        );
+        assert_eq!(
+            norm(&[r"D:\Workspace", r"D:\Work"]),
+            [r"D:\Workspace", r"D:\Work"]
+        );
+    }
+
+    #[test]
+    fn different_drives_are_independent() {
+        assert_eq!(norm(&[r"D:\Work", r"E:\Work"]), [r"D:\Work", r"E:\Work"]);
+    }
+
+    #[test]
+    fn strips_trailing_separators_except_drive_root() {
+        assert_eq!(norm(&[r"D:\Work\\"]), [r"D:\Work"]);
+        assert_eq!(norm(&[r"D:\Work/"]), [r"D:\Work"]);
+        assert_eq!(norm(&[r"D:\\"]), [r"D:\"]);
+        assert_eq!(norm(&[r"D:/"]), [r"D:\"]);
+    }
+
+    #[test]
+    fn unifies_separators_and_collapses_repeats() {
+        assert_eq!(norm(&["D:/Work//Sub/./x"]), [r"D:\Work\Sub\x"]);
+    }
+
+    #[test]
+    fn trims_whitespace() {
+        assert_eq!(norm(&["  D:\\Work \t"]), [r"D:\Work"]);
+    }
+
+    #[test]
+    fn drops_non_absolute_and_garbage() {
+        assert!(norm(&["", "  ", "Work", r"D:Work", r"\Work", r"..\x", "D:", r"\\"]).is_empty());
+        assert!(norm(&[r"\\server", r"\\server\", r"D:\a\..\b", r"D:\a<b"]).is_empty());
+    }
+
+    #[test]
+    fn unc_paths() {
+        assert_eq!(
+            norm(&[r"\\Server\Share\Data", r"\\server\SHARE"]),
+            [r"\\server\SHARE"]
+        );
+        assert_eq!(
+            norm(&[r"\\server\share\Work", r"\\server\share\Workspace"]),
+            [r"\\server\share\Work", r"\\server\share\Workspace"]
+        );
+        assert_eq!(norm(&[r"\\server\share\x\"]), [r"\\server\share\x"]);
+        assert_eq!(
+            norm(&[r"\\server\share1\x", r"\\server\share2\x"]),
+            [r"\\server\share1\x", r"\\server\share2\x"]
+        );
+        assert_eq!(norm(&["//server/share/x"]), [r"\\server\share\x"]);
+    }
+
+    #[test]
+    fn verbatim_prefixes_are_unwrapped() {
+        assert_eq!(norm(&[r"\\?\D:\Work", r"D:\work"]), [r"D:\Work"]);
+        assert_eq!(
+            norm(&[r"\\?\UNC\server\share\x", r"\\SERVER\share"]),
+            [r"\\SERVER\share"]
+        );
+        assert_eq!(norm(&[r"\\?\UNC\server\share\x"]), [r"\\server\share\x"]);
+    }
+
+    #[test]
+    fn unicode_case_folding() {
+        assert_eq!(norm(&[r"D:\Café", r"D:\CAFÉ\Sub"]), [r"D:\Café"]);
+        assert_eq!(norm(&[r"D:\Документы", r"D:\документы"]), [r"D:\Документы"]);
+        assert_eq!(norm(&[r"D:\客户", r"D:\客户\2024"]), [r"D:\客户"]);
+    }
+
+    #[test]
+    fn folders_with_spaces_and_dots() {
+        assert_eq!(
+            norm(&[r"D:\Client Files", r"D:\Client Files\FY 24.25"]),
+            [r"D:\Client Files"]
+        );
+    }
+
+    #[test]
+    fn empty_input() {
+        assert!(normalize_roots(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn validate_absolute_reasons() {
+        assert_eq!(validate_absolute(r"D:\Work"), Ok(()));
+        assert_eq!(validate_absolute(r"\\s\share"), Ok(()));
+        assert_eq!(validate_absolute(""), Err(PathProblem::Empty));
+        assert_eq!(validate_absolute("Work"), Err(PathProblem::NotAbsolute));
+        assert_eq!(
+            validate_absolute(r"D:\a\..\b"),
+            Err(PathProblem::ParentComponent)
+        );
+        assert_eq!(
+            validate_absolute("D:\\a\0b"),
+            Err(PathProblem::InvalidCharacters)
+        );
+        assert_eq!(
+            validate_absolute(r"D:\a:stream"),
+            Err(PathProblem::InvalidCharacters)
+        );
+        let long = format!(r"D:\{}", "a".repeat(MAX_PATH_CHARS));
+        assert_eq!(validate_absolute(&long), Err(PathProblem::TooLong));
+        let ok = format!(r"D:\{}", "a".repeat(MAX_PATH_CHARS - 3));
+        assert_eq!(validate_absolute(&ok), Ok(()));
+    }
+
+    #[test]
+    fn path_key_is_case_and_slash_insensitive() {
+        let k = |s: &str| path_key(Path::new(s));
+        assert_eq!(k(r"D:\Work\"), k(r"d:/WORK"));
+        assert_ne!(k(r"D:\Work"), k(r"D:\Workspace"));
+        assert_eq!(k("rel"), None);
+    }
+
+    #[test]
+    fn normalize_path_cleans_one_path() {
+        assert_eq!(
+            normalize_path(Path::new(" d:/Work/ ")),
+            Some(PathBuf::from(r"d:\Work"))
+        );
+        assert_eq!(normalize_path(Path::new("nope")), None);
+    }
+
+    #[test]
+    fn covering_roots_reports_outermost_and_first_duplicate() {
+        let paths: Vec<PathBuf> = [
+            r"D:\Work",
+            r"D:\Work\A\B",
+            r"D:\Work\A",
+            r"d:\work",
+            r"E:\x",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+        let got = covering_roots(&paths);
+        assert_eq!(
+            got,
+            vec![
+                None,
+                Some(PathBuf::from(r"D:\Work")),
+                Some(PathBuf::from(r"D:\Work")),
+                Some(PathBuf::from(r"D:\Work")),
+                None,
+            ]
+        );
+    }
+
+    #[test]
+    fn covering_roots_ignores_invalid_and_lookalikes() {
+        let paths: Vec<PathBuf> = [r"D:\Work", r"D:\Workspace", "junk"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        assert_eq!(covering_roots(&paths), vec![None, None, None]);
+    }
+}

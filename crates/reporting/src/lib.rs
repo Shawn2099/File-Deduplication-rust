@@ -1,9 +1,9 @@
 //! Modular report & diagnostic log exporter implementing `domain::ReportExporter`.
 
 use domain::{DomainError, DomainResult, ReportExporter, ReportFormat, ScanResult};
-use rust_xlsxwriter::Workbook;
 use genpdf::elements::{Break, Paragraph};
 use genpdf::{fonts, style, Alignment, Document, Element, Margins, PageDecorator};
+use rust_xlsxwriter::Workbook;
 use std::path::Path;
 
 static FONT_REGULAR: &[u8] = include_bytes!("../fonts/LiberationSans-Regular.ttf");
@@ -199,13 +199,19 @@ fn export_pdf(
     doc.set_line_spacing(1.1);
     doc.set_page_decorator(FooterDecorator { page: 0 });
 
-    doc.push(Paragraph::new("ClearVault CA – Duplicate Files Report").styled(style::Style::new().bold().with_font_size(18)));
+    doc.push(
+        Paragraph::new("ClearVault CA – Duplicate Files Report")
+            .styled(style::Style::new().bold().with_font_size(18)),
+    );
     let org = organisation_label.trim();
     if !org.is_empty() {
         doc.push(Paragraph::new(org).styled(style::Style::new().with_font_size(12)));
     }
     doc.push(Break::new(0.5));
-    doc.push(Paragraph::new(format!("Scan date: {}", human_date(&result.completed_at_utc))));
+    doc.push(Paragraph::new(format!(
+        "Scan date: {}",
+        human_date(&result.completed_at_utc)
+    )));
     let roots: Vec<String> = result
         .scanned_roots
         .iter()
@@ -216,7 +222,9 @@ fn export_pdf(
     }
     doc.push(Break::new(0.5));
     let bold = style::Style::new().bold();
-    doc.push(Paragraph::new(format!("Files with Duplicates: {}", result.total_groups)).styled(bold));
+    doc.push(
+        Paragraph::new(format!("Files with Duplicates: {}", result.total_groups)).styled(bold),
+    );
     doc.push(Paragraph::new(format!("Extra Copies Found: {}", result.extra_copies)).styled(bold));
     doc.push(
         Paragraph::new(format!(
@@ -320,6 +328,8 @@ mod pdf_tests {
         assert_eq!(report_title_line(" "), "ClearVault CA");
         assert_eq!(human_size(49_100_000), "46.8 MB");
         assert_eq!(human_date("2026-12-06T10:15:30Z"), "2026-12-06 10:15 UTC");
-        assert!(split_path(&"a".repeat(300)).iter().all(|l| l.len() <= PATH_CHUNK));
+        assert!(split_path(&"a".repeat(300))
+            .iter()
+            .all(|l| l.len() <= PATH_CHUNK));
     }
 }

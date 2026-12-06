@@ -26,3 +26,5 @@ domain = { path = "crates/domain" }
 core-engine = { path = "crates/core-engine" }
 licensing = { path = "crates/licensing" }
 reporting = { path = "crates/reporting" }
+storage = { path = "crates/storage" }
+rusqlite = { version = "0.43", features = ["bundled"] }

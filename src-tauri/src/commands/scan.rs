@@ -91,6 +91,8 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     };
 
     std::thread::spawn(move || {
+        // Per-thread; released on every exit path, including a panic unwind.
+        let _keep_awake = platform::power::KeepAwake::new();
         let shared = app.state::<Shared>();
         let on_progress = |p: domain::ScanProgress| {
             let mut slot = shared.lock();

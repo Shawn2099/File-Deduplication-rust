@@ -108,6 +108,10 @@ pub enum LocationStatus {
     Unreadable,
     Missing,
     Cloud,
+    /// Already covered by another selected location (see `LocationCheck::nested_in`).
+    NestedIn,
+    /// Not a usable absolute folder path (relative, too long, `..`, a file, ...).
+    Invalid,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -115,6 +119,9 @@ pub struct LocationCheck {
     pub path: PathBuf,
     pub status: LocationStatus,
     pub message: String,
+    /// For `nested_in`: the selected location that already covers this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_in: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -714,6 +721,8 @@ mod tests {
         assert_eq!(json(LocationStatus::Unreadable), r#""unreadable""#);
         assert_eq!(json(LocationStatus::Missing), r#""missing""#);
         assert_eq!(json(LocationStatus::Cloud), r#""cloud""#);
+        assert_eq!(json(LocationStatus::NestedIn), r#""nested_in""#);
+        assert_eq!(json(LocationStatus::Invalid), r#""invalid""#);
 
         assert_eq!(json(LaunchScreen::TrialWelcome), r#""trial_welcome""#);
         assert_eq!(json(LaunchScreen::TrialExhausted), r#""trial_exhausted""#);

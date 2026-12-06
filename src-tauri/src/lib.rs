@@ -5,6 +5,7 @@
 pub mod commands;
 pub mod error;
 pub mod state;
+pub mod store;
 
 pub use state::AppServices;
 
@@ -12,12 +13,21 @@ use state::{load_settings, Shared};
 
 pub fn run_with_services(services: AppServices) {
     tauri::Builder::default()
+        // Must be the first plugin: a second launch focuses the existing window and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(services)
         .manage(Shared::default())
         .setup(|app| {
             // Thread pool size is fixed for the process; a changed setting applies on next start.
             core_engine::apply_performance(load_settings(app.handle()).performance);
+            store::init(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
