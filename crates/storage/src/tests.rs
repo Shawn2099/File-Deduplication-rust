@@ -1,5 +1,5 @@
 use super::*;
-use domain::{DuplicateFile, DuplicateGroup, ResultSource, SizeFilter, SkippedSummary, SortBy};
+use domain::{DuplicateFile, DuplicateGroup, ModifiedFilter, ResultSource, SkippedSummary, SortBy};
 use std::time::Instant;
 use tempfile::TempDir;
 
@@ -45,8 +45,9 @@ fn query() -> GroupQuery {
         source: ResultSource::Current,
         search: String::new(),
         extensions: vec![],
+        categories: vec![],
         drives: vec![],
-        size: SizeFilter::Any,
+        modified: ModifiedFilter::Any,
         sort: SortBy::FileNameAsc,
         offset: 0,
         limit: 100,
@@ -426,17 +427,18 @@ fn filters_extension_drive_size_and_combinations() {
     assert_eq!(names(&s, &q), vec!["alpha.PDF", "charlie.mp4", "delta.iso"]);
     q.drives.clear();
 
-    q.size = SizeFilter::Lt1Mb;
-    assert_eq!(names(&s, &q), vec!["Bravo.txt", "echo.log"]);
-    q.size = SizeFilter::From1MbTo100Mb;
-    assert_eq!(names(&s, &q), vec!["alpha.PDF"]);
-    q.size = SizeFilter::From100MbTo1Gb;
-    assert_eq!(names(&s, &q), vec!["charlie.mp4"]);
-    q.size = SizeFilter::Gt1Gb;
-    assert_eq!(names(&s, &q), vec!["delta.iso"]);
+    // Categories: any copy in the category; "other" = everything not in a named one.
+    q.categories = vec!["documents".into()];
+    assert_eq!(names(&s, &q), vec!["alpha.PDF", "Bravo.txt"]);
+    q.categories = vec!["videos".into(), "archives".into()];
+    assert_eq!(names(&s, &q), vec!["charlie.mp4", "delta.iso"]);
+    q.categories = vec!["other".into()];
+    assert_eq!(names(&s, &q), vec!["echo.log"]);
+    q.categories = vec!["email".into(), "nonsense".into()];
+    assert!(names(&s, &q).is_empty());
+    q.categories.clear();
 
     // Combined with search and sort; total_matching follows the filters.
-    q.size = SizeFilter::Any;
     q.drives = vec!["C:".into()];
     q.search = "a".into();
     q.sort = SortBy::SizeDesc;
@@ -453,6 +455,146 @@ fn filters_extension_drive_size_and_combinations() {
     let opts = s.filter_options().unwrap();
     assert_eq!(opts.extensions, vec!["iso", "log", "mp4", "pdf", "txt"]);
     assert_eq!(opts.drives, vec!["C:", "D:", r"\\nas\share"]);
+    let cats: Vec<(String, u64)> = opts
+        .categories
+        .iter()
+        .map(|c| (c.key.clone(), c.count))
+        .collect();
+    assert_eq!(
+        cats,
+        vec![
+            ("documents".to_string(), 2),
+            ("videos".to_string(), 1),
+            ("archives".to_string(), 1),
+            ("other".to_string(), 1)
+        ]
+    );
+    assert_eq!(opts.categories[0].label, "Documents");
+}
+
+#[test]
+fn category_counts_equal_what_the_filter_returns() {
+    // A mixed group (a.jpg + b.mp4) counts once in each of its categories.
+    let mut r = sample();
+    r.groups
+        .push(group("m", 9, &[r"C:\m\a.jpg", r"C:\m\b.mp4"]));
+    let s = loaded(&r);
+    let opts = s.filter_options().unwrap();
+    for c in &opts.categories {
+        let mut q = query();
+        q.categories = vec![c.key.clone()];
+        assert_eq!(
+            s.query_groups(&q).unwrap().total_matching,
+            c.count,
+            "{}",
+            c.key
+        );
+    }
+}
+
+fn dated(id: &str, name: &str, modified: Option<i64>) -> DuplicateGroup {
+    let mut g = group(
+        id,
+        10,
+        &[&format!(r"C:\a\{name}"), &format!(r"C:\b\{name}")],
+    );
+    for (i, f) in g.files.iter_mut().enumerate() {
+        // The second copy is a day newer: the group's date is its newest copy.
+        f.modified_timestamp = modified.map(|m| m + i as i64 * 86_400);
+    }
+    g
+}
+
+#[test]
+fn last_modified_filter_and_sort() {
+    const DAY: i64 = 86_400;
+    let now = 2_000_000_000;
+    let year = 365 * DAY;
+    let r = result(vec![
+        dated("new", "new.txt", Some(now - 10 * DAY)),
+        dated("two", "two.txt", Some(now - 2 * year)),
+        dated("four", "four.txt", Some(now - 4 * year)),
+        dated("seven", "seven.txt", Some(now - 7 * year)),
+        dated("none", "none.txt", None),
+    ]);
+    let s = loaded(&r);
+    let page = |m: ModifiedFilter, sort: SortBy| -> Vec<String> {
+        let mut q = query();
+        q.modified = m;
+        q.sort = sort;
+        query::query_groups_at(&s.conn, &q, now)
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|g| g.name)
+            .collect()
+    };
+    let by = SortBy::FileNameAsc;
+    assert_eq!(page(ModifiedFilter::Any, by).len(), 5);
+    assert_eq!(
+        page(ModifiedFilter::Over1Year, by),
+        vec!["four.txt", "seven.txt", "two.txt"]
+    );
+    assert_eq!(
+        page(ModifiedFilter::Over3Years, by),
+        vec!["four.txt", "seven.txt"]
+    );
+    assert_eq!(page(ModifiedFilter::Over5Years, by), vec!["seven.txt"]);
+    // Recently modified: newest first, no date last.
+    assert_eq!(
+        page(ModifiedFilter::Any, SortBy::ModifiedDesc),
+        vec!["new.txt", "two.txt", "four.txt", "seven.txt", "none.txt"]
+    );
+}
+
+#[test]
+fn default_sort_is_space_used_by_extra_copies() {
+    // size x (copies - 1): a=500, b=10,000,000, c=300,000,000, d=2,000,000,000, e=30.
+    let s = loaded(&sample());
+    let mut q = query();
+    q.sort = SortBy::default();
+    assert_eq!(
+        names(&s, &q),
+        vec![
+            "delta.iso",
+            "charlie.mp4",
+            "alpha.PDF",
+            "Bravo.txt",
+            "echo.log"
+        ]
+    );
+}
+
+#[test]
+fn v4_migration_backfills_newest_modified() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    schema::migrate(&mut conn, &schema::MIGRATIONS[..3]).unwrap();
+    conn.execute_batch(
+        "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, extra_bytes) \
+         VALUES ('a.jpg', 'a.jpg', 'jpg', 1, 2, 1), ('b.jpg', 'b.jpg', 'jpg', 1, 2, 1);
+         INSERT INTO file (group_id, file_name, path, path_lower, drive, modified) VALUES
+           (1, 'a.jpg', 'C:/a.jpg', 'c:/a.jpg', 'C:', 100),
+           (1, 'a.jpg', 'C:/x/a.jpg', 'c:/x/a.jpg', 'C:', 300),
+           (2, 'b.jpg', 'C:/b.jpg', 'c:/b.jpg', 'C:', NULL);",
+    )
+    .unwrap();
+    schema::migrate(&mut conn, schema::MIGRATIONS).unwrap();
+    let v: Vec<Option<i64>> = conn
+        .prepare("SELECT newest_modified FROM grp ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(v, vec![Some(300), None]);
+}
+
+#[test]
+fn contains_path_matches_case_insensitively() {
+    let s = loaded(&sample());
+    assert!(s.contains_path(Path::new(r"c:\X\BRAVO.txt")).unwrap());
+    assert!(s.contains_path(Path::new(r"\\?\C:\x\Bravo.txt")).unwrap());
+    assert!(!s.contains_path(Path::new(r"C:\x\other.txt")).unwrap());
 }
 
 #[test]
@@ -697,6 +839,8 @@ fn twenty_thousand_groups_first_page_is_fast() {
     let mut q = query();
     q.limit = 100;
     for sort in [
+        SortBy::ExtraSpaceDesc,
+        SortBy::ModifiedDesc,
         SortBy::FileNameAsc,
         SortBy::FileNameDesc,
         SortBy::SizeDesc,
@@ -717,7 +861,8 @@ fn twenty_thousand_groups_first_page_is_fast() {
     q.search = "project42".into();
     q.drives = vec!["D:".into()];
     q.extensions = vec!["pdf".into()];
-    q.size = SizeFilter::From1MbTo100Mb;
+    q.categories = vec!["documents".into()];
+    q.modified = ModifiedFilter::Over1Year;
     let t = Instant::now();
     let page = s.query_groups(&q).unwrap();
     let e = t.elapsed();

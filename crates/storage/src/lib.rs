@@ -21,8 +21,9 @@ pub use error::StorageError;
 pub use query::MAX_PAGE;
 
 use domain::{
-    group_totals, DuplicateFile, DuplicateGroup, FilterOptions, GroupPage, GroupQuery,
-    ResultSummary, ScanResult, SkippedLocation, SkippedSummary,
+    category_of_ext, group_totals, Category, CategoryCount, DuplicateFile, DuplicateGroup,
+    FilterOptions, GroupPage, GroupQuery, ResultSummary, ScanResult, SkippedLocation,
+    SkippedSummary, ALL_CATEGORIES,
 };
 use paths::{clamp_i64, drive_of, fold, path_string};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -196,13 +197,95 @@ impl Store {
                 "SELECT DISTINCT ext_lower FROM file WHERE ext_lower <> '' ORDER BY ext_lower",
             )?,
             drives: column("SELECT DISTINCT drive FROM file WHERE drive <> '' ORDER BY drive")?,
+            categories: self.category_counts()?,
         })
+    }
+
+    /// Categories present, with the number of groups that have at least one copy in each (the
+    /// same "any copy" rule as the File Type filter, so a count equals the list it opens).
+    fn category_counts(&self) -> Result<Vec<CategoryCount>, StorageError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT DISTINCT group_id, ext_lower FROM file ORDER BY group_id")?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+        let mut counts = [0u64; ALL_CATEGORIES.len()];
+        let mut current: Option<i64> = None;
+        let mut seen = [false; ALL_CATEGORIES.len()];
+        let slot = |c: Category| ALL_CATEGORIES.iter().position(|x| *x == c).unwrap_or(0);
+        for row in rows {
+            let (gid, ext) = row?;
+            if current != Some(gid) {
+                for (i, s) in seen.iter_mut().enumerate() {
+                    if *s {
+                        counts[i] += 1;
+                        *s = false;
+                    }
+                }
+                current = Some(gid);
+            }
+            seen[slot(category_of_ext(&ext))] = true;
+        }
+        for (i, s) in seen.iter().enumerate() {
+            if *s {
+                counts[i] += 1;
+            }
+        }
+        Ok(ALL_CATEGORIES
+            .iter()
+            .zip(counts)
+            .filter(|(_, n)| *n > 0)
+            .map(|(c, n)| CategoryCount {
+                key: c.key().into(),
+                label: c.label().into(),
+                count: n,
+            })
+            .collect())
+    }
+
+    /// True when `path_lower` (case-folded full path) is one of the files in the snapshot.
+    /// Used to refuse overwriting a file that is in the results.
+    pub fn contains_path(&self, path: &Path) -> Result<bool, StorageError> {
+        let wanted = fold(&path_string(path));
+        let wanted = wanted.strip_prefix(r"\\?\").unwrap_or(&wanted).to_string();
+        let mut stmt = self.conn.prepare(
+            "SELECT path_lower FROM file WHERE path_lower = ?1 OR path_lower = ?2 LIMIT 1",
+        )?;
+        let long = format!(r"\\?\{wanted}");
+        Ok(stmt.exists(params![wanted, long])?)
+    }
+
+    /// Cheap sizing for the PDF page estimate: groups, files and total characters in paths.
+    pub fn report_counts(&self) -> Result<(u64, u64, u64), StorageError> {
+        let (g,): (i64,) = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM grp", [], |r| Ok((r.get(0)?,)))?;
+        let (f, chars): (i64, i64) = self.conn.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(length(path)), 0) FROM file",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok((g.max(0) as u64, f.max(0) as u64, chars.max(0) as u64))
     }
 
     /// One page of groups. `limit` is capped at [`MAX_PAGE`]; `source` is ignored (current and
     /// previous results read the same snapshot).
     pub fn query_groups(&self, query: &GroupQuery) -> Result<GroupPage, StorageError> {
         query::query_groups(&self.conn, query)
+    }
+
+    /// Everything a report needs from the snapshot, in one call: the scan, the number of files
+    /// that could not be read and the locations left out. `None` when there is no snapshot.
+    pub fn load_report_source(
+        &self,
+    ) -> Result<Option<(ScanResult, u64, Vec<SkippedLocation>)>, StorageError> {
+        let Some(result) = self.load_scan_result()? else {
+            return Ok(None);
+        };
+        let (count, locations): (u64, Vec<SkippedLocation>) = match self.summary()? {
+            Some(s) => (s.skipped.count, s.skipped_locations),
+            None => (0, Vec::new()),
+        };
+        Ok(Some((result, count, locations)))
     }
 
     /// Rebuilds the stored scan as a `ScanResult` (for reports): groups in stored order with
@@ -368,7 +451,7 @@ impl Store {
         {
             let mut ins_group = tx.prepare(
                 "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, \
-                 extra_bytes, group_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                 extra_bytes, group_id, newest_modified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             let mut ins_file = tx.prepare(
                 "INSERT INTO file (group_id, file_name, path, path_lower, drive, modified, ext_lower) \
@@ -384,6 +467,7 @@ impl Store {
                     g.files.len() as i64,
                     clamp_i64(g.file_size_bytes.saturating_mul(g.extra_copies())),
                     g.id,
+                    g.files.iter().filter_map(|f| f.modified_timestamp).max(),
                 ])?;
                 let gid = tx.last_insert_rowid();
                 for f in &g.files {

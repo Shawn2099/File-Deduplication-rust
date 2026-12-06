@@ -284,11 +284,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 <option value="Z:\">Network Z:\</option>
               </select>
 
-              <select id="filter-size" aria-label="Filter by file size" onchange="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-                <option value="all">File Size: Any</option>
-                <option value="10">10 MB or larger</option>
-                <option value="50">50 MB or larger</option>
-                <option value="100">100 MB or larger</option>
+              <select id="filter-modified" aria-label="Filter by last modified date" onchange="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">Last modified: Any</option>
+                <option value="over_1y">Over 1 year ago</option>
+                <option value="over_3y">Over 3 years ago</option>
+                <option value="over_5y">Over 5 years ago</option>
               </select>
 
               <button type="button" onclick="resetFilters()" class="h-11 px-3 rounded text-light-primary hover:bg-light-surface-container-low font-label text-label-sm whitespace-nowrap transition-colors duration-state-change">
@@ -307,9 +307,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div class="flex items-center gap-gutter-sm">
                 <label for="sort-select" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Sort by:</label>
                 <select id="sort-select" onchange="applyFilters()" class="h-9 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
-                  <option value="size-desc">File Size (Largest first)</option>
-                  <option value="copies-desc">Number of Copies</option>
-                  <option value="name-asc">Filename (A–Z)</option>
+                  <option value="extra_space_desc">Space used by extra copies (highest first)</option>
+                  <option value="size_desc">Largest file</option>
+                  <option value="copies_desc">Most copies</option>
+                  <option value="file_name_asc">File name (A–Z)</option>
+                  <option value="modified_desc">Recently modified</option>
                 </select>
               </div>
             </div>
@@ -496,12 +498,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       const query = document.getElementById('search-input').value.trim().toLowerCase();
       const typeFilter = document.getElementById('filter-type').value;
       const locFilter = document.getElementById('filter-location').value;
-      const sizeFilter = document.getElementById('filter-size').value;
+      const modifiedFilter = document.getElementById('filter-modified').value;
       const sortBy = document.getElementById('sort-select').value;
 
       let filtered = DUPLICATE_GROUPS.filter((g) => {
         if (typeFilter !== 'all' && g.ext !== typeFilter) return false;
-        if (sizeFilter !== 'all' && g.sizeMB < Number(sizeFilter)) return false;
         if (locFilter !== 'all' && !g.paths.some((p) => p.startsWith(locFilter))) return false;
         if (query) {
           const matchName = g.filename.toLowerCase().includes(query);
@@ -513,8 +514,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       });
 
       filtered.sort((a, b) => {
-        if (sortBy === 'size-desc') return b.sizeMB - a.sizeMB;
-        if (sortBy === 'copies-desc') return b.paths.length - a.paths.length;
+        if (sortBy === 'size_desc') return b.sizeMB - a.sizeMB;
+        if (sortBy === 'copies_desc') return b.paths.length - a.paths.length;
         return a.filename.localeCompare(b.filename);
       });
 
@@ -533,7 +534,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         return;
       }
 
-      const isUnfiltered = !query && typeFilter === 'all' && locFilter === 'all' && sizeFilter === 'all';
+      const isUnfiltered = !query && typeFilter === 'all' && locFilter === 'all' && modifiedFilter === 'all';
       rangeEl.textContent = isUnfiltered
         ? 'Showing 1–50 of 412 groups'
         : `Showing 1–${filtered.length} of ${filtered.length} matching groups`;
@@ -616,7 +617,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       document.getElementById('search-input').value = '';
       document.getElementById('filter-type').value = 'all';
       document.getElementById('filter-location').value = 'all';
-      document.getElementById('filter-size').value = 'all';
+      document.getElementById('filter-modified').value = 'all';
       renderGroups();
     }
 

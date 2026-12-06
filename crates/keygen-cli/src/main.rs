@@ -114,7 +114,9 @@ fn cmd_generate_keys(args: &[String]) -> Result<(), String> {
     println!("  public_key.hex   Safe to share. Goes into the app build.");
     println!("\nNext steps:");
     println!("  1. Back up private_key.hex on two separate offline media (e.g. two USB drives).");
-    println!("     Never email it, upload it, or commit it. Lose it and no new licence can be issued.");
+    println!(
+        "     Never email it, upload it, or commit it. Lose it and no new licence can be issued."
+    );
     println!("  2. Copy public_key.hex to crates/licensing/keys/production_public_key.hex");
     println!("     in the app source, then build the release.");
     println!("  3. Keep private_key.hex off the build machine and out of the repository.");
@@ -148,7 +150,10 @@ fn csv_field(s: &str) -> String {
 /// Parses CSV text (quotes, doubled quotes, newlines inside quotes) into rows.
 fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let (mut rows, mut row, mut field) = (Vec::new(), Vec::new(), String::new());
-    let (mut quoted, mut chars) = (false, text.trim_start_matches('\u{feff}').chars().peekable());
+    let (mut quoted, mut chars) = (
+        false,
+        text.trim_start_matches('\u{feff}').chars().peekable(),
+    );
     while let Some(c) = chars.next() {
         match (c, quoted) {
             ('"', true) if chars.peek() == Some(&'"') => {
@@ -176,7 +181,11 @@ fn parse_csv(text: &str) -> Vec<Vec<String>> {
 fn other_machines_for_key(register_text: &str, licence_key: &str, machine_id: &str) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for row in parse_csv(register_text).iter().skip(1) {
-        if row.len() >= 4 && row[1] == licence_key && row[3] != machine_id && !found.contains(&row[3]) {
+        if row.len() >= 4
+            && row[1] == licence_key
+            && row[3] != machine_id
+            && !found.contains(&row[3])
+        {
             found.push(row[3].clone());
         }
     }
@@ -444,7 +453,13 @@ mod tests {
     }
 
     fn resp(key: &str, org: &str, machine: &str) -> ActivationResponse {
-        sign_activation_response(&test_signing_key(), machine, key, org, "2026-12-02T12:00:00Z")
+        sign_activation_response(
+            &test_signing_key(),
+            machine,
+            key,
+            org,
+            "2026-12-02T12:00:00Z",
+        )
     }
 
     #[test]
@@ -475,7 +490,10 @@ mod tests {
         let text = fs::read_to_string(&reg).unwrap();
         // Same machine again: not a conflict. Different machine: flagged.
         assert!(other_machines_for_key(&text, &key, MACHINE).is_empty());
-        assert_eq!(other_machines_for_key(&text, &key, "OTHER-PC"), vec![MACHINE.to_string()]);
+        assert_eq!(
+            other_machines_for_key(&text, &key, "OTHER-PC"),
+            vec![MACHINE.to_string()]
+        );
         assert!(other_machines_for_key(&text, &make_key([3; 15]), "OTHER-PC").is_empty());
         // Warning never blocks the write.
         append_register(&reg, &resp(&key, "Org", "OTHER-PC")).unwrap();
@@ -493,8 +511,13 @@ mod tests {
         let sk = SigningKey::from_bytes(&read_hex_32(&private).unwrap());
         assert_eq!(hex::encode(sk.verifying_key().to_bytes()), public);
         // Second run must fail and leave the keys untouched.
-        assert!(cmd_generate_keys(&args).unwrap_err().contains("Refusing to overwrite"));
-        assert_eq!(fs::read_to_string(dir.join("private_key.hex")).unwrap(), private);
+        assert!(cmd_generate_keys(&args)
+            .unwrap_err()
+            .contains("Refusing to overwrite"));
+        assert_eq!(
+            fs::read_to_string(dir.join("private_key.hex")).unwrap(),
+            private
+        );
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -503,7 +526,10 @@ mod tests {
         let dir = temp("path");
         let kf = dir.join("private_key.hex");
         fs::write(&kf, "00").unwrap();
-        let args = vec!["--private-key".to_string(), kf.to_string_lossy().into_owned()];
+        let args = vec![
+            "--private-key".to_string(),
+            kf.to_string_lossy().into_owned(),
+        ];
         assert_eq!(register_path(&args), dir.join("licence_register.csv"));
         let _ = fs::remove_dir_all(dir);
     }

@@ -13,31 +13,7 @@ pub(crate) fn fold(s: &str) -> String {
     s.to_lowercase()
 }
 
-/// The drive a path lives on: `C:` for drive-letter paths, `\\server\share` (lower case) for
-/// UNC paths, empty when unknown. Handles the `\\?\` and `\\?\UNC\` long-path prefixes.
-pub(crate) fn drive_of(path: &str) -> String {
-    let p = path.strip_prefix(r"\\?\").unwrap_or(path);
-    if let Some(unc) = p.strip_prefix(r"UNC\") {
-        return unc_root(unc);
-    }
-    let b = p.as_bytes();
-    if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
-        return format!("{}:", (b[0] as char).to_ascii_uppercase());
-    }
-    if let Some(unc) = p.strip_prefix(r"\\") {
-        return unc_root(unc);
-    }
-    String::new()
-}
-
-fn unc_root(rest: &str) -> String {
-    let mut parts = rest.split(['\\', '/']).filter(|s| !s.is_empty());
-    match (parts.next(), parts.next()) {
-        (Some(server), Some(share)) => format!(r"\\{server}\{share}").to_lowercase(),
-        (Some(server), None) => format!(r"\\{server}").to_lowercase(),
-        _ => String::new(),
-    }
-}
+pub(crate) use domain::drive_of;
 
 /// Normalises a drive value sent by the UI to the stored form.
 pub(crate) fn normalize_drive(d: &str) -> String {

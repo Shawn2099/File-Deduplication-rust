@@ -9,20 +9,19 @@
   const source = isHistory ? "previous" : "current";
 
   const SORTS = [
-    ["file_name_asc", "File Name (A–Z)"],
-    ["file_name_desc", "File Name (Z–A)"],
-    ["size_desc", "File Size (Largest First)"],
-    ["size_asc", "File Size (Smallest First)"],
-    ["copies_desc", "Number of Copies (Most First)"],
-    ["copies_asc", "Number of Copies (Fewest First)"],
+    ["extra_space_desc", "Space used by extra copies (highest first)"],
+    ["size_desc", "Largest file"],
+    ["copies_desc", "Most copies"],
+    ["file_name_asc", "File name (A–Z)"],
+    ["modified_desc", "Recently modified"],
   ];
-  const SIZES = [
-    ["any", "File Size: Any"],
-    ["lt1mb", "Under 1 MB"],
-    ["1to100mb", "1 MB to 100 MB"],
-    ["100mbto1gb", "100 MB to 1 GB"],
-    ["gt1gb", "Over 1 GB"],
+  const MODIFIED = [
+    ["any", "Last modified: Any"],
+    ["over_1y", "Over 1 year ago"],
+    ["over_3y", "Over 3 years ago"],
+    ["over_5y", "Over 5 years ago"],
   ];
+  const IN = "en-IN";
   const ICONS = [
     [["pdf"], "picture_as_pdf", "text-light-error"],
     [["xls", "xlsx", "xlsm", "csv"], "table_view", "text-light-secondary"],
@@ -41,7 +40,7 @@
   const searchEl = $("search-input");
   const typeEl = $("filter-type");
   const locEl = $("filter-location");
-  const sizeEl = $("filter-size");
+  const modifiedEl = $("filter-modified");
   const sortEl = $("sort-select");
   const container = $("groups-container");
   const reportBtn = $("create-report-btn");
@@ -136,7 +135,7 @@
 
   // ---- Summary, notes, filters ------------------------------------------------------------
 
-  const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const plural = (n, one, many) => `${n.toLocaleString(IN)} ${n === 1 ? one : many}`;
 
   // Why a selected location was left out (codes from skipped_locations[].reason).
   const REASONS = {
@@ -151,8 +150,8 @@
 
   function fillSummary(s) {
     const cards = document.querySelectorAll("main section .grid span.font-display");
-    cards[0].textContent = s.groups.toLocaleString();
-    cards[1].textContent = s.extra_copies.toLocaleString();
+    cards[0].textContent = s.groups.toLocaleString(IN);
+    cards[1].textContent = s.extra_copies.toLocaleString(IN);
     cards[2].textContent = cv.formatBytes(s.extra_bytes);
 
     const notes = noteRows(s);
@@ -194,7 +193,7 @@
         const t = (REASONS[l.reason] || REASONS.other).count;
         counts.set(t, (counts.get(t) || 0) + 1);
       });
-      const parts = [...counts].map(([t, n]) => `${n.toLocaleString()} ${t}`).join(", ");
+      const parts = [...counts].map(([t, n]) => `${n.toLocaleString(IN)} ${t}`).join(", ");
       const head = `${plural(locs.length, "location was", "locations were")} skipped: ${parts}`;
       const items = locs.map((l) => `
           <li class="py-1">
@@ -217,27 +216,27 @@
   }
 
   function fillFilters(opts) {
-    const exts = (opts && opts.extensions) || [];
     const drives = (opts && opts.drives) || [];
-    fillSelect(typeEl, [["all", "File Type: All"], ...exts.map((e) => [e, `.${e}`])]);
+    const cats = (opts && opts.categories) || [];
+    fillSelect(typeEl, [["all", "File Type: All"], ...cats.map((c) => [c.key, `${c.label} (${c.count.toLocaleString(IN)})`])]);
     fillSelect(locEl, [["all", "Drive / Location: All"], ...drives.map((d) => [d, driveLabel(d)])]);
-    fillSelect(sizeEl, SIZES.map(([v, t]) => [v === "any" ? "all" : v, t]));
+    fillSelect(modifiedEl, MODIFIED.map(([v, t]) => [v === "any" ? "all" : v, t]));
     fillSelect(sortEl, SORTS);
-    sortEl.value = "file_name_asc";
+    sortEl.value = "extra_space_desc";
   }
 
   // ---- Query ------------------------------------------------------------------------------
 
   const filtersActive = () =>
-    searchEl.value.trim() !== "" || typeEl.value !== "all" || locEl.value !== "all" || sizeEl.value !== "all";
+    searchEl.value.trim() !== "" || typeEl.value !== "all" || locEl.value !== "all" || modifiedEl.value !== "all";
 
   function buildQuery() {
     return {
       source,
       search: searchEl.value.trim(),
-      extensions: typeEl.value === "all" ? [] : [typeEl.value],
+      categories: typeEl.value === "all" ? [] : [typeEl.value],
       drives: locEl.value === "all" ? [] : [locEl.value],
-      size: sizeEl.value === "all" ? "any" : sizeEl.value,
+      modified: modifiedEl.value === "all" ? "any" : modifiedEl.value,
       sort: sortEl.value,
       offset: page * PAGE,
       limit: PAGE,
@@ -301,8 +300,8 @@
     const kind = filtersActive() ? "matching " : "";
     $("results-range").textContent = total === 0
       ? "Showing 0 groups"
-      : `Showing ${(start + 1).toLocaleString()}–${(start + shown).toLocaleString()} of ${total.toLocaleString()} ${kind}groups`;
-    $("pagination-info").textContent = `Page ${page + 1} of ${pages} (${total.toLocaleString()} ${filtersActive() ? "matching" : "total"} groups)`;
+      : `Showing ${(start + 1).toLocaleString(IN)}–${(start + shown).toLocaleString(IN)} of ${total.toLocaleString(IN)} ${kind}groups`;
+    $("pagination-info").textContent = `Page ${page + 1} of ${pages} (${total.toLocaleString(IN)} ${filtersActive() ? "matching" : "total"} groups)`;
     prevBtn.disabled = page === 0;
     nextBtn.disabled = page >= pages - 1;
     prevBtn.classList.toggle("opacity-50", prevBtn.disabled);
@@ -336,7 +335,7 @@
             <span class="font-title text-title-md text-light-on-surface break-all">${esc(g.filename)}</span>
           </div>
           <div class="flex items-center gap-gutter-md shrink-0">
-            <span class="inline-flex items-center px-3 py-1 rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm tabular-nums whitespace-nowrap">${g.copies.toLocaleString()} copies found</span>
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm tabular-nums whitespace-nowrap">${g.copies.toLocaleString(IN)} copies found</span>
             <span class="font-body text-body-md text-light-on-surface-variant tabular-nums whitespace-nowrap">${esc(g.sizeLabel)}</span>
           </div>
         </button>
@@ -364,7 +363,7 @@
   }
 
   // The mockup wires these inline; replace with our own listeners.
-  [searchEl, typeEl, locEl, sizeEl, sortEl].forEach((el) => {
+  [searchEl, typeEl, locEl, modifiedEl, sortEl].forEach((el) => {
     el.removeAttribute("oninput");
     el.removeAttribute("onchange");
   });
@@ -373,7 +372,7 @@
     debounce = setTimeout(queryNow, DEBOUNCE_MS);
   });
   searchEl.addEventListener("keydown", (e) => { if (e.key === "Enter") queryNow(); });
-  [typeEl, locEl, sizeEl, sortEl].forEach((el) => el.addEventListener("change", queryNow));
+  [typeEl, locEl, modifiedEl, sortEl].forEach((el) => el.addEventListener("change", queryNow));
   window.applyFilters = queryNow;
 
   // Clear Filters resets search and filters and goes to page 1. The sort order stays (Addendum 2.3).
@@ -381,7 +380,7 @@
     searchEl.value = "";
     typeEl.value = "all";
     locEl.value = "all";
-    sizeEl.value = "all";
+    modifiedEl.value = "all";
     queryNow();
   };
 
@@ -471,17 +470,129 @@
 
   // ---- Report menu: PDF and Excel ---------------------------------------------------------
 
+  const LARGE_PDF_PAGES = 300;
+  let reportBusy = false;
+
+  const reportCard = (kind, format, message) => {
+    const ok = kind === "ok";
+    const icon = ok ? "check_circle" : format === "PDF" ? "picture_as_pdf" : "table_view";
+    const title = ok ? "Report Generated Successfully" : `${format === "PDF" ? "PDF" : "Excel"} Report Generation Failed`;
+    const border = ok ? "border-light-secondary/40" : "border-red-200";
+    const badge = ok
+      ? "bg-light-secondary-container text-light-secondary"
+      : "bg-red-50 border border-red-200 text-red-700";
+    const buttons = ok
+      ? `<button type="button" data-report-act="open" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Open Folder</button>
+         <button type="button" data-report-act="done" class="h-9 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">Done</button>`
+      : `<button type="button" data-report-act="retry" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>
+         <button type="button" data-report-act="done" class="h-9 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">Close</button>`;
+    return `
+      <div class="w-full bg-light-surface border ${border} rounded-md shadow-lg p-gutter-lg flex items-start gap-gutter-md">
+        <div class="w-10 h-10 rounded-full ${badge} flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">${icon}</span>
+        </div>
+        <div class="flex-1 flex flex-col gap-gutter-sm min-w-0">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-headline text-title-md text-light-on-surface">${esc(title)}</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant [overflow-wrap:anywhere]">${esc(message)}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-gutter-sm pt-1">${buttons}</div>
+        </div>
+      </div>`;
+  };
+
+  function showReportCard(kind, format, message) {
+    let host = $("report-state");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "report-state";
+      host.setAttribute("role", "status");
+      host.className = "fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[min(560px,92vw)]";
+      document.body.appendChild(host);
+      host.addEventListener("click", async (e) => {
+        const act = e.target.closest("[data-report-act]");
+        if (!act) return;
+        const what = act.dataset.reportAct;
+        if (what === "open") {
+          try { await cv.invoke("reveal_last_report"); } catch (err) { showToast(String(err)); }
+        } else if (what === "retry") {
+          host.classList.add("hidden");
+          window.exportReport(host.dataset.format);
+        } else {
+          host.classList.add("hidden");
+        }
+      });
+    }
+    host.dataset.format = format;
+    host.innerHTML = reportCard(kind, format, message);
+    host.classList.remove("hidden");
+  }
+
+  // Large PDF: ask in the app's own dialog (not the browser's confirm box).
+  // Resolves "PDF", "Excel", or null when cancelled.
+  function askLargePdf(pages) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement("div");
+      wrap.setAttribute("role", "dialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.className = "fixed inset-0 z-50 bg-light-on-surface/35 flex items-center justify-center p-gutter-md";
+      wrap.innerHTML = `
+        <div class="w-full max-w-[500px] bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+          <div class="p-gutter-lg flex items-start gap-gutter-md">
+            <div class="w-10 h-10 rounded-full bg-light-surface-variant border border-light-outline-variant text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">description</span>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <h2 class="font-headline text-title-md text-light-on-surface">This PDF will be about ${pages.toLocaleString(IN)} pages</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant">A PDF this long can be slow to open and print. The Excel report has the same details and is easier to filter.</p>
+            </div>
+          </div>
+          <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
+            <button type="button" data-v="" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
+            <button type="button" data-v="PDF" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Create PDF anyway</button>
+            <button type="button" data-v="Excel" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Create Excel instead</button>
+          </div>
+        </div>`;
+      const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); done(""); } };
+      function done(v) {
+        wrap.remove();
+        document.removeEventListener("keydown", onKey, true);
+        resolve(v || null);
+      }
+      wrap.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
+      document.addEventListener("keydown", onKey, true);
+      document.body.appendChild(wrap);
+      wrap.querySelector('button[data-v="Excel"]').focus();
+    });
+  }
+
   window.exportReport = async function (format) {
     $("report-menu").classList.add("hidden");
     reportBtn.setAttribute("aria-expanded", "false");
     if (format !== "Excel" && format !== "PDF") return;
-    showToast("Creating report…");
+    if (reportBusy) return;
+    const old = $("report-state");
+    if (old) old.classList.add("hidden");
+    reportBusy = true;
     try {
-      const saved = await cv.invoke(format === "PDF" ? "export_pdf" : "export_excel");
-      if (saved) showToast(`${format} report saved: ${saved}`);
-      else $("results-toast").classList.add("hidden");
+      if (format === "PDF") {
+        let pages = 0;
+        try { pages = await cv.invoke("estimate_pdf_pages", { source }); } catch (_) { /* no estimate: just go ahead */ }
+        if (pages > LARGE_PDF_PAGES) {
+          const choice = await askLargePdf(pages);
+          if (!choice) return;
+          format = choice;
+        }
+      }
+      showToast("Creating report…");
+      const saved = await cv.invoke("export_report", { source, format: format === "PDF" ? "pdf" : "excel" });
+      $("results-toast").classList.add("hidden");
+      if (saved) showReportCard("ok", format, `Your duplicate-file report has been saved and is ready to share or review. ${saved}`);
     } catch (e) {
-      showToast(`${format} report failed: ${e}`);
+      $("results-toast").classList.add("hidden");
+      showReportCard("fail", format, (e && e.message) || String(e));
+    } finally {
+      reportBusy = false;
     }
   };
 

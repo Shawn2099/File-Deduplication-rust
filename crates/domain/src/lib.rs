@@ -12,6 +12,16 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use thiserror::Error;
 
+mod category;
+mod drive;
+mod fmt;
+
+pub use category::{
+    all_known_extensions, category_of_ext, category_of_name, ext_of_name, Category, ALL_CATEGORIES,
+};
+pub use drive::{display_path, drive_of};
+pub use fmt::{human_size, indian, size_parts};
+
 #[derive(Debug, Error)]
 pub enum DomainError {
     #[error("Invalid scan configuration: {0}")]
@@ -498,37 +508,53 @@ pub struct ResultSummary {
     pub skipped_locations: Vec<SkippedLocation>,
 }
 
+/// One entry of the File Type filter: a category present in the snapshot and the number of
+/// groups that have at least one copy in it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CategoryCount {
+    pub key: String,
+    pub label: String,
+    pub count: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct FilterOptions {
     pub extensions: Vec<String>,
     pub drives: Vec<String>,
+    /// Only the categories present, in display order.
+    #[serde(default)]
+    pub categories: Vec<CategoryCount>,
 }
 
+/// "Last modified" filter: a group matches when its newest copy was last modified more than
+/// this long ago. Groups with no recorded date never match a non-`Any` value.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
-pub enum SizeFilter {
+pub enum ModifiedFilter {
     #[default]
     #[serde(rename = "any")]
     Any,
-    #[serde(rename = "lt1mb")]
-    Lt1Mb,
-    #[serde(rename = "1to100mb")]
-    From1MbTo100Mb,
-    #[serde(rename = "100mbto1gb")]
-    From100MbTo1Gb,
-    #[serde(rename = "gt1gb")]
-    Gt1Gb,
+    #[serde(rename = "over_1y")]
+    Over1Year,
+    #[serde(rename = "over_3y")]
+    Over3Years,
+    #[serde(rename = "over_5y")]
+    Over5Years,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SortBy {
+    /// Space used by extra copies, highest first (default).
     #[default]
+    ExtraSpaceDesc,
     FileNameAsc,
     FileNameDesc,
     SizeDesc,
     SizeAsc,
     CopiesDesc,
     CopiesAsc,
+    /// Newest copy first; groups with no date last.
+    ModifiedDesc,
 }
 
 /// Input of `query_groups`.
@@ -537,8 +563,14 @@ pub struct GroupQuery {
     pub source: ResultSource,
     pub search: String,
     pub extensions: Vec<String>,
+    /// Category keys (`documents`, `images`, ..., `other`); a group matches when any of its
+    /// copies is in one of them.
+    #[serde(default)]
+    pub categories: Vec<String>,
     pub drives: Vec<String>,
-    pub size: SizeFilter,
+    #[serde(default)]
+    pub modified: ModifiedFilter,
+    #[serde(default)]
     pub sort: SortBy,
     pub offset: u64,
     pub limit: u64,
@@ -747,15 +779,36 @@ pub trait LicenseProvider: Send + Sync {
     fn activate(&self, response: &ActivationResponse) -> Result<LicenceInfo, LicenceError>;
 }
 
+/// What a report needs besides the scan result itself.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReportMeta {
+    /// The licensed organisation, or "TRIAL VERSION" before activation.
+    pub organisation_label: String,
+    /// Files the scan could not read (stored with the snapshot).
+    pub unreadable_count: u64,
+    /// Selected locations left out of the scan.
+    pub skipped_locations: Vec<SkippedLocation>,
+}
+
+impl ReportMeta {
+    /// True while the report carries the trial label (banner and watermark on every page).
+    pub fn is_trial(&self) -> bool {
+        self.organisation_label.trim() == TRIAL_REPORT_LABEL
+    }
+}
+
 /// Decoupled report & diagnostic export contract.
 pub trait ReportExporter: Send + Sync {
     fn export_report(
         &self,
         result: &ScanResult,
+        meta: &ReportMeta,
         format: ReportFormat,
-        organisation_label: &str,
         output_path: &std::path::Path,
     ) -> DomainResult<()>;
+
+    /// Rough number of pages the PDF will have, without building it.
+    fn estimate_pdf_pages(&self, result: &ScanResult) -> u32;
 
     fn export_diagnostic_logs(
         &self,
@@ -945,11 +998,10 @@ mod tests {
         assert_eq!(json(ResultSource::Current), r#""current""#);
         assert_eq!(json(ResultSource::Previous), r#""previous""#);
 
-        assert_eq!(json(SizeFilter::Any), r#""any""#);
-        assert_eq!(json(SizeFilter::Lt1Mb), r#""lt1mb""#);
-        assert_eq!(json(SizeFilter::From1MbTo100Mb), r#""1to100mb""#);
-        assert_eq!(json(SizeFilter::From100MbTo1Gb), r#""100mbto1gb""#);
-        assert_eq!(json(SizeFilter::Gt1Gb), r#""gt1gb""#);
+        assert_eq!(json(ModifiedFilter::Any), r#""any""#);
+        assert_eq!(json(ModifiedFilter::Over1Year), r#""over_1y""#);
+        assert_eq!(json(ModifiedFilter::Over3Years), r#""over_3y""#);
+        assert_eq!(json(ModifiedFilter::Over5Years), r#""over_5y""#);
 
         assert_eq!(json(SortBy::FileNameAsc), r#""file_name_asc""#);
         assert_eq!(json(SortBy::CopiesAsc), r#""copies_asc""#);
@@ -1072,8 +1124,10 @@ mod tests {
     }
 
     #[test]
-    fn sort_by_has_six_options_with_contract_names() {
+    fn sort_by_has_eight_options_with_contract_names() {
         let all = [
+            (SortBy::ExtraSpaceDesc, "extra_space_desc"),
+            (SortBy::ModifiedDesc, "modified_desc"),
             (SortBy::FileNameAsc, "file_name_asc"),
             (SortBy::FileNameDesc, "file_name_desc"),
             (SortBy::SizeDesc, "size_desc"),
@@ -1085,7 +1139,7 @@ mod tests {
             assert_eq!(json(sort), format!("\"{name}\""));
             assert_eq!(round_trip(&sort), sort);
         }
-        assert_eq!(SortBy::default(), SortBy::FileNameAsc);
+        assert_eq!(SortBy::default(), SortBy::ExtraSpaceDesc);
     }
 
     #[test]
@@ -1094,8 +1148,9 @@ mod tests {
             source: ResultSource::Previous,
             search: "invoice \u{0d2e}".into(),
             extensions: vec!["pdf".into(), "xlsx".into()],
+            categories: vec!["documents".into()],
             drives: vec!["D".into()],
-            size: SizeFilter::From1MbTo100Mb,
+            modified: ModifiedFilter::Over3Years,
             sort: SortBy::CopiesDesc,
             offset: 100,
             limit: 100,
@@ -1103,7 +1158,7 @@ mod tests {
         assert_eq!(round_trip(&q), q);
         let v = serde_json::to_value(&q).unwrap();
         assert_eq!(v["source"], "previous");
-        assert_eq!(v["size"], "1to100mb");
+        assert_eq!(v["modified"], "over_3y");
         assert_eq!(v["sort"], "copies_desc");
     }
 
@@ -1159,6 +1214,11 @@ mod tests {
         let options = FilterOptions {
             extensions: vec!["pdf".into()],
             drives: vec!["C".into(), "D".into()],
+            categories: vec![CategoryCount {
+                key: "documents".into(),
+                label: "Documents".into(),
+                count: 3,
+            }],
         };
         assert_eq!(round_trip(&options), options);
         assert!(FilterOptions::default().extensions.is_empty());

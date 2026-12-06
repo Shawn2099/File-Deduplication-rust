@@ -31,7 +31,9 @@ fn main() {
         Err(_) => {
             let guard = env::var_os("CARGO_FEATURE_RELEASE_GUARD").is_some();
             let debug = env::var("PROFILE").map(|p| p == "debug").unwrap_or(true);
-            let allowed = env::var("CLEARVAULT_ALLOW_TEST_KEY").map(|v| v == "1").unwrap_or(false);
+            let allowed = env::var("CLEARVAULT_ALLOW_TEST_KEY")
+                .map(|v| v == "1")
+                .unwrap_or(false);
             if guard && !debug && !allowed {
                 panic!(
                     "\n\nRELEASE BUILD BLOCKED: no production public key.\n\

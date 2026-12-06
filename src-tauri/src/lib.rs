@@ -11,6 +11,20 @@ pub use state::AppServices;
 
 use state::{load_settings, Shared};
 
+/// Old servers often have 1024x768 screens: if the window does not fit the usable screen
+/// area, open it maximised instead of spilling off the edge.
+fn fit_small_screen(app: &tauri::AppHandle) {
+    let Some(w) = tauri::Manager::get_webview_window(app, "main") else {
+        return;
+    };
+    if let (Ok(Some(m)), Ok(size)) = (w.current_monitor(), w.outer_size()) {
+        let area = m.work_area().size;
+        if size.width > area.width || size.height > area.height {
+            let _ = w.maximize();
+        }
+    }
+}
+
 pub fn run_with_services(services: AppServices) {
     tauri::Builder::default()
         // Must be the first plugin: a second launch focuses the existing window and exits.
@@ -24,11 +38,13 @@ pub fn run_with_services(services: AppServices) {
         .plugin(tauri_plugin_dialog::init())
         .manage(services)
         .manage(Shared::default())
+        .manage(commands::report::LastReport::default())
         .setup(|app| {
             // Thread pool size is fixed for the process; a changed setting applies on next start.
             core_engine::apply_performance(load_settings(app.handle()).performance);
             state::detect_interrupted_previous(app.handle());
             store::init(app.handle())?;
+            fit_small_screen(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -50,9 +66,9 @@ pub fn run_with_services(services: AppServices) {
             commands::settings::get_default_exclusions,
             commands::settings::get_protection_state,
             commands::settings::set_protection_switch,
-            commands::report::export_excel,
-            commands::report::export_pdf,
             commands::report::export_report,
+            commands::report::estimate_pdf_pages,
+            commands::report::reveal_last_report,
             commands::licence::get_licence_info,
             commands::licence::create_activation_request,
             commands::licence::export_activation_request,

@@ -4,7 +4,10 @@
 
 use crate::paths::{fold, normalize_drive};
 use crate::StorageError;
-use domain::{FileRow, GroupPage, GroupQuery, GroupRow, SizeFilter, SortBy};
+use domain::{
+    all_known_extensions, Category, FileRow, GroupPage, GroupQuery, GroupRow, ModifiedFilter,
+    SortBy,
+};
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection};
 use std::collections::HashMap;
@@ -13,8 +16,7 @@ use std::path::PathBuf;
 /// Largest page `query_groups` returns, whatever the caller asks for.
 pub const MAX_PAGE: u64 = 500;
 
-const MIB: i64 = 1024 * 1024;
-const GIB: i64 = 1024 * MIB;
+const YEAR_SECS: i64 = 365 * 24 * 60 * 60;
 
 fn placeholders(n: usize) -> String {
     vec!["?"; n].join(",")
@@ -22,6 +24,10 @@ fn placeholders(n: usize) -> String {
 
 fn order_by(sort: SortBy) -> &'static str {
     match sort {
+        SortBy::ExtraSpaceDesc => "extra_bytes DESC, name_lower ASC, id ASC",
+        SortBy::ModifiedDesc => {
+            "newest_modified IS NULL, newest_modified DESC, name_lower ASC, id ASC"
+        }
         SortBy::FileNameAsc => "name_lower ASC, id ASC",
         SortBy::FileNameDesc => "name_lower DESC, id ASC",
         SortBy::SizeDesc => "size_bytes DESC, name_lower ASC, id ASC",
@@ -32,7 +38,7 @@ fn order_by(sort: SortBy) -> &'static str {
 }
 
 /// Builds the WHERE clause (including the keyword) and its parameters.
-fn where_clause(q: &GroupQuery) -> (String, Vec<Value>) {
+fn where_clause(q: &GroupQuery, now: i64) -> (String, Vec<Value>) {
     let mut clauses: Vec<String> = Vec::new();
     let mut params: Vec<Value> = Vec::new();
 
@@ -71,23 +77,48 @@ fn where_clause(q: &GroupQuery) -> (String, Vec<Value>) {
         params.extend(drives.into_iter().map(Value::Text));
     }
 
-    // Sizes are per copy; MB and GB are binary (1 MB = 1,048,576 bytes), buckets half-open.
-    let size_range: Option<(Option<i64>, Option<i64>)> = match q.size {
-        SizeFilter::Any => None,
-        SizeFilter::Lt1Mb => Some((None, Some(MIB))),
-        SizeFilter::From1MbTo100Mb => Some((Some(MIB), Some(100 * MIB))),
-        SizeFilter::From100MbTo1Gb => Some((Some(100 * MIB), Some(GIB))),
-        SizeFilter::Gt1Gb => Some((Some(GIB), None)),
+    // Categories: a group matches when any copy has an extension of a chosen category.
+    // "Other" is every extension not in a named category (including none).
+    let mut cat_exts: Vec<&str> = Vec::new();
+    let mut want_other = false;
+    for key in &q.categories {
+        match Category::from_key(key) {
+            Some(Category::Other) => want_other = true,
+            Some(c) => cat_exts.extend(c.extensions().iter().copied()),
+            None => {}
+        }
+    }
+    if !cat_exts.is_empty() || want_other {
+        let mut parts: Vec<String> = Vec::new();
+        if !cat_exts.is_empty() {
+            parts.push(format!("f.ext_lower IN ({})", placeholders(cat_exts.len())));
+            params.extend(cat_exts.iter().map(|e| Value::Text((*e).to_string())));
+        }
+        if want_other {
+            let known = all_known_extensions();
+            parts.push(format!(
+                "f.ext_lower NOT IN ({})",
+                placeholders(known.len())
+            ));
+            params.extend(known.into_iter().map(|e| Value::Text(e.to_string())));
+        }
+        clauses.push(format!(
+            "EXISTS (SELECT 1 FROM file f WHERE f.group_id = grp.id AND ({}))",
+            parts.join(" OR ")
+        ));
+    }
+
+    // Last modified: the newest copy is older than N years (365-day years). A group with no
+    // recorded date never matches.
+    let years = match q.modified {
+        ModifiedFilter::Any => 0,
+        ModifiedFilter::Over1Year => 1,
+        ModifiedFilter::Over3Years => 3,
+        ModifiedFilter::Over5Years => 5,
     };
-    if let Some((lo, hi)) = size_range {
-        if let Some(lo) = lo {
-            clauses.push("size_bytes >= ?".into());
-            params.push(Value::Integer(lo));
-        }
-        if let Some(hi) = hi {
-            clauses.push("size_bytes < ?".into());
-            params.push(Value::Integer(hi));
-        }
+    if years > 0 {
+        clauses.push("newest_modified < ?".into());
+        params.push(Value::Integer(now - years * YEAR_SECS));
     }
 
     let sql = if clauses.is_empty() {
@@ -99,7 +130,20 @@ fn where_clause(q: &GroupQuery) -> (String, Vec<Value>) {
 }
 
 pub(crate) fn query_groups(conn: &Connection, q: &GroupQuery) -> Result<GroupPage, StorageError> {
-    let (where_sql, params) = where_clause(q);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    query_groups_at(conn, q, now)
+}
+
+/// `query_groups` with an explicit "now" (unix seconds), so tests are deterministic.
+pub(crate) fn query_groups_at(
+    conn: &Connection,
+    q: &GroupQuery,
+    now: i64,
+) -> Result<GroupPage, StorageError> {
+    let (where_sql, params) = where_clause(q, now);
 
     let total: i64 = conn.query_row(
         &format!("SELECT COUNT(*) FROM grp{where_sql}"),

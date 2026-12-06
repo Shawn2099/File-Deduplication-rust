@@ -72,7 +72,16 @@ END;
 CREATE INDEX idx_file_group_ext ON file (group_id, ext_lower);
 ";
 
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3];
+/// Version 4: the newest modified time of each group (for the "Last modified" filter and the
+/// "Recently modified" sort) and an index for the default sort (space used by extra copies).
+const V4: &str = "
+ALTER TABLE grp ADD COLUMN newest_modified INTEGER;
+UPDATE grp SET newest_modified = (SELECT MAX(modified) FROM file WHERE file.group_id = grp.id);
+CREATE INDEX idx_grp_extra_desc    ON grp (extra_bytes DESC, name_lower, id);
+CREATE INDEX idx_grp_modified_desc ON grp (newest_modified DESC, name_lower, id);
+";
+
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4];
 
 /// Applies every migration newer than the database's `user_version`, each in its own
 /// transaction together with the version bump.
