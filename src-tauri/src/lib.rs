@@ -88,10 +88,10 @@ pub fn run_with_services(services: AppServices) {
         }
     };
     app.run(|app, event| {
-            // Every path that ends the process (window close, exit_app, OS shutdown) passes
-            // here; a scan still running must not leave its marker behind.
-            if let tauri::RunEvent::Exit = event {
-                state::shutdown_scan(app, state::SHUTDOWN_GRACE);
-            }
-        });
+        // Every path that ends the process (window close, exit_app, OS shutdown) passes
+        // here; a scan still running must not leave its marker behind.
+        if let tauri::RunEvent::Exit = event {
+            state::shutdown_scan(app, state::SHUTDOWN_GRACE);
+        }
+    });
 }
