@@ -562,6 +562,9 @@ pub enum SortBy {
 pub struct GroupQuery {
     pub source: ResultSource,
     pub search: String,
+    /// Lower-case extensions to keep. The results screen filters by category instead and
+    /// leaves this out, so it must be optional.
+    #[serde(default)]
     pub extensions: Vec<String>,
     /// Category keys (`documents`, `images`, ..., `other`); a group matches when any of its
     /// copies is in one of them.
@@ -828,6 +831,16 @@ pub trait ScanHistoryStore: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exact object `ui/app/wire/results.js` buildQuery() sends (no `extensions`).
+    #[test]
+    fn group_query_accepts_the_results_screen_shape() {
+        let ui = r#"{"source":"current","search":"","categories":[],"drives":[],
+            "modified":"any","sort":"extra_space_desc","offset":0,"limit":100}"#;
+        let q: GroupQuery = serde_json::from_str(ui).expect("results screen query must parse");
+        assert!(q.extensions.is_empty());
+        assert_eq!(q.limit, 100);
+    }
 
     fn file(path: &str, size: u64) -> DuplicateFile {
         let p = PathBuf::from(path);
