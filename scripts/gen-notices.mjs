@@ -128,6 +128,19 @@ if (!mplText.startsWith("Mozilla Public License Version 2.0")) {
   throw new Error("symphonia LICENSE is not the MPL-2.0 text; check the crate");
 }
 
+const tailwindDir = join(uiDir, "node_modules", "tailwindcss");
+const formsDir = join(uiDir, "node_modules", "@tailwindcss", "forms");
+const tailwindVer = JSON.parse(readFileSync(join(tailwindDir, "package.json"), "utf8")).version;
+const formsVer = JSON.parse(readFileSync(join(formsDir, "package.json"), "utf8")).version;
+const tailwindText = readText(join(tailwindDir, "LICENSE"));
+const formsText = readText(join(formsDir, "LICENSE"));
+const symbolsText = readText(join(root, "ui", "app", "vendor", "material-symbols.LICENSE.txt"));
+const fontsDir = join(root, "crates", "reporting", "fonts");
+const fontFiles = readdirSync(fontsDir).filter((f) => /\.ttf$/i.test(f)).sort();
+const oflText = readText(join(fontsDir, "OFL.txt"));
+if (!/SIL OPEN FONT LICENSE/i.test(oflText) || !/^Copyright/m.test(oflText)) throw new Error("fonts/OFL.txt is not the OFL text with a copyright line");
+if (!symbolsText.includes("Apache License")) throw new Error("material-symbols.LICENSE.txt is not the Apache-2.0 text");
+
 const mplCrates = crates.filter((p) => /\bMPL-2\.0\b/.test(p.license || ""));
 const symphoniaCrates = mplCrates.filter((p) => p.name.startsWith("symphonia"));
 const otherMplCrates = mplCrates.filter((p) => !p.name.startsWith("symphonia"));
@@ -186,7 +199,8 @@ w(
   "3. symphonia and other MPL-2.0 components",
   "4. Rust crates",
   "5. npm packages",
-  "6. Licence texts",
+  "6. Bundled fonts and styles",
+  "7. Licence texts",
   "",
 );
 
@@ -210,11 +224,12 @@ w(
   "`czkawka_core`. rawler is free software, licensed under the GNU Lesser General Public License, version 2.1",
   "(LGPL-2.1). The library is used unmodified and remains covered by the LGPL-2.1; ClearVault CA's own code is not.",
   "",
-  "Source code of rawler: https://github.com/dnglab/dnglab (crate published at https://crates.io/crates/rawler).",
+  "rawler is statically linked into ClearVault CA.",
   "",
-  "Under the LGPL-2.1 you may modify rawler and relink ClearVault CA against your modified version.",
-  "To obtain the complete corresponding source of the rawler version used, together with the material needed",
-  "to relink, contact Innovizta Technologies (see the About page of the application).",
+  `Exact source of the version used: crates.io crate \`rawler\` ${rawler.pkg.version}, https://crates.io/crates/rawler/${rawler.pkg.version}`,
+  "(upstream repository: https://github.com/dnglab/dnglab).",
+  "",
+  "[LGPL-2.1 compliance statement: pending legal review — do not ship without it]",
   "",
   fence(lgplText),
   "",
@@ -226,7 +241,9 @@ w(
   "The following components are used unmodified under the Mozilla Public License 2.0 (MPL-2.0).",
   "Their Source Code Form is available at the repositories below.",
   "",
-  "symphonia (audio decoding, a mandatory dependency of `czkawka_core`), source: https://github.com/pdeljanov/Symphonia",
+  "symphonia (audio decoding, a mandatory dependency of `czkawka_core`).",
+  `Exact source of the version used: crates.io crate \`symphonia\` ${symphonia.pkg.version}, https://crates.io/crates/symphonia/${symphonia.pkg.version}`,
+  "(upstream repository: https://github.com/pdeljanov/Symphonia).",
   "",
   ...symphoniaCrates.map((p) => `- ${p.name} ${p.version}`),
   "",
@@ -263,12 +280,45 @@ w(
 );
 
 w(
-  "## 6. Licence texts",
+  "## 6. Bundled fonts and styles",
+  "",
+  "These components ship in the application but are not Rust crates or runtime npm packages.",
+  "",
+  `### 6.1 Tailwind CSS ${tailwindVer} (MIT)`,
+  "",
+  "Compiled into `vendor/tailwind.css`, together with the plugin below.",
+  "",
+  fence(tailwindText),
+  "",
+  `### 6.2 @tailwindcss/forms ${formsVer} (MIT)`,
+  "",
+  "Tailwind plugin, compiled into `vendor/tailwind.css`.",
+  "",
+  fence(formsText),
+  "",
+  "### 6.3 Material Symbols Outlined (Apache-2.0)",
+  "",
+  "Copyright Google LLC. The icon font is shipped as `vendor/material-symbols.woff2`.",
+  "",
+  fence(symbolsText),
+  "",
+  "### 6.4 Noto fonts (SIL Open Font License 1.1)",
+  "",
+  "The following Noto font files are embedded in the program for PDF reports. They are not sold separately.",
+  "",
+  ...fontFiles.map((f) => `- ${f}`),
+  "",
+  fence(oflText),
+  "",
+);
+
+w(
+  "## 7. Licence texts",
   "",
   "The LGPL-2.1 and MPL-2.0 texts are reproduced in sections 2 and 3.",
   "Each distinct licence text (including its copyright lines) is listed once, followed by the components that use it.",
   "",
-  "### 6.1 Rust crates",
+  "### 7.1 Rust crates",
   "",
 );
 
@@ -302,7 +352,7 @@ if (treeOnly.length > 0) {
   );
 }
 
-w("### 6.2 npm packages", "");
+w("### 7.2 npm packages", "");
 for (const p of npmList) {
   w(`#### ${p.name} ${p.version} (${p.license})`, "");
   if (p.texts.length === 0) {
@@ -319,5 +369,8 @@ if (missing.length > 0) {
   throw new Error(`no licence text found for: ${missing.join(", ")}. Fix about.toml (accepted list or clarify) and rerun.`);
 }
 
-writeFileSync(outFile, out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n", "utf8");
+const finalText = out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
+writeFileSync(outFile, finalText, "utf8");
+// Same text, shown by the About page (ui/app/third_party_notices.txt).
+writeFileSync(join(uiDir, "app", "third_party_notices.txt"), finalText, "utf8");
 console.error(`Wrote ${outFile}: ${crates.length} crates, ${npmList.length} npm packages.`);

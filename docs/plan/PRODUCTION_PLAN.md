@@ -242,6 +242,7 @@ Run a licence check (`cargo deny check licenses`) after each addition.
 - Decided 2026-12-06: organisation name from the licence only (no field); missing or tampered trial/licence data → trial treated as used (fail closed); logging off → crash notes only, no paths. Still to confirm: PRD Addendum 3 launch behaviour final.
 - Test kit: clean Windows 10 VM, Windows 11 PC, USB stick, network share, real OneDrive account.
 - Legal review of the LGPL-2.1 obligation (required for V1, decided 2026-12-07).
+- **OPEN RELEASE BLOCKER:** the LGPL-2.1 relinking-offer wording in `THIRD_PARTY_NOTICES.md` is a placeholder until the lawyer decides; the lawyer decides first, do not ship without it (C16).
 
 ## 6. Disk strategy (C: about 7 GB free)
 - Delete `target\debug`; keep only `target\release`.
