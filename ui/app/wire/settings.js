@@ -77,7 +77,63 @@
     return el ? el.getAttribute(attr) : null;
   };
 
+  // Reports folder: null means the default (Documents\ClearVault Reports). Saved with Save Changes.
+  let reportFolder = null;
+  let reportCloudOk = false;
+  let candidate = null; // a chosen folder inside OneDrive, waiting for Keep
+  const folderMsg = document.getElementById("report-folder-msg");
+  const folderCloud = document.getElementById("report-folder-cloud");
+
+  async function showReportFolder(path) {
+    const el = document.getElementById("report-folder-path");
+    if (!el) return;
+    if (path) { el.textContent = path; return; }
+    try { el.textContent = (await cv.invoke("check_report_folder", {})).path; } catch (_) { el.textContent = "Documents\\ClearVault Reports"; }
+  }
+
+  function folderNote(text) {
+    folderMsg.textContent = text || "";
+    folderMsg.classList.toggle("hidden", !text);
+  }
+
+  window.changeReportFolder = async function () {
+    candidate = null;
+    folderCloud.classList.add("hidden");
+    showReportFolder(reportFolder);
+    let found;
+    try {
+      found = await cv.pickReportFolder();
+    } catch (e) {
+      return folderNote(String(e));
+    }
+    if (!found) return;
+    if (!found.writable) return folderNote(`ClearVault can't save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+    folderNote("");
+    if (found.in_cloud) {
+      candidate = found.path;
+      document.getElementById("report-folder-path").textContent = found.path;
+      folderCloud.classList.remove("hidden");
+      return;
+    }
+    reportFolder = found.path;
+    reportCloudOk = false;
+    showReportFolder(reportFolder);
+    showToast("Reports folder changed. Click Save Changes to keep this.");
+  };
+
+  window.keepCloudReportFolder = function () {
+    if (!candidate) return;
+    reportFolder = candidate;
+    reportCloudOk = true;
+    candidate = null;
+    folderCloud.classList.add("hidden");
+    showToast("Reports folder changed. Click Save Changes to keep this.");
+  };
+
   function apply(s) {
+    reportFolder = s.report_folder || null;
+    reportCloudOk = !!s.report_folder_cloud_ok;
+    showReportFolder(reportFolder);
     setSwitchState("toggle-diagnostics", !!s.diagnostic_logging_enabled);
     setSwitchState("toggle-allow-delete", s.allow_file_deletion !== false);
     selectPerformance(s.performance || "balanced");
@@ -97,6 +153,8 @@
       diagnostic_logging_enabled: isOn("toggle-diagnostics"),
       allow_file_deletion: isOn("toggle-allow-delete"),
       custom_excluded_folders: customExcludedFolders.slice(),
+      report_folder: reportFolder,
+      report_folder_cloud_ok: reportCloudOk,
     });
   }
 
@@ -162,14 +220,19 @@
   window.saveSettings = () => persist("Settings saved");
 
   // The reports folder is created and opened by the backend command open_reports_folder.
-  window.openDeletionRecords = () => {
+  window.openReportsFolder = () => {
     cv.invoke("open_reports_folder", { scan: false }).catch(() => showToast("Could not open the reports folder."));
   };
 
   const originalRestore = window.confirmRestoreDefaults;
   window.confirmRestoreDefaults = function () {
     originalRestore();
-    persist("All settings restored to recommended defaults");
+    reportFolder = null;
+    reportCloudOk = false;
+    candidate = null;
+    folderCloud.classList.add("hidden");
+    folderNote("");
+    persist("All settings restored to recommended defaults").then(() => showReportFolder(null));
   };
 
   // The page's Open Logs Folder button calls showToast('Opened logs folder...'); make it real.

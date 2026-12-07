@@ -39,10 +39,10 @@ pub async fn list_drives(services: State<'_, AppServices>) -> IpcResult<Vec<Driv
 }
 
 #[tauri::command]
-pub async fn pick_folders(app: AppHandle) -> Vec<String> {
+pub async fn pick_folders(app: AppHandle, title: Option<String>) -> Vec<String> {
     app.dialog()
         .file()
-        .set_title("Add folders to scan")
+        .set_title(title.unwrap_or_else(|| "Add folders to scan".to_owned()))
         .blocking_pick_folders()
         .unwrap_or_default()
         .into_iter()

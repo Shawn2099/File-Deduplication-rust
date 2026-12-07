@@ -616,6 +616,18 @@
     deleted_unconfirmed: "Gone, but not confirmed as deleted",
   };
 
+  // The last run left Deletion log.csv behind the database (open in Excel, or the folder was out
+  // of reach). When the window gets focus again, the backend catches the file up.
+  let logPending = false;
+  window.addEventListener("focus", async () => {
+    if (!logPending || running) return;
+    try {
+      const r = await cv.invoke("sync_deletion_log");
+      if (r.status === "synced") { logPending = false; showToast("Deletion log.csv updated."); }
+      else if (r.status === "nothing") logPending = false;
+    } catch (_) { /* tried again at the next focus */ }
+  });
+
   function result(st) {
     const out = st.outcomes || [];
     const count = (r) => out.filter((o) => o.result === r).length;
@@ -645,10 +657,17 @@
     };
     if (st.halted) {
       notice(byWindows || !unconfirmed
-        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. ClearVault CA stopped, and the remaining files were not touched. The file is listed in the deletion record."
-        : "A file disappeared and could not be confirmed as deleted. ClearVault CA stopped, and the remaining files were not touched. It is listed in the deletion record.");
+        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. ClearVault CA stopped, and the remaining files were not touched. The file is listed in Deletion log.csv."
+        : "A file disappeared and could not be confirmed as deleted. ClearVault CA stopped, and the remaining files were not touched. It is listed in Deletion log.csv.");
     }
-    if (st.record_failed) notice("The deletion record could not be written, so ClearVault CA stopped after that file.");
+    if (st.record_failed) notice("The deletion log could not be saved in ClearVault's database, so ClearVault CA stopped after that file.");
+    if (st.log_message) {
+      const d = document.createElement("div");
+      d.className = "rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant p-gutter-sm font-body text-body-sm";
+      d.textContent = st.log_message;
+      notices.push(d);
+    }
+    logPending = !!st.log_pending;
 
     const rowsWrap = document.createElement("div");
     rowsWrap.className = "max-h-56 overflow-y-auto border border-light-outline-variant rounded divide-y divide-light-outline-variant";
@@ -664,15 +683,15 @@
       r.append(path, what);
       rowsWrap.appendChild(r);
     });
-    const more = out.length > MAX_ROWS ? para("The full list is in the deletion record.", "font-body text-body-sm text-light-on-surface-variant") : null;
+    const more = out.length > MAX_ROWS ? para("The full list is in Deletion log.csv in the scan folder.", "font-body text-body-sm text-light-on-surface-variant") : null;
 
-    const buttons = [{ act: "record", label: "Open Deletion Record" }];
+    const buttons = [{ act: "record", label: "Open folder" }];
     if (again.length) buttons.push({ act: "again", label: "Try again" });
     if (refused.length) buttons.push({ act: "perm", label: "Delete these permanently…", kind: "dangerOutline" });
     buttons.push({ act: "done", label: "Done", kind: "primary" });
 
     const title = st.halted ? "Deleting stopped: Windows deleted a file permanently"
-      : st.record_failed ? "Deleting stopped: the record could not be written"
+      : st.record_failed ? "Deleting stopped: the deletion log could not be saved"
       : st.stopped ? "Deleting stopped" : "Deleting finished";
     const card = showModal({
       title, icon: st.halted || st.record_failed ? "warning" : "check_circle", danger: !!(st.halted || st.record_failed), wide: true,
