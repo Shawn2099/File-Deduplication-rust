@@ -168,7 +168,7 @@
     if (msg === "Opened logs folder in Windows Explorer") {
       cv.invoke("open_logs_folder").then(() => originalToast(msg)).catch((e) => originalToast(String(e)));
     } else if (msg === "Diagnostic logs exported to ZIP for support") {
-      originalToast("Diagnostic log export is not available in this preview.");
+      cv.invoke("export_diagnostic_logs").then((saved) => { if (saved) originalToast("Logs saved as a ZIP file."); }).catch((e) => originalToast(String(e)));
     } else {
       originalToast(msg);
     }
