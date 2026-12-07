@@ -243,13 +243,23 @@ pub fn validate_settings(mut settings: AppSettings) -> IpcResult<AppSettings> {
     settings.custom_excluded_folders = cleaned;
     // The reports folder is added to every scan's protections, so a bad value must not get
     // saved: it has to be a real absolute folder, not a drive root.
-    if let Some(folder) = &settings.report_folder {
+    if let Some(folder) = &mut settings.report_folder {
         let valid = roots::validate_absolute(&folder.to_string_lossy()).is_ok()
             && crate::reports::usable_parent(folder);
         if !valid {
             return Err(invalid_input(
                 "The reports folder is not valid. Choose a folder, not a whole drive.",
             ));
+        }
+        // D4: the reports folder is excluded from every scan, so it is always the app's own
+        // `<picked>\ClearVault Reports`, never the picked folder itself (which would drop the
+        // user's files there from scans).
+        let named = folder.file_name().is_some_and(|n| {
+            n.to_string_lossy()
+                .eq_ignore_ascii_case(crate::reports::DEFAULT_FOLDER_NAME)
+        });
+        if !named {
+            folder.push(crate::reports::DEFAULT_FOLDER_NAME);
         }
     }
     Ok(settings)
@@ -493,6 +503,16 @@ mod tests {
         };
         assert!(validate_settings(with(r"D:\Clients\ClearVault Reports")).is_ok());
         assert!(validate_settings(AppSettings::default()).is_ok());
+        // D4: a picked folder always gets its own `ClearVault Reports` inside, never twice.
+        let folder = |p: &str| validate_settings(with(p)).unwrap().report_folder.unwrap();
+        assert_eq!(
+            folder(r"D:\Clients"),
+            PathBuf::from(r"D:\Clients\ClearVault Reports")
+        );
+        assert_eq!(
+            folder(r"D:\Clients\clearvault reports"),
+            PathBuf::from(r"D:\Clients\clearvault reports")
+        );
         for bad in ["reports", r"D:", r"\server\share", ""] {
             assert!(validate_settings(with(bad)).is_err(), "{bad}");
         }

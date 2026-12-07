@@ -169,17 +169,29 @@ impl LogFile {
                 OpenError::Failed(e.to_string())
             }
         })?;
-        if !existed {
-            file.write_all(&BOM)
-                .map_err(|e| OpenError::Failed(e.to_string()))?;
+        if existed {
+            return Ok(Self {
+                out: csv_writer(file),
+            });
         }
-        let mut out = csv_writer(file);
-        if !existed {
-            out.write_record(HEADER)
-                .and_then(|()| out.flush().map_err(Into::into))
-                .map_err(|e| OpenError::Failed(e.to_string()))?;
+        let started = file
+            .write_all(&BOM)
+            .map_err(|e| e.to_string())
+            .and_then(|()| {
+                let mut out = csv_writer(file);
+                out.write_record(HEADER)
+                    .and_then(|()| out.flush().map_err(Into::into))
+                    .map_err(|e| e.to_string())?;
+                Ok(out)
+            });
+        match started {
+            Ok(out) => Ok(Self { out }),
+            Err(e) => {
+                // A file without its full header must not be left for later appends.
+                let _ = std::fs::remove_file(path);
+                Err(OpenError::Failed(e))
+            }
         }
-        Ok(Self { out })
     }
 
     /// Writes one row and flushes it.
@@ -500,13 +512,20 @@ impl RunLog {
             .flatten()
             .map_or(0, |f| f.log_last_id);
         match LogFile::open_append(&path) {
-            Ok(file) => Self {
-                file: Some(file),
-                path: Some(path),
-                pending: None,
-                recreated,
-                last_id,
-            },
+            Ok(file) => {
+                let mut log = Self {
+                    file: Some(file),
+                    path: Some(path),
+                    pending: None,
+                    recreated,
+                    last_id,
+                };
+                // Remember the file before any row is written: after a crash before the first
+                // checkpoint, the next sync then rebuilds this same file instead of leaving it
+                // behind incomplete and starting `Deletion log (2).csv`.
+                log.checkpoint(ctx.store);
+                log
+            }
             Err(OpenError::Locked) => Self {
                 recreated,
                 path: Some(path),

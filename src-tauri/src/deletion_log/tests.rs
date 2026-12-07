@@ -365,6 +365,44 @@ fn the_run_log_catches_up_when_the_csv_was_locked_at_the_start() {
 }
 
 #[test]
+fn a_crash_before_the_first_checkpoint_rebuilds_the_same_file() {
+    let d = tempfile::tempdir().unwrap();
+    let parent = d.path().join(DEFAULT_FOLDER_NAME);
+    let h = store();
+    let lock = ReportLock::default();
+    let c = ctx(&h, &parent);
+    let mut log = RunLog::start(&c, &lock);
+    assert!(!log.is_pending());
+    for i in 0..3 {
+        let r = rec(&format!(r"C:\x\file{i}.txt"), "recycled");
+        let id = h.lock().append_deletion(&r).unwrap();
+        log.write(id, &r);
+    }
+    // The app dies: no checkpoint, no finish. A row is half written as well.
+    let path = csv_of(&h);
+    drop(log);
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap()
+        .write_all(b"2026-12-08 15:3")
+        .unwrap();
+
+    assert_eq!(synced(&h, &parent), LogStatus::Synced { recreated: false });
+    assert_eq!(csv_of(&h), path, "the same file is rebuilt");
+    let csvs = std::fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .filter(|f| f.file_name().to_string_lossy().ends_with(".csv"))
+        .count();
+    assert_eq!(csvs, 1, "no second, stale CSV is left in the folder");
+    let synced_bytes = std::fs::read(&path).unwrap();
+    rebuild(&path, &h).unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), synced_bytes);
+    assert_eq!(read_rows(&path).1.len(), 4);
+}
+
+#[test]
 fn a_busy_report_lock_leaves_the_csv_pending_and_a_delete_goes_on() {
     let d = tempfile::tempdir().unwrap();
     let parent = d.path().join(DEFAULT_FOLDER_NAME);
