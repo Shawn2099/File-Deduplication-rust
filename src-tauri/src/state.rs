@@ -63,10 +63,11 @@ impl Shared {
     }
 }
 
-/// The app data folder, created if needed.
-pub fn data_dir(app: &AppHandle) -> Result<PathBuf, IpcError> {
-    let dir = app.path().app_data_dir().map_err(|e| {
-        tracing::warn!("app data folder unavailable: {e}");
+/// The per-user data folder (`%LOCALAPPDATA%\<identifier>`, see `panic::app_dir`), created
+/// if needed.
+pub fn data_dir(_app: &AppHandle) -> Result<PathBuf, IpcError> {
+    let dir = crate::panic::app_dir().ok_or_else(|| {
+        tracing::warn!("app data folder unavailable");
         IpcError::internal(MSG_INTERNAL)
     })?;
     std::fs::create_dir_all(&dir).map_err(|e| {

@@ -42,7 +42,7 @@ impl StoreHandle {
     }
 }
 
-/// Opens `<app data>/snapshot.sqlite3`, imports the prototype's `last_scan.json` if the store
+/// Opens `<local app data>/snapshot.sqlite3`, imports the prototype's `last_scan.json` if the store
 /// is empty, and manages the handle. If the file cannot be used at all the app still starts
 /// with an in-memory store (no persistence) rather than failing to launch.
 pub fn init(app: &AppHandle) -> Result<(), IpcError> {

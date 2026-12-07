@@ -1,4 +1,4 @@
-//! Always-on panic hook: writes a redacted crash note to `<app data>\logs\crash-<time>.txt`
+//! Always-on panic hook: writes a redacted crash note to `<local app data>\logs\crash-<time>.txt`
 //! and keeps the newest 20. Notes never contain file names or paths of user data. Every file
 //! error is ignored: the hook must never panic itself.
 
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const KEEP: usize = 20;
-/// Same folder Tauri resolves as the app data dir (see `state::data_dir`).
+/// Folder name under Local AppData (`%LOCALAPPDATA%\<identifier>`); must match tauri.conf.json.
 const IDENTIFIER: &str = "com.innovizta.clearvault-ca";
 
 /// Replaces anything path-like with `<path>`: drive paths and UNC paths (to the next quote or
@@ -193,9 +193,19 @@ fn prune(dir: &Path, keep: usize) {
     }
 }
 
+/// The per-user app folder `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results,
+/// logs). Single source for every per-user path. Never creates folders and never panics (the
+/// panic hook calls it).
+pub fn app_dir() -> Option<PathBuf> {
+    use platform::known_folders::{get, KnownFolder};
+    let base = get(KnownFolder::LocalAppData)
+        .ok()
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))?;
+    Some(base.join(IDENTIFIER))
+}
+
 pub fn logs_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")?;
-    Some(PathBuf::from(base).join(IDENTIFIER).join("logs"))
+    app_dir().map(|d| d.join("logs"))
 }
 
 fn write_note(info: &std::panic::PanicHookInfo<'_>) {
@@ -242,6 +252,17 @@ pub fn install() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_data_dir_is_local() {
+        use platform::known_folders::{get, KnownFolder};
+        let dir = app_dir().expect("app dir");
+        assert!(dir.ends_with(IDENTIFIER));
+        let local = get(KnownFolder::LocalAppData).expect("local app data");
+        assert!(dir.starts_with(&local));
+        assert!(!dir.to_string_lossy().contains("Roaming"));
+        assert_eq!(logs_dir(), app_dir().map(|d| d.join("logs")));
+    }
 
     #[test]
     fn identifier_matches_tauri_conf() {
