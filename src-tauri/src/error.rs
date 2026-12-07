@@ -72,6 +72,7 @@ pub const MSG_PROTECTIONS_UNCONFIRMED: &str =
     "ClearVault CA could not confirm which folders are protected, so the scan did not start.";
 pub const MSG_SAVE_SETTINGS_FAILED: &str = "Could not save your settings. Please try again.";
 pub const MSG_OPEN_LOGS_FAILED: &str = "Could not open the logs folder.";
+pub const MSG_EXPORT_LOGS_FAILED: &str = "Could not save the logs. Please choose another folder.";
 pub const MSG_OPEN_EXPLORER_FAILED: &str = "Could not open File Explorer.";
 pub const MSG_OPEN_FILE_FAILED: &str = "Could not open this file.";
 

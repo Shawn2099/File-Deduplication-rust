@@ -26,6 +26,7 @@ tracing-appender = "0.2"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 testkit = { path = "../crates/testkit" }

@@ -82,10 +82,14 @@ fn hide_quoted(s: &str) -> String {
 /// one letter, e.g. `.pdf`, `.tar.gz`) with `<path>`, keeping surrounding punctuation.
 /// Version numbers such as `1.2.3` have no letter in the extension and stay.
 fn hide_file_name(word: &str) -> String {
-    let core_start = word.find(|c: char| c.is_alphanumeric()).unwrap_or(word.len());
+    let core_start = word
+        .find(|c: char| c.is_alphanumeric())
+        .unwrap_or(word.len());
     let core_end = word
         .rfind(|c: char| c.is_alphanumeric())
-        .map_or(core_start, |i| i + word[i..].chars().next().map_or(1, char::len_utf8));
+        .map_or(core_start, |i| {
+            i + word[i..].chars().next().map_or(1, char::len_utf8)
+        });
     let core = &word[core_start..core_end];
     if let Some((stem, ext)) = core.rsplit_once('.') {
         let ext_ok = (1..=8).contains(&ext.chars().count())
@@ -240,6 +244,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn identifier_matches_tauri_conf() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"].as_str(), Some(IDENTIFIER));
+    }
+
+    #[test]
     fn redact_removes_paths() {
         let r = redact("failed C:\\Users\\a\\x.pdf and \\\\srv\\s\\y and /home/a/b");
         assert!(
@@ -253,17 +264,24 @@ mod tests {
 
     #[test]
     fn redact_hides_slash_free_file_names() {
-        let r = redact("cannot open secret.pdf, \"Report Q1.xlsx\" and a.tar.gz (x.DOCX) v1.2.3 done.");
+        let r =
+            redact("cannot open secret.pdf, \"Report Q1.xlsx\" and a.tar.gz (x.DOCX) v1.2.3 done.");
         for bad in ["secret", "xlsx", "tar", "DOCX", "Report", "Q1"] {
             assert!(!r.contains(bad), "{r}");
         }
-        assert!(r.contains("v1.2.3") && r.contains("cannot open") && r.ends_with("done."), "{r}");
+        assert!(
+            r.contains("v1.2.3") && r.contains("cannot open") && r.ends_with("done."),
+            "{r}"
+        );
     }
 
     #[test]
     fn redact_handles_apostrophes_and_quotes() {
         let r = redact(r"bad C:\Data\O'Brien contract final, next");
-        assert!(!r.contains("Brien") && !r.contains("contract") && !r.contains("final"), "{r}");
+        assert!(
+            !r.contains("Brien") && !r.contains("contract") && !r.contains("final"),
+            "{r}"
+        );
         let r = redact(r"open 'C:\Data\a b' failed");
         assert!(!r.contains("a b") && r.ends_with("' failed"), "{r}");
         let r = redact("name \"Report Q1.xlsx\" and \"a/b\" and \"x.y\" kept \"ok\"");

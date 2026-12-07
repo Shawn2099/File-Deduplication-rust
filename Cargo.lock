@@ -884,6 +884,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "zip 9.9.0",
 ]
 
 [[package]]
