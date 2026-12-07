@@ -114,6 +114,7 @@ Restore Defaults resets user-configurable preferences to their original applicat
 - Balanced scan performance;
 - Light appearance;
 - Diagnostic Logging disabled;
+- Allow deleting files on;
 - removal of user-added custom excluded-folder preferences, subject to the final product's confirmation wording.
 
 The interface should make clear that custom preferences will be reset.
@@ -323,6 +324,13 @@ This register records the decisions added or clarified after the original PRD.
 | Keyboard support | Tab, Enter, Escape where appropriate, and visible focus states |
 | Developer identity | Innovizta Technologies |
 | Customer report identity | Organisation name entered during licence activation |
+| Delete on Results | Selected duplicate copies can be deleted from Current and Previous Scan Results (section 11); supersedes the PRD "never deletes" statements |
+| Allow deleting files | Setting, ON by default (including older settings files); Restore Defaults turns it on |
+| Recycle Bin rule | Recycle Bin is the first choice; files that cannot go to the bin are listed by reason and need an explicit tick-box before any permanent delete |
+| Keep one copy | At least one copy of every group always stays; the UI greys the last copy and the backend refuses |
+| Permanent delete | Only after the tick-box "I understand these N files cannot be recovered" |
+| Deletion record | One CSV per run in Local AppData; not part of the diagnostic logs |
+| Reports | Section "Files deleted after the scan"; wording "supports", never "certifies" |
 | Licence activation (V1) | One page, three steps: your details, save the request file and email it to support@innoviztatechnologies.com, import the reply (file or pasted text). The page remembers a saved request across restarts. Replaces the PRD 4.4 two-stage screen, Copy Code and the online-activation dialogs |
 
 ---
@@ -342,8 +350,49 @@ This addendum extends that baseline with:
 - more precise file-path and results action-bar presentation;
 - Windows window controls, resizing and keyboard behaviour;
 - additional UI states;
-- a clarified identity distinction between ClearVault CA, Innovizta Technologies and the licensed customer organisation.
+- a clarified identity distinction between ClearVault CA, Innovizta Technologies and the licensed customer organisation;
+- user-confirmed deletion of selected duplicates (section 11).
 
 Together, the two documents form the current product requirements context for ClearVault CA. They describe what the user should see, what each part should do and why the product behaves that way, without prescribing the technical implementation.
 
 **ClearVault CA identifies. The organisation decides.**
+
+---
+
+# 11. Delete Selected Duplicates (V1)
+
+This section supersedes every statement in the original PRD that the app never deletes, bans Delete, or bans checkboxes on results. Full detail: `docs/plan/DELETE_PLAN.md` (GitHub issue #4). Scanning stays read-only, and files are never opened or run.
+
+## 11.1 Results pages
+
+- Available on both Current Scan Results and Previous Scan Results (same page code, same stored snapshot).
+- A tick-box at the right end of each full path. Nothing is ticked by default. There is no select-all and no auto-select helper. The app never suggests which copy to keep and never calls a copy the "original".
+- Ticks persist across pages, search, filters and sorts. They are cleared on page reload and after a delete run.
+- **Keep one:** the last unticked copy of a group cannot be ticked (greyed, "At least one copy must stay"). The backend also refuses.
+- **Never deletable:** files in cloud folders ("Cloud folder") and protected locations ("Protected location"), even when the user scanned those folders with a skip switch off.
+- Button "Delete N selected (size)", greyed until a file is ticked. At most 100,000 files per run.
+- Results that cannot be re-checked (no stored modified time) can be ticked but are skipped at run time, with a reason.
+- Trial users can delete within their 50 stored groups. No extra rule.
+
+## 11.2 Setting
+
+"Allow deleting files", ON by default (also for older settings files; Restore Defaults turns it on). When off: no tick-boxes, the Delete button is greyed with a hint linking to Settings > Deleting Files, and the backend refuses deletion.
+
+## 11.3 Confirmation
+
+Cancel has default focus in every pop-up; Escape cancels.
+1. After Delete: "Delete N selected files (size)?" with Cancel, Delete permanently, Move to Recycle Bin.
+2. Recycle chosen: if every file can go to the bin, a plain confirm. If some cannot (USB or removable drive, network drive, Recycle Bin turned off, too big for the Recycle Bin, Recycle Bin could not be checked), the pop-up lists them by reason and requires the tick-box "I understand these N files cannot be recovered", with an option to skip those files.
+3. Permanent chosen: a warning and the same tick-box.
+
+## 11.4 Safety rules
+
+- A file is deleted permanently only if the user saw and confirmed it as permanent. A file the Recycle Bin refuses during the run is never deleted permanently instead; it is skipped and offered again through a new confirmation.
+- Problem files (in use, access denied, read-only in permanent mode, changed, missing, path too long, drive not available) are skipped with a plain reason and listed on the result screen. The app never force-closes programs, schedules delete-on-reboot, retries silently, clears the read-only attribute or elevates.
+- Before each file the app re-checks that it is unchanged since the scan and that another unchanged copy in the same group stays.
+
+## 11.5 Record
+
+- One CSV per run in Local AppData (not in the diagnostic logs, and not in the diagnostic ZIP).
+- PDF and Excel reports gain a section "Files deleted after the scan". The wording is "supports", never "certifies".
+- No file paths in the diagnostic logs.

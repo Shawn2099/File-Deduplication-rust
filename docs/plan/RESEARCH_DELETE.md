@@ -135,9 +135,11 @@ Stronger approach (not tested, more complex):
 
 ## Items still to verify (open)
 
-- Bin too-large behaviour with NO_UI flags (needs a safe way to set a tiny bin limit on a test drive, which needs admin or a dedicated test PC; the Server 2016 trial box in memory notes could be used).
-- Exact TRANSFER_SOURCE_FLAGS recycle bit for PreDeleteItem.
-- FOFX_EARLYFAILURE behaviour.
-- USB flash, external HDD, network and OneDrive behaviour.
-- Server Core / Server 2016 recycle behaviour.
-- DeleteFileW read-only and sharing-violation behaviour (doc page not fetched).
+**Newer source:** `docs/plan/DELETE_PLAN.md` and the notes in `research_notes/Windows recycle and delete methods/` (`microsoft_docs.md`, `trusted_implementations.md`, `experiments.md`, `server2016_experiments.md`) override this list where they differ.
+
+- Bin too-large behaviour with NO_UI flags: ANSWERED in part. On Server 2016 a file larger than the cap was deleted permanently and silently (`server2016_experiments.md` E3). The exact size rule is still open (DELETE_PLAN chunk 0 test 0.1).
+- Exact TRANSFER_SOURCE_FLAGS recycle bit for PreDeleteItem: ANSWERED. `TSF_DELETE_RECYCLE_IF_POSSIBLE` = 0x80 (`microsoft_docs.md`; observed in `experiments.md` and `server2016_experiments.md`).
+- FOFX_EARLYFAILURE behaviour: ANSWERED (`experiments.md` test 7b). It changes the `PerformOperations` result for a locked file; not used.
+- USB flash, external HDD, network and OneDrive behaviour: STILL OPEN (DELETE_PLAN chunk 0 test 0.4 and chunk 10).
+- Server Core / Server 2016 recycle behaviour: ANSWERED for Server 2016 over SSH (`server2016_experiments.md`); Remote Desktop session still open (test 0.3); Server Core is out of scope.
+- DeleteFileW read-only and sharing-violation behaviour: ANSWERED (`experiments.md` T3, T4; `server2016_experiments.md` E5, E6). A holder in another process with `FILE_SHARE_DELETE` is still open (test 0.5).

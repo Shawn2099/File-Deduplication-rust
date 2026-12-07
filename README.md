@@ -1,6 +1,6 @@
 # File-Deduplication-rust (ClearVault CA)
 
-Read-only Windows desktop application for exact duplicate-file detection and reporting, built for CA firms and office teams.
+Windows desktop application for exact duplicate-file detection, reporting and user-confirmed deletion of selected duplicate copies (scanning is read-only; at least one copy is always kept), built for CA firms and office teams.
 
 ## Documentation & Source of Truth
 

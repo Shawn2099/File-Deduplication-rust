@@ -15,7 +15,7 @@ ClearVault CA is a Windows desktop application intended primarily for CA firms a
 
 The product is designed for ordinary office users, not only technical users. A CA, office administrator or intern should be able to select locations, run a scan, review duplicate groups, open file locations and generate reports without understanding the internal duplicate-detection process.
 
-**Core product principle: ClearVault CA identifies and reports duplicates; it does not clean up the computer.** It must not delete, move, rename, modify or automatically remove files. The organisation decides what action, if any, to take after reviewing the findings.
+**Core product principle: ClearVault CA identifies and reports duplicates; it does not clean up the computer.** It must not delete, move, rename, modify or automatically remove files. The organisation decides what action, if any, to take after reviewing the findings. *(Superseded by Addendum section 11: deleting selected duplicate copies is now a confirmed feature.)*
 
 ## 1.1 Typical user scenario
 
@@ -395,7 +395,7 @@ Example: if a duplicate group contains three identical files:
 
 The file size shown within a duplicate group is the size per copy. Do not label the combined group size as the size of each file.
 
-Avoid terms such as “reclaimable space” or “space that will be recovered”. ClearVault CA does not delete files and cannot guarantee that the user will remove any copies.
+Avoid terms such as “reclaimable space” or “space that will be recovered”. ClearVault CA does not delete files and cannot guarantee that the user will remove any copies. *(Superseded by Addendum section 11: deleting selected duplicate copies is now a confirmed feature.)*
 
 ## 7.3 Search
 
@@ -494,15 +494,15 @@ Both actions should be comfortable to click and visually consistent. The bottom 
 ## 7.9 Explicitly excluded behaviour
 
 The results screen must not include:
-- Delete, Clean or Cleanup;
+- Delete, Clean or Cleanup; *(Delete is superseded by Addendum section 11; Clean and Cleanup remain excluded.)*
 - automatic removal;
 - file-move actions;
-- checkboxes for selecting files to delete;
+- checkboxes for selecting files to delete; *(Superseded by Addendum section 11.)*
 - recommendations about which copy to retain;
 - claims that a particular copy is the original;
 - claims that space will definitely be recovered.
 
-ClearVault CA is an identification and reporting tool, not a duplicate-file deletion utility.
+ClearVault CA is an identification and reporting tool, not a duplicate-file deletion utility. *(Superseded by Addendum section 11: deleting selected duplicate copies is now a confirmed feature.)*
 
 ---
 
@@ -699,7 +699,7 @@ An Export Diagnostic Logs action (for example, as a ZIP file) may be considered 
 
 Do not add complex log levels, retention settings or technical diagnostic controls for ordinary users.
 
-Do not describe diagnostics as an audit trail of file deletion or movement. ClearVault CA does not delete or move files.
+Do not describe diagnostics as an audit trail of file deletion or movement. ClearVault CA does not delete or move files. *(Superseded by Addendum section 11: the per-run deletion record is a separate CSV, not a diagnostic log; diagnostic logs still hold no paths.)*
 
 ## 10.7 Restore Defaults
 
@@ -716,7 +716,7 @@ Do not add these as ordinary user-facing settings unless a later product decisio
 - scan profiles;
 - compact rows/display;
 - language selector;
-- deletion settings;
+- deletion settings; *(Superseded by Addendum section 11: an "Allow deleting files" setting exists.)*
 - startup behaviour;
 - scheduled scanning;
 - notification configuration.
@@ -739,7 +739,7 @@ The page should contain:
 - copyright notice for Innovizta Technologies;
 - support email;
 - company website;
-- short statement that ClearVault CA runs on Windows, identifies duplicate files and generates reports, and does not delete, move or modify files.
+- short statement that ClearVault CA runs on Windows, identifies duplicate files and generates reports, and does not delete, move or modify files. *(Superseded by Addendum section 11: deleting selected duplicate copies is now a confirmed feature.)*
 
 Innovizta Technologies should be credited as developer/publisher in the About area. It should not be inserted unnecessarily into every screen or compete visually with the ClearVault CA product identity.
 
@@ -858,7 +858,7 @@ Do not introduce web-only interface elements, browser navigation, cloud-only wor
 
 These boundaries are intentional:
 
-- ClearVault CA does not delete duplicate files.
+- ClearVault CA does not delete duplicate files. *(Superseded by Addendum section 11: deleting selected duplicate copies is now a confirmed feature.)*
 - It does not move or rename files.
 - It does not modify file contents.
 - It does not automatically select which copy should be retained.
@@ -913,7 +913,7 @@ The product experience is aligned with the agreed requirements when the followin
 - Full paths are visible and wrap naturally.
 - Double-click opens the exact file in Windows Explorer.
 - Right-click provides Open File, Open Containing Folder and Copy Full Path.
-- No deletion or cleanup action is present.
+- No deletion or cleanup action is present. *(Superseded by Addendum section 11: deleting selected duplicate copies is now a confirmed feature.)*
 
 ## 15.4 Previous results and reports
 

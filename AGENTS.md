@@ -2,9 +2,9 @@
 
 ## Product
 
-**ClearVault CA** (by Innovizta Technologies) is a read-only Windows desktop application for duplicate-file detection and reporting, designed primarily for CA firms and office users.
+**ClearVault CA** (by Innovizta Technologies) is a Windows desktop application for duplicate-file detection, reporting and user-confirmed deletion of selected duplicate copies, designed primarily for CA firms and office users.
 
-**Core principle:** ClearVault CA identifies and reports exact duplicate files; it **never** deletes, moves, renames, or modifies user files.
+**Core principle:** Scanning is read-only. Files change only when the user ticks duplicate copies and confirms deletion; at least one copy of each group always stays.
 
 ## Source of Truth
 
@@ -24,22 +24,23 @@ R&D experiments, benchmarks, and reports are archived on the **`experiments`** b
 - **Scan locations:** Internal, USB/removable and network drives, plus any number of custom folders. Internal drives are preselected; USB and network drives are shown unchecked. Built-in protections skip Windows system folders, installed-application folders, the Recycle Bin and cloud sync folders (OneDrive etc.). `C:\Users` and AppData are **not** excluded wholesale.
 - **Exact duplicate detection:** Group exact duplicate files across locations (BLAKE3 hashing / Rust deduplication core), showing full paths, names, sizes and extensions. Summary: duplicate groups, extra copies (copies beyond one per group) and space used by extra copies. Never say "recoverable" or "reclaim".
 - **Results & persistence:** Search, filter, and sort duplicate groups (Current Scan Results & persisted Previous Scan Results); reveal files in Windows Explorer.
+- **Delete selected duplicates:** The user ticks duplicate copies on the results pages and deletes them to the Recycle Bin or by a confirmed permanent delete. A per-run CSV record is kept. Controlled by the "Allow deleting files" setting (on by default). See PRD Addendum section 11.
 - **Reporting:** Export **PDF** and **Excel** reports (with trial/activated organisation branding).
 - **Trial & Licensing:** 2-scan trial (first 50 duplicate groups A–Z per trial scan) and **offline** lifetime licence activation. Online activation is deferred to a later version.
 - **Settings:** Built-in scan protections, Low/Balanced/High scan performance (Balanced default), Light/Dark/System appearance (Light default), Diagnostic Logging toggle, custom excluded folders, and Restore Defaults.
 
 ## Out of Scope for V1
 
-- Automatic deletion, movement, or quarantine of files.
+- Automatic deletion (without user selection), moving, quarantine, hard links.
 - Cloud services, web dashboard, or REST API; scanning cloud storage (OneDrive etc.); online activation.
 - AI or similarity-based (fuzzy) detection.
 - Advanced scheduling.
 
 ## Engineering Rules
 
-1. Never modify or delete original user files; keep all scanning read-only.
+1. Scanning never modifies files (czkawka `DeleteMethod::None` always). Files are deleted only through `platform::delete`, after the user confirms. Never call czkawka's or the `trash` crate's delete functions.
 2. Use battle-tested libraries; never hand-write a duplicate engine. V1 uses `czkawka_core` 12.0.2 unmodified; verify its API and behaviour against its source in `~/.cargo/registry` — never guess.
 3. Preserve completed scan results when starting, cancelling, or failing a new scan.
 4. Keep the UI and architecture simple, offline-first, and reliable for non-technical desktop users.
-5. One feature branch per phase (`feat/phaseN-<name>`) off `main`.
+5. One feature branch per phase (`feat/phaseN-<name>`) off `main`. Exception: Phase 8 (`feat/p8-delete`) branches off `feat/p6-hardening` by the user's decision.
 6. `czkawka_core` pulls in `rawler` (LGPL-2.1) and `symphonia` (MPL-2.0). Keep their notices in `THIRD_PARTY_NOTICES.md`; add no other copyleft dependencies.
