@@ -403,7 +403,7 @@ pub fn sync_deletion_log(ctx: &Ctx, g: &ReportGuard) -> LogStatus {
     if rows_in_log(ctx) == 0 {
         return LogStatus::NothingToDo;
     }
-    match reports::ensure_scan_folder(ctx, g) {
+    match reports::ensure_scan_folder_for_log(ctx, g) {
         Ok(ok) => sync_in(ctx, &ok.dir, ok.recreated),
         Err(ReportProblem::NoScan) => LogStatus::NothingToDo,
         Err(ReportProblem::Unavailable { path, reason }) => LogStatus::Unavailable(path, reason),
@@ -483,7 +483,7 @@ impl RunLog {
         let Some(g) = lock.try_lock() else {
             return Self::pending(Pending::Later);
         };
-        let ok = match reports::ensure_scan_folder(ctx, &g) {
+        let ok = match reports::ensure_scan_folder_for_log(ctx, &g) {
             Ok(ok) => ok,
             Err(_) => return Self::pending(Pending::Later),
         };

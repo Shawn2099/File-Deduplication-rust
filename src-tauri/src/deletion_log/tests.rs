@@ -267,6 +267,26 @@ fn sync_writes_appends_rebuilds_and_only_when_needed() {
 }
 
 #[test]
+fn a_workbook_that_cannot_be_recreated_does_not_stop_the_csv() {
+    let d = tempfile::tempdir().unwrap();
+    let parent = d.path().join(DEFAULT_FOLDER_NAME);
+    let h = store();
+    add_rows(&h, 2);
+    assert_eq!(synced(&h, &parent), LogStatus::Synced { recreated: false });
+    let path = csv_of(&h);
+    let dir = path.parent().unwrap().to_path_buf();
+    // Workbook and CSV are gone, and a folder sits where the workbook's temp file goes, so
+    // the workbook cannot be written.
+    let xlsx = dir.join(reporting::SCAN_RESULT_NAME);
+    let _ = std::fs::remove_file(&xlsx);
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(dir.join(".Scan result.xlsx.clearvault-tmp")).unwrap();
+    assert_eq!(synced(&h, &parent), LogStatus::Synced { recreated: false });
+    assert_eq!(read_rows(&path).1.len(), 3);
+    assert!(!xlsx.exists());
+}
+
+#[test]
 fn a_partial_line_after_a_crash_is_rebuilt_without_duplicates() {
     let d = tempfile::tempdir().unwrap();
     let parent = d.path().join(DEFAULT_FOLDER_NAME);

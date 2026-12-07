@@ -116,8 +116,16 @@ pub fn run_with_services(services: AppServices) {
             state::shutdown_delete(app, state::SHUTDOWN_GRACE);
             // Best effort: bring Deletion log.csv up to date. Never waits for a writer (a
             // long workbook write must not hang the exit) and ignores every error.
+            // Skipped while a delete run still holds the file after the grace period.
+            let delete_running = tauri::Manager::state::<state::Shared>(app)
+                .lock()
+                .delete_running;
             let lock = tauri::Manager::state::<reports::ReportLock>(app);
-            let guard = lock.try_lock();
+            let guard = if delete_running {
+                None
+            } else {
+                lock.try_lock()
+            };
             if let Some(guard) = guard {
                 let _ =
                     reports::with_app_ctx(app, |ctx| deletion_log::sync_deletion_log(ctx, &guard));

@@ -211,6 +211,21 @@ fn store_failed<E: std::fmt::Display>(e: E) -> ReportProblem {
 /// in it. Used by the scan-end thread and by every later write (a delete batch, the check
 /// before the next scan, the PDF).
 pub fn ensure_scan_folder(ctx: &Ctx, g: &ReportGuard) -> Result<FolderOk, ReportProblem> {
+    ensure_folder(ctx, g, true)
+}
+
+/// Like `ensure_scan_folder`, for a deletion-log sync: re-creating `Scan result.xlsx` is best
+/// effort. A workbook that cannot be written must not make the CSV pending (or show B3) when
+/// the CSV itself can be written. The next strict call tries the workbook again.
+pub fn ensure_scan_folder_for_log(ctx: &Ctx, g: &ReportGuard) -> Result<FolderOk, ReportProblem> {
+    ensure_folder(ctx, g, false)
+}
+
+fn ensure_folder(
+    ctx: &Ctx,
+    g: &ReportGuard,
+    xlsx_required: bool,
+) -> Result<FolderOk, ReportProblem> {
     let (facts, scanned_at) = {
         let s = ctx.store.lock();
         (
@@ -262,7 +277,12 @@ pub fn ensure_scan_folder(ctx: &Ctx, g: &ReportGuard) -> Result<FolderOk, Report
         },
     };
     if !dir.join(SCAN_RESULT_NAME).exists() {
-        write_xlsx(ctx, g, &dir, &scanned_at, !facts.xlsx_sha256.is_empty())?;
+        let written = write_xlsx(ctx, g, &dir, &scanned_at, !facts.xlsx_sha256.is_empty());
+        if xlsx_required {
+            written?;
+        } else if written.is_err() {
+            tracing::warn!("Scan result.xlsx could not be re-created; the log sync goes on");
+        }
     }
     Ok(FolderOk { dir, recreated })
 }

@@ -73,6 +73,10 @@ pub async fn create_summary_report(app: AppHandle, source: ResultSource) -> IpcR
         let Some(guard) = lock.try_lock() else {
             return Err(IpcError::new(ErrorCode::Busy, MSG_STILL_SAVING));
         };
+        // A scan or delete may have started while this waited for the lock.
+        if scan_or_delete_running(&worker) {
+            return Err(ErrorCode::Busy.into());
+        }
         reports::with_app_ctx(&worker, |ctx| reports::create_summary_report(ctx, &guard)).map_err(
             |e| {
                 if let SummaryError::Write(_) = &e {
@@ -200,6 +204,13 @@ pub async fn sync_deletion_log(app: AppHandle) -> IpcResult<LogSyncView> {
     tauri::async_runtime::spawn_blocking(move || {
         let lock = app.state::<ReportLock>();
         let guard = lock.lock();
+        if scan_or_delete_running(&app) {
+            return Ok(LogSyncView {
+                status: "busy",
+                message: None,
+                folder: None,
+            });
+        }
         let status =
             reports::with_app_ctx(&app, |ctx| deletion_log::sync_deletion_log(ctx, &guard));
         let folder = app
@@ -244,6 +255,9 @@ pub async fn retry_scan_report(app: AppHandle) -> IpcResult<FolderView> {
     tauri::async_runtime::spawn_blocking(move || {
         let lock = app.state::<ReportLock>();
         let guard = lock.lock();
+        if scan_or_delete_running(&app) {
+            return Err(ErrorCode::Busy.into());
+        }
         reports::ensure_scan_folder_app(&app, &guard)
             .map(|ok| FolderView {
                 folder: ok.dir.to_string_lossy().into_owned(),
@@ -265,6 +279,9 @@ pub async fn save_scan_report_to(app: AppHandle, folder: String) -> IpcResult<Fo
     tauri::async_runtime::spawn_blocking(move || {
         let lock = app.state::<ReportLock>();
         let guard = lock.lock();
+        if scan_or_delete_running(&app) {
+            return Err(ErrorCode::Busy.into());
+        }
         let folder = PathBuf::from(folder);
         reports::with_app_ctx(&app, |ctx| {
             reports::save_scan_report_to(ctx, &guard, &folder)
