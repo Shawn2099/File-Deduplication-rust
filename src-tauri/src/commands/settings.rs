@@ -21,12 +21,12 @@ const MAX_CHECK_PATHS: usize = 64;
 /// Most custom excluded folders a user can save.
 const MAX_CUSTOM_EXCLUDED: usize = 500;
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_settings(app: AppHandle) -> AppSettings {
     load_settings(&app)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn save_settings(app: AppHandle, settings: AppSettings) -> IpcResult<()> {
     let settings = validate_settings(settings)?;
     save_settings_atomic(&app, &settings)?;
@@ -99,7 +99,7 @@ fn helper_outcome(result: platform::Result<u32>) -> IpcResult<()> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_protection_state(app: AppHandle) -> ProtectionState {
     combine_protection(&load_settings(&app), machine_flag_off())
 }

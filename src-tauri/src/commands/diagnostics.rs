@@ -9,7 +9,7 @@ use std::path::Path;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn open_logs_folder() -> IpcResult<()> {
     let err = || IpcError::internal(MSG_OPEN_LOGS_FAILED);
     let dir = logs_dir().ok_or_else(err)?;

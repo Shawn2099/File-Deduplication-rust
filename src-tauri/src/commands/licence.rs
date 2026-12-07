@@ -49,13 +49,13 @@ pub fn licence_error(e: LicenceError) -> IpcError {
 /// Licence status for the launch screens, Licence Management and the reports: status
 /// (`trial`, `licensed`, `trial_exhausted`, `invalid`), organisation (licensed only), licence
 /// ID, masked key, and the trial scan counts.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_licence_info(services: State<'_, AppServices>) -> LicenceInfo {
     services.licensing.info()
 }
 
 /// Builds the offline activation request for a licence key and organisation name.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn create_activation_request(
     services: State<'_, AppServices>,
     licence_key: String,

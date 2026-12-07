@@ -36,7 +36,7 @@ pub async fn get_app_state(app: AppHandle) -> IpcResult<AppState> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }

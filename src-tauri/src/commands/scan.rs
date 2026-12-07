@@ -485,14 +485,14 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cancel_scan(shared: State<'_, Shared>) {
     if let Some(flag) = &shared.lock().cancel {
         flag.store(true, Ordering::Relaxed);
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn scan_status(shared: State<'_, Shared>) -> ScanStatus {
     let slot = shared.lock();
     let mut status = slot.status.clone();
