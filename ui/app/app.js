@@ -67,6 +67,65 @@
     },
   };
 
+  // ---- data-on-<event> delegation (replaces inline on...= attributes; CSP forbids those) ----
+  // An element carries e.g. data-on-click="toggleGroup('g1'); showToast('x')". One capture-phase
+  // listener per event type finds the elements (target and ancestors, like bubbling did) and runs
+  // each call. No eval: the text is parsed as `name(args)` calls with literal args only.
+  // Capture keeps the old order: element handlers ran before bubbling document listeners.
+  // Functions are looked up on window at event time, so wire/*.js overrides (and window.close) work.
+  const splitTop = (text, sep) => {
+    const out = [];
+    let cur = "", q = null;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        cur += c;
+        if (c === "\\" && i + 1 < text.length) cur += text[++i];
+        else if (c === q) q = null;
+      } else if (c === "'" || c === '"') { q = c; cur += c; }
+      else if (c === sep) { out.push(cur); cur = ""; }
+      else cur += c;
+    }
+    out.push(cur);
+    return out.map((x) => x.trim()).filter((x) => x !== "");
+  };
+  const parseArg = (a, el, ev) => {
+    if (a === "this") return el;
+    if (a === "event") return ev;
+    if (a === "true") return true;
+    if (a === "false") return false;
+    if (a === "null") return null;
+    if (/^-?\d+(\.\d+)?$/.test(a)) return Number(a);
+    const m = /^(['"])([\s\S]*)$/.exec(a);
+    if (m) return m[2].replace(/\\(.)/g, "$1");
+    throw new Error("unsupported argument: " + a);
+  };
+  const runActions = (text, el, ev) => {
+    for (const call of splitTop(text, ";")) {
+      try {
+        const m = /^(?:window\.)?([A-Za-z_$][\w$]*)\s*\(([\s\S]*)\)$/.exec(call);
+        if (!m) throw new Error("unsupported call: " + call);
+        const fn = window[m[1]];
+        if (typeof fn !== "function") throw new Error("no such function: " + m[1]);
+        // Inline handlers called plain functions with this = window; the element is passed as an argument.
+        fn.apply(window, splitTop(m[2], ",").map((a) => parseArg(a, el, ev)));
+      } catch (err) {
+        console.error("data-on handler failed:", err);
+      }
+    }
+  };
+  ["click", "change", "input", "dblclick", "contextmenu"].forEach((type) => {
+    const attr = "data-on-" + type;
+    document.addEventListener(type, (ev) => {
+      for (let el = ev.target; el && el.nodeType === 1; el = el.parentElement) {
+        if (el.hasAttribute(attr)) {
+          runActions(el.getAttribute(attr), el, ev);
+          if (ev.cancelBubble) break;
+        }
+      }
+    }, true);
+  });
+
   if (!inTauri) return;
   const win = T.window.getCurrentWindow();
 
