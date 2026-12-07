@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
+publish = false
 
 [features]
 # Enabled by the app: release builds then require a production public key (see build.rs).
