@@ -21,9 +21,9 @@ pub use error::StorageError;
 pub use query::MAX_PAGE;
 
 use domain::{
-    category_of_ext, group_totals, Category, CategoryCount, DuplicateFile, DuplicateGroup,
-    FilterOptions, GroupPage, GroupQuery, ResultSummary, ScanResult, SkippedLocation,
-    SkippedSummary, ALL_CATEGORIES,
+    category_of_ext, group_totals, Category, CategoryCount, DeletionRecord, DuplicateFile,
+    DuplicateGroup, FilterOptions, GroupPage, GroupQuery, ResultSummary, ScanResult,
+    SkippedLocation, SkippedSummary, ALL_CATEGORIES,
 };
 use paths::{clamp_i64, drive_of, fold, path_string};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -60,6 +60,20 @@ struct StoredSkipped {
     examples: Vec<String>,
     #[serde(default)]
     locations: Vec<SkippedLocation>,
+}
+
+/// What the delete planner needs to know about one stored file (all from the snapshot).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileDetail {
+    pub id: u64,
+    /// The group's row id (the id the UI shows for the group).
+    pub group_id: u64,
+    pub path: PathBuf,
+    pub size_bytes: u64,
+    /// `None` for legacy imports and rows from before schema V2.
+    pub modified: Option<i64>,
+    /// Group content hash; empty for snapshots written before V5.
+    pub hash: String,
 }
 
 /// Result of [`Store::import_legacy_json`].
@@ -168,6 +182,11 @@ impl Store {
         };
         let roots: Vec<String> = serde_json::from_str(&roots)?;
         let skipped: StoredSkipped = serde_json::from_str(&skipped)?;
+        let (deleted, last_deleted): (i64, Option<String>) =
+            self.conn
+                .query_row("SELECT COUNT(*), MAX(at_utc) FROM deletion", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?;
         Ok(Some(ResultSummary {
             scanned_at_utc: at,
             roots: roots.into_iter().map(PathBuf::from).collect(),
@@ -181,6 +200,8 @@ impl Store {
             },
             changed_during_scan: changed as u64,
             skipped_locations: skipped.locations,
+            deleted_files: deleted.max(0) as u64,
+            last_deleted_at_utc: last_deleted,
         }))
     }
 
@@ -317,7 +338,7 @@ impl Store {
         let mut groups: Vec<DuplicateGroup> = Vec::new();
         let mut group_stmt = self
             .conn
-            .prepare("SELECT id, group_id, size_bytes FROM grp ORDER BY id")?;
+            .prepare("SELECT id, group_id, size_bytes, hash FROM grp ORDER BY id")?;
         let mut file_stmt = self.conn.prepare(
             "SELECT group_id, file_name, path, modified FROM file ORDER BY group_id, id",
         )?;
@@ -327,10 +348,11 @@ impl Store {
                 r.get::<_, i64>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, i64>(2)?,
+                r.get::<_, String>(3)?,
             ))
         })?;
         for row in rows {
-            let (row_id, id, size) = row?;
+            let (row_id, id, size, hash) = row?;
             index.insert(row_id, groups.len());
             groups.push(DuplicateGroup {
                 id,
@@ -338,6 +360,7 @@ impl Store {
                 file_size_bytes: size.max(0) as u64,
                 extra_copies_bytes: 0,
                 files: Vec::new(),
+                hash,
             });
         }
         let rows = file_stmt.query_map([], |r| {
@@ -368,7 +391,7 @@ impl Store {
         // path A-Z, so the display name and extra bytes come out identical.
         let groups: Vec<DuplicateGroup> = groups
             .into_iter()
-            .map(|g| DuplicateGroup::new(g.id, g.file_size_bytes, g.files))
+            .map(|g| DuplicateGroup::new(g.id, g.file_size_bytes, g.files).with_hash(g.hash))
             .collect();
         let totals = group_totals(&groups);
         Ok(Some(ScanResult {
@@ -426,7 +449,9 @@ impl Store {
             .map(|p| path_string(p))
             .collect();
         let tx = self.conn.transaction()?;
-        tx.execute_batch("DELETE FROM file; DELETE FROM grp; DELETE FROM scan;")?;
+        tx.execute_batch(
+            "DELETE FROM file; DELETE FROM grp; DELETE FROM scan; DELETE FROM deletion;",
+        )?;
         tx.execute(
             "INSERT INTO scan (id, scan_id, completed_at_utc, roots_json, total_files_scanned, \
              skipped_json, changed_during_scan, trial_limited, total_groups, extra_copies, \
@@ -451,7 +476,8 @@ impl Store {
         {
             let mut ins_group = tx.prepare(
                 "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, \
-                 extra_bytes, group_id, newest_modified) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                 extra_bytes, group_id, newest_modified, hash) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             let mut ins_file = tx.prepare(
                 "INSERT INTO file (group_id, file_name, path, path_lower, drive, modified, ext_lower) \
@@ -468,6 +494,7 @@ impl Store {
                     clamp_i64(g.file_size_bytes.saturating_mul(g.extra_copies())),
                     g.id,
                     g.files.iter().filter_map(|f| f.modified_timestamp).max(),
+                    g.hash,
                 ])?;
                 let gid = tx.last_insert_rowid();
                 for f in &g.files {
@@ -487,6 +514,182 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Path, size, modified time, group and hash of the given file ids. Unknown ids are left
+    /// out; the result is in file-id order.
+    pub fn file_details(&self, ids: &[u64]) -> Result<Vec<FileDetail>, StorageError> {
+        self.details_where("f.id", ids)
+    }
+
+    /// The same details for every file of the given groups (group row ids), in file-id order.
+    pub fn group_files(&self, group_ids: &[u64]) -> Result<Vec<FileDetail>, StorageError> {
+        self.details_where("f.group_id", group_ids)
+    }
+
+    fn details_where(&self, column: &str, ids: &[u64]) -> Result<Vec<FileDetail>, StorageError> {
+        let mut out = Vec::new();
+        // Chunked so the number of bound parameters stays below SQLite's limit.
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let mut stmt = self.conn.prepare(&format!(
+                "SELECT f.id, f.group_id, f.path, g.size_bytes, f.modified, g.hash \
+                 FROM file f JOIN grp g ON g.id = f.group_id WHERE {column} IN ({marks}) \
+                 ORDER BY f.id"
+            ))?;
+            let rows = stmt.query_map(
+                rusqlite::params_from_iter(chunk.iter().map(|i| clamp_i64(*i))),
+                |r| {
+                    Ok(FileDetail {
+                        id: r.get::<_, i64>(0)? as u64,
+                        group_id: r.get::<_, i64>(1)? as u64,
+                        path: PathBuf::from(r.get::<_, String>(2)?),
+                        size_bytes: r.get::<_, i64>(3)?.max(0) as u64,
+                        modified: r.get(4)?,
+                        hash: r.get(5)?,
+                    })
+                },
+            )?;
+            for row in rows {
+                out.push(row?);
+            }
+        }
+        out.sort_by_key(|d| d.id);
+        Ok(out)
+    }
+
+    /// Takes deleted files out of the snapshot and records them, in ONE transaction: the file
+    /// rows go, the records are added, every touched group is recomputed (copies, extra bytes,
+    /// newest modified, display name; a group left with fewer than 2 files is dropped) and
+    /// the scan totals follow. Group and file ids stay as they were. Unknown ids are ignored.
+    /// `run_id` ties the records to the delete run that produced them.
+    pub fn remove_files(
+        &mut self,
+        run_id: &str,
+        ids: &[u64],
+        records: &[DeletionRecord],
+    ) -> Result<(), StorageError> {
+        let tx = self.conn.transaction()?;
+        let mut touched: Vec<i64> = Vec::new();
+        {
+            let mut group_of = tx.prepare("SELECT group_id FROM file WHERE id = ?1")?;
+            let mut del = tx.prepare("DELETE FROM file WHERE id = ?1")?;
+            let mut name_of = tx.prepare(
+                "SELECT g.file_name FROM file f JOIN grp g ON g.id = f.group_id \
+                 WHERE f.path_lower = ?1 LIMIT 1",
+            )?;
+            let mut ins = tx.prepare(
+                "INSERT INTO deletion (run_id, at_utc, path, size_bytes, hash, group_name, \
+                 kept_path, method, result) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            )?;
+            // Group names are read first: the rows they come from are about to go.
+            for rec in records {
+                let name: String = name_of
+                    .query_row([fold(&rec.path)], |r| r.get(0))
+                    .optional()?
+                    .unwrap_or_default();
+                ins.execute(params![
+                    run_id,
+                    rec.at_utc,
+                    rec.path,
+                    clamp_i64(rec.size_bytes),
+                    rec.hash,
+                    name,
+                    rec.kept_path,
+                    rec.method,
+                    rec.result,
+                ])?;
+            }
+            for id in ids {
+                let id = clamp_i64(*id);
+                if let Some(g) = group_of
+                    .query_row([id], |r| r.get::<_, i64>(0))
+                    .optional()?
+                {
+                    del.execute([id])?;
+                    if !touched.contains(&g) {
+                        touched.push(g);
+                    }
+                }
+            }
+        }
+        for gid in touched {
+            Self::refresh_group(&tx, gid)?;
+        }
+        tx.execute_batch(
+            "UPDATE scan SET \
+               total_groups = (SELECT COUNT(*) FROM grp), \
+               extra_copies = (SELECT COALESCE(SUM(copies - 1), 0) FROM grp), \
+               extra_bytes = (SELECT COALESCE(SUM(extra_bytes), 0) FROM grp) \
+             WHERE id = 1",
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Recomputes one group from its remaining files with the engine's own rule
+    /// (`DuplicateGroup::new`), or drops it when fewer than 2 files are left.
+    fn refresh_group(tx: &rusqlite::Transaction<'_>, gid: i64) -> Result<(), StorageError> {
+        let size: i64 = tx.query_row("SELECT size_bytes FROM grp WHERE id = ?1", [gid], |r| {
+            r.get(0)
+        })?;
+        let mut stmt =
+            tx.prepare("SELECT file_name, path, modified FROM file WHERE group_id = ?1")?;
+        let files: Vec<DuplicateFile> = stmt
+            .query_map([gid], |r| {
+                let file_name: String = r.get(0)?;
+                Ok(DuplicateFile {
+                    extension: String::new(),
+                    path: PathBuf::from(r.get::<_, String>(1)?),
+                    size_bytes: size.max(0) as u64,
+                    modified_timestamp: r.get(2)?,
+                    modified_nanos: None,
+                    file_name,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        drop(stmt);
+        if files.len() < 2 {
+            tx.execute("DELETE FROM file WHERE group_id = ?1", [gid])?;
+            tx.execute("DELETE FROM grp WHERE id = ?1", [gid])?;
+            return Ok(());
+        }
+        let newest = files.iter().filter_map(|f| f.modified_timestamp).max();
+        let g = DuplicateGroup::new(String::new(), size.max(0) as u64, files);
+        tx.execute(
+            "UPDATE grp SET file_name = ?1, name_lower = ?2, ext_lower = ?3, copies = ?4, \
+             extra_bytes = ?5, newest_modified = ?6 WHERE id = ?7",
+            params![
+                g.file_name,
+                fold(&g.file_name),
+                ext_of(&g.file_name),
+                g.files.len() as i64,
+                clamp_i64(g.extra_copies_bytes),
+                newest,
+                gid,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Every file deleted since the scan, oldest first (for the reports).
+    pub fn deletions(&self) -> Result<Vec<DeletionRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT at_utc, path, size_bytes, hash, kept_path, method, result \
+             FROM deletion ORDER BY id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(DeletionRecord {
+                at_utc: r.get(0)?,
+                path: r.get(1)?,
+                size_bytes: r.get::<_, i64>(2)?.max(0) as u64,
+                hash: r.get(3)?,
+                kept_path: r.get(4)?,
+                method: r.get(5)?,
+                result: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// One-time import of the prototype's `last_scan.json` into an empty store. See

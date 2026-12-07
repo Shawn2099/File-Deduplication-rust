@@ -238,6 +238,7 @@ pub fn post_check_cancellable(
                     id,
                     file_size_bytes,
                     files,
+                    hash,
                     ..
                 } = group;
                 let kept: Vec<DuplicateFile> = files.into_iter().filter(unchanged).collect();
@@ -246,7 +247,7 @@ pub fn post_check_cancellable(
                     (None, changed)
                 } else {
                     (
-                        Some(DuplicateGroup::new(id, file_size_bytes, kept)),
+                        Some(DuplicateGroup::new(id, file_size_bytes, kept).with_hash(hash)),
                         changed,
                     )
                 }

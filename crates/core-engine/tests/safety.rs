@@ -246,6 +246,23 @@ fn group_reduced_to_one_is_dropped_and_totals_recomputed() {
 }
 
 #[test]
+fn group_hash_survives_post_check_even_when_a_copy_is_dropped() {
+    let mut fx = Fixture::new().unwrap();
+    fx.write("a/one.dat", PAYLOAD_A).unwrap();
+    fx.write("b/two.dat", PAYLOAD_A).unwrap();
+    fx.write("c/three.dat", PAYLOAD_A).unwrap();
+    let (_, saved) = scan(&config_for(fx.root(), &[]));
+    let (mut result, _, _) = saved.unwrap();
+    let hash = result.groups[0].hash.clone();
+    assert!(!hash.is_empty());
+    fs::write(fx.path("a/one.dat"), b"changed, and a different size").unwrap();
+    assert_eq!(post_check(&mut result), Ok(1));
+    assert_eq!(result.groups.len(), 1);
+    assert_eq!(result.groups[0].files.len(), 2);
+    assert_eq!(result.groups[0].hash, hash);
+}
+
+#[test]
 fn post_check_keeps_clean_results_and_counts_nothing() {
     let mut fx = Fixture::new().unwrap();
     fx.write("a/one.dat", PAYLOAD_A).unwrap();

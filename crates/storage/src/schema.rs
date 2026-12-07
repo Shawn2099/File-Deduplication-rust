@@ -81,7 +81,26 @@ CREATE INDEX idx_grp_extra_desc    ON grp (extra_bytes DESC, name_lower, id);
 CREATE INDEX idx_grp_modified_desc ON grp (newest_modified DESC, name_lower, id);
 ";
 
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4];
+/// Version 5 (delete): the content hash of each group (old rows keep `''`) and the record of
+/// files deleted after the scan. Only files that really left their location are stored here;
+/// skips go to the per-run CSV only.
+const V5: &str = "
+ALTER TABLE grp ADD COLUMN hash TEXT NOT NULL DEFAULT '';
+CREATE TABLE deletion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    at_utc TEXT NOT NULL,
+    path TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    hash TEXT NOT NULL,
+    group_name TEXT NOT NULL,
+    kept_path TEXT NOT NULL,
+    method TEXT NOT NULL,
+    result TEXT NOT NULL
+);
+";
+
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5];
 
 /// Applies every migration newer than the database's `user_version`, each in its own
 /// transaction together with the version bump.

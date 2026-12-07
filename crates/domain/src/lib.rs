@@ -361,6 +361,10 @@ pub struct DuplicateGroup {
     pub extra_copies_bytes: u64,
     /// Copies sorted by full path A–Z (case-insensitive).
     pub files: Vec<DuplicateFile>,
+    /// Content hash (BLAKE3, hex) the engine matched the copies on; empty for snapshots
+    /// written before it was stored.
+    #[serde(default)]
+    pub hash: String,
 }
 
 impl DuplicateGroup {
@@ -376,7 +380,14 @@ impl DuplicateGroup {
             file_size_bytes,
             extra_copies_bytes,
             files,
+            hash: String::new(),
         }
+    }
+
+    /// Sets the content hash (builder style, so `new` keeps its signature).
+    pub fn with_hash(mut self, hash: impl Into<String>) -> Self {
+        self.hash = hash.into();
+        self
     }
 
     pub fn copies(&self) -> usize {
@@ -513,6 +524,27 @@ pub struct ResultSummary {
     /// Selected locations left out before the scan started.
     #[serde(default)]
     pub skipped_locations: Vec<SkippedLocation>,
+    /// Files deleted from this snapshot since the scan (rows in the deletion record).
+    #[serde(default)]
+    pub deleted_files: u64,
+    /// When the last of them was deleted (UTC, RFC 3339); `None` if none were.
+    #[serde(default)]
+    pub last_deleted_at_utc: Option<String>,
+}
+
+/// One file that was deleted after the scan and left its location (recycled or permanently
+/// deleted). Skipped files are never recorded here (they go to the run's CSV only).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DeletionRecord {
+    pub at_utc: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub hash: String,
+    pub kept_path: String,
+    /// `recycle` or `permanent`.
+    pub method: String,
+    /// `recycled`, `deleted`, `deleted_permanently_by_windows` or `deleted_unconfirmed`.
+    pub result: String,
 }
 
 /// One entry of the File Type filter: a category present in the snapshot and the number of
@@ -948,6 +980,25 @@ mod tests {
     }
 
     #[test]
+    fn trial_limit_keeps_the_group_hash() {
+        let groups = vec![
+            group("g1", 10, &[r"C:\a\x.txt", r"C:\b\x.txt"]).with_hash("h1"),
+            group("g2", 10, &[r"C:\a\y.txt", r"C:\b\y.txt"]).with_hash("h2"),
+        ];
+        let limited = apply_trial_limit(result(groups), 1);
+        assert_eq!(limited.groups[0].hash, "h1");
+    }
+
+    #[test]
+    fn old_snapshots_without_hash_deserialize() {
+        let g: DuplicateGroup = serde_json::from_str(
+            r#"{"id":"g","file_name":"a","file_size_bytes":1,"extra_copies_bytes":0,"files":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(g.hash, "");
+    }
+
+    #[test]
     fn trial_limit_ties_break_on_size_then_id() {
         let groups = vec![
             group("g3", 20, &[r"C:\a\same.txt", r"C:\b\same.txt"]),
@@ -1247,6 +1298,8 @@ mod tests {
                 path: PathBuf::from(r"C:\Windows"),
                 reason: "protected".into(),
             }],
+            deleted_files: 2,
+            last_deleted_at_utc: Some("2026-12-07T09:00:00Z".into()),
         };
         assert_eq!(round_trip(&summary), summary);
         let options = FilterOptions {
