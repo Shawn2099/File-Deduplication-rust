@@ -60,7 +60,7 @@
 | D1 | **The database stores skipped and failed rows too**, with reason, Windows code, user, PC and the local-time text. Every query that counts *deletions* filters on the "gone" results. This reverses DELETE_PLAN chunk 4: "Do not store skips in SQLite". | Rule 4 rebuilds the CSV from the database, so the database must hold every CSV row. Storing the local-time text makes a rebuilt CSV byte-identical. |
 | D2 | **Deleted files are moved, not erased, in the database.** `remove_files` moves file rows to a new `file_removed` table and dropped groups to `grp_removed`. The Results queries keep reading `file` and `grp`, so they do not change. The scan-time result is rebuilt from both. | Rule B2 re-creates the xlsx "from the snapshot". Without this, the re-created xlsx would list fewer files after a delete. The 200k-group query speed is unchanged. |
 | D3 | **Every file's log row is committed to the database right after the file is handled**, then written to the open CSV. The snapshot update (`remove_files`) stays batched every 100 files. If the **database** write fails, the run stops after that file; this is today's rule for a CSV failure. A **CSV** failure never stops a run. | This keeps today's crash safety: the CSV was flushed per row. Batching log rows every 100 would lose up to 99 outcomes in a crash. |
-| D4 | **The reports parent folder is excluded from scans**, like ClearVault's own data folder. It is not shown in Settings > Excluded folders. | Documents is usually scanned. Copied scan folders would otherwise show up as duplicates, and could be deleted. |
+| D4 | **The reports parent folder is excluded from scans**, like ClearVault's own data folder. It is not shown in Settings > Excluded folders. **[Change…] always stores `<picked folder>\ClearVault Reports`** and shows that full path. So picking `D:\Clients` or a drive root never drops the user's data from scans. | Documents is usually scanned. Copied scan folders would otherwise show up as duplicates, and could be deleted. |
 | D5 | **Clicking Create Report again saves `Summary report (2).pdf`**, then `(3)` and so on. | The same never-overwrite rule as the folder. |
 | D6 | **Create Report waits until the CSV is complete.** If the CSV is locked, Create Report refuses with "Close Deletion log.csv; it will be updated afterwards." It also refuses while the xlsx is still being written. | The PDF prints the CSV's row count. |
 | D7 | **Excel export is removed.** Create Report makes the PDF only. These all go: the PDF/Excel menu, `estimate_pdf_pages`, the "long PDF" warning and `reveal_last_report`. | The xlsx is already in the folder, and the PDF is about 2 pages. |
@@ -159,7 +159,8 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     - `recycled`, `permanent`, `by_windows`, `unconfirmed`, `skipped`, `not_attempted`;
     - `rows` (all rows);
     - `gone_bytes`.
-  - `ReportMeta.deletions` is removed. Reports get `DeletionCounts` instead (chunk 5).
+  - `DeletionRecord` derives `Default`, so the existing struct literal in `delete.rs` still compiles with `..Default::default()`.
+  - `ReportMeta.deletions` stays for now, filled from rows that left. Chunk 5 replaces it with `DeletionCounts` and removes it.
   - `AppSettings` gains two `#[serde(default)]` fields:
     - `report_folder: Option<PathBuf>`, where `None` means the default folder;
     - `report_folder_cloud_ok: bool` (D9).
@@ -199,7 +200,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     - sets `found_*` to the totals it writes, and `found_estimated = 0`;
     - resets the report and log columns;
     - clears `deletion`, `file_removed` and `grp_removed`. Chunk 4 makes sure the CSV is complete before this runs.
-  - **`remove_files(run_id, ids)`** no longer takes records, and never touches `found_*`.
+  - **New `remove_rows(ids)`** never touches `found_*`. **`remove_files(run_id, ids, records)`** stays as a thin wrapper (`append_deletion` per record, then `remove_rows`), so `delete.rs` builds unchanged. Chunk 4 switches the caller and removes the wrapper.
     - Each file row is copied into `file_removed`, then deleted.
     - A group left with fewer than 2 files: its last file row goes to `file_removed`, and its `grp` row to `grp_removed`.
     - The live totals are recomputed as today.
@@ -235,7 +236,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
 - `cargo clippy -p domain -p storage --all-targets -- -D warnings`
 - `cargo test --release -p domain -p storage`
 - The 200k timing test: `query_groups` is still under 1 s, and `remove_files` of 100 files stays in the same range.
-- `reporting` and `src-tauri` will not compile yet against the changed `ReportMeta` and `remove_files`. That is expected; chunks 2–5 fix them. Do not build them here.
+- **Every chunk is additive and leaves the workspace building.** An old API is removed only in the chunk that rewrites its callers: `remove_files` and `deletions()` in chunk 4; `ReportMeta.deletions`, `write_excel`'s export path and `export_report` in chunk 5. To check this cheaply, run `cargo check -p reporting -p clearvault-ca` here; it builds no binaries.
 
 **Do not.**
 - Do not renumber ids.
@@ -282,7 +283,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     2. renames it to `Scan result.xlsx`. An existing file is an error and is never overwritten (the B2 re-create only runs when the file is missing);
     3. computes the SHA-256 of the final file, with `sha2` 0.10 (already in `Cargo.lock` through `licensing`);
     4. sets the read-only attribute.
-  - The `ReportExporter` trait loses its Excel path. It keeps only what chunk 5 needs.
+  - The `ReportExporter` trait and today's Excel export stay until chunk 5, which removes them with their caller. The new writer is added beside them. `cargo check -p clearvault-ca` must still pass.
 - **New `crates/reporting/src/folder.rs`** (pure, no Windows calls):
   - `scan_folder_name(local: OffsetDateTime)` returns `"Scan YYYY-MM-DD HHMM"`.
   - `claim_scan_folder(parent, name) -> io::Result<PathBuf>`: `create_dir_all(parent)`, then `create_dir(name)`. On `AlreadyExists`, try ` (2)` up to ` (99)`. `create_dir` makes the claim atomic.
@@ -341,7 +342,11 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
 **Files.**
 - **New `src-tauri/src/reports.rs`:**
   - `report_parent(settings)`: `settings.report_folder`; otherwise `KnownFolder::Documents\ClearVault Reports`; if Documents cannot be resolved, `%USERPROFILE%\Documents\ClearVault Reports`.
-  - `ReportLock`: a `Mutex<()>` in managed state. Every writer holds it (the scan-end thread, delete batches, CSV sync, Create Report), so two writers never touch the folder at the same time.
+  - `ReportLock`: a `Mutex<()>` in managed state, so two writers never touch the folder at the same time.
+    - **It is taken once, at each entry point**: the scan-end thread, a command, the start and end of a delete run, or app exit.
+    - Inner helpers (`ensure_scan_folder`, `sync_deletion_log`, `rebuild`) take a `&ReportGuard` and **never lock again**. `std::sync::Mutex` is not re-entrant, so locking again would deadlock.
+    - **A delete run uses `try_lock`.** If the lock is busy (for example, the scan-end xlsx is still being written), the CSV is marked pending and the run goes on. This keeps rule B3: a delete is never blocked.
+    - Per-row CSV appends during a run need no lock: the run holds the open file, and scans and Create Report are refused while a delete runs.
   - `ensure_scan_folder(app) -> Result<FolderOk { dir, recreated: bool }, ReportProblem>`:
     1. Read `scan_facts()`. No snapshot → `NoScan`.
     2. `report_dir` is empty (first time, or a 0.9.3 scan): `check_writable(parent)`, then `claim_scan_folder(parent, name from completed_at_utc in local time)`, then `set_scan_report`.
@@ -432,7 +437,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     1. writes `.Deletion log.csv.clearvault-tmp` from `deletion_rows_after(0, …)` in pages of 5,000, then syncs it;
     2. renames it over the target (`MoveFileExW` replace). If the target is locked: return `Locked` and remove the temp file;
     3. returns `(last_id, bytes)`.
-  - `sync_deletion_log(app) -> LogStatus`, under `ReportLock`. Results: `NothingToDo`, `Synced { recreated }`, `Locked(path)` or `Unavailable(path, text)`. Steps:
+  - `sync_deletion_log(app, &ReportGuard) -> LogStatus` (the caller holds `ReportLock`; see chunk 3). Results: `NothingToDo`, `Synced { recreated }`, `Locked(path)` or `Unavailable(path, text)`. Steps:
     1. No rows → `NothingToDo`.
     2. `ensure_scan_folder`. B3 → `Unavailable`. B2 → the folder was re-created, so rebuild.
     3. The log path is `log_path`, otherwise `<report_dir>\Deletion log.csv`.
@@ -441,7 +446,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     6. Anything else (missing, shorter, longer, never written) → `rebuild`, then `set_log_sync`.
 - **`commands/delete.rs`:**
   - **Nothing about the folder or the CSV can refuse or stop a delete** (rule B3).
-  - **Run start:** in the run thread, replace `RecordWriter::create` with `sync_deletion_log` (this brings an existing CSV up to date, and covers B2), then `LogFile::open_append`. On `Locked`, `Failed` or `Unavailable`, the CSV is "pending" for this run, with the matching message.
+  - **Run start:** in the run thread, `try_lock` `ReportLock`. If it is busy, the CSV is pending for this run. Otherwise, replace `RecordWriter::create` with `sync_deletion_log` (this brings an existing CSV up to date, and covers B2), then `LogFile::open_append`. On `Locked`, `Failed` or `Unavailable`, the CSV is "pending" for this run, with the matching message.
   - **`execute`, per outcome**, in this order:
     1. Build the `DeletionRecord` for every outcome, skips included, with `at_local`, user, PC, reason code, OS code and run id.
     2. `store.lock().append_deletion(&rec)`. On error: set `record_failed` and cancel after this file. This is today's rule, now applied to the database.
@@ -456,7 +461,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     - locked: "Close Deletion log.csv; it will be updated afterwards."
     - B3: "Deletion log.csv couldn't be updated; it will be saved later."
     - B2 (info): "The report folder was missing, so it was created again: <path>."
-  - `store_record` and `flush` lose the records argument (chunk 1 API).
+  - Switch to `append_deletion` and `remove_rows`, and remove the old `remove_files` wrapper and `deletions()` users (chunk 1 API).
   - Remove the `open_deletion_records` command. `open_reports_folder` replaces it.
   - Diagnostic log: counts only, plus `log_pending=bool`. No paths.
 - **`commands/scan.rs` gate:**
@@ -527,7 +532,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
 - **Timing (D3):**
   - Delete 1,000 files on this PC and on the Server 2016 box (HDD), and note ms per file against 0.9.3.
   - If the per-file commit adds more than 10 ms per file, commit log rows every 10 files instead (the CSV follows), and record that in the brief.
-- **Opus safety review** before chunk 5. Check that:
+- **Opus safety review** before chunk 5. It covers this chunk **and the chunk 1 storage diff**: `remove_rows` moving rows, `write_snapshot` clearing, and the V6 backfill. Check that:
   - no file is touched before its database row can be written;
   - a CSV or folder problem never deletes, skips, retries or blocks a file;
   - the gate cannot be bypassed except by the explicit "Start scan without saving";
@@ -643,7 +648,7 @@ Create Report -> ensure_scan_folder, sync_deletion_log (locked -> refuse, D6)
     - "Open Deletion Records Folder" → **"Open Reports Folder"** (`open_reports_folder { scan: false }`).
   - **Report Preferences:**
     - Replace "ClearVault will always ask where you want to save a report…" with a **Reports folder** row: the current path and a **[Change…]** button.
-    - [Change…] uses the existing folder picker (`pick_folders`, first entry), then `check_report_folder`:
+    - [Change…] uses the existing folder picker (`pick_folders`, first entry). It appends `\ClearVault Reports` (D4), shows the full path, then calls `check_report_folder`:
       - not writable → inline red text, and the folder is not kept;
       - inside OneDrive → inline note "This folder is inside OneDrive. Reports will be uploaded to the cloud." with [Keep] / [Choose another]. Keep sets `report_folder_cloud_ok`.
     - The choice is saved with **Save Changes**, like every other setting. Restore Defaults sets the default folder again.
