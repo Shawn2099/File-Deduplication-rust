@@ -191,6 +191,8 @@ Tests: worker panic → Failed, not a crash; panic writes a log; logging off wri
 
 Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills the window.
 
+**Status (2026-12-07): code done, pushed.** Chunks C1–C17 (see `docs/plan/PHASE6_PLAN.md`), Opus final review fixes, then a release click-through of the built app found and fixed: results list never loaded (`query_groups` required `extensions`, broken since Phase 3); Diagnostic Logging switch did nothing (since Phase 2); logging recorded no scan activity (now app start, scan stages and end, report, settings and licence events, no paths); Restore Defaults wording (PRD addendum 4); developer note in shown notices; main-thread crash (WebView2 cannot start) now shows the fatal message box. Appearance hidden for V1 (dark mode never built; user decision). 6.D virtual list dropped (paging + 200k storage test instead). MSI installed and uninstalled cleanly on the Server 2016 box (WebView2 installed by the MSI, version guard passed at build 14393, ProgramData folder with Users modify, Start menu and desktop shortcuts). Open: 6.E load test and 1024×768 check on the server (user); "Files scanned" in reports is a lower bound (czkawka gives no final count) — improve in a later version.
+
 ### Phase 7 — Trial and licensing (`feat/p7-licensing`)
 - **7.A Wire `crates/licensing`:** `get_licence_info`, `create_activation_request {licence_key, organisation}`, `export_activation_request` (`.cvreq`), `import_activation_response` (file or text), launch screen. Key `CVCA-XXXX-XXXX-XXXX-XXXX` (Crockford base32, check digit). Licence ID = first 16 hex of SHA-256(signed response). Machine ID = MachineGuid + system volume serial. Production public key from the client. Errors mapped to the existing dialogs.
 - **7.B Trial:** on completion keep only the first 50 groups A–Z before storing; count rises on completion only (zero duplicates counts; cancel/fail don't); `start_scan` → `trial_exhausted`; reports and cards count the 50 with a trial label.
@@ -199,6 +201,20 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 - Tests: keygen-cli → app round trip; tampered signature; wrong machine; bad key format/check digit; clock rollback; corrupt licence; trial counting; exactly 50 groups A–Z stored. Manual: PRD 15.2 offline items on a clean VM; upgrade keeps the trial count.
 
 ### Then — Release (plan section 9)
+
+**Release checklist (2026-12-07; all phases code-complete):**
+| Item | Who | State |
+|---|---|---|
+| LGPL-2.1 legal review and relinking-offer wording in the notices (placeholder now) | Lawyer / user | **Blocker** |
+| Production key pair: client runs `keygen-cli`, we embed the public key, build without `CLEARVAULT_ALLOW_TEST_KEY` | Client | **Blocker** |
+| Code-signing certificate (OV or EV); sign exe and MSI; SmartScreen and Defender check | Client / user | **Blocker** |
+| Support email and website in About | Client | Needed |
+| Server 2016 by RDP: trial screens, 2 scans then trial used, PDF, 1024×768 layout; 6.E load test | User | To do |
+| PDF in Edge and Acrobat; Excel Indian number format in Excel; screenshot pass of main screens | User | To do |
+| Phase 2 manual tests 2, 3, 7, 8; Phase 5 manual checks | User | To do |
+| Clean Windows 10 and Windows 11 install, upgrade over an older build keeps the trial count, uninstall | User | To do |
+| Merge `feat/p6-hardening` (contains all phases) into `main`; tag `v1.0.0`; version number in `tauri.conf.json` | Us after review | After the above |
+
 Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts (LGPL-2.1 and MPL-2.0) and where to get the `rawler` and `symphonia` source; LGPL-2.1 legal review required for V1 (decided 2026-12-07); real About details; no placeholders; ProgramData ACL on the installed build.
 
 **Installer (2026-12-06):** WiX MSI bundles the WebView2 offline installer (`webviewInstallMode: offlineInstaller`), run only when WebView2 is missing; works without internet (+~130 MB). The Visual C++ runtime is linked statically and the UCRT is part of Windows 10/Server 2016+, so WebView2 is the only prerequisite. To do: stop cleanly with a clear message on Windows older than 10 / Server 2016; bundle `THIRD_PARTY_NOTICES.md` and show it from About (today About shows only the czkawka MIT text); add vendored tailwind.js (MIT) and Material Symbols (Apache-2.0) to the notices generator; regenerate notices after the last dependency change.
