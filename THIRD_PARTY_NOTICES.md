@@ -59,7 +59,15 @@ rawler is statically linked into ClearVault CA.
 Exact source of the version used: crates.io crate `rawler` 0.7.2, https://crates.io/crates/rawler/0.7.2
 (upstream repository: https://github.com/dnglab/dnglab).
 
-[LGPL-2.1 compliance statement: pending legal review — do not ship without it]
+Your rights under the LGPL-2.1: you may modify rawler and relink it with ClearVault CA.
+To make this possible, the complete source code of ClearVault CA, with its build instructions
+and the exact versions of every library it uses (Cargo.lock), is published at
+https://github.com/Shawn2099/File-Deduplication-rust. You can replace rawler with a modified
+version and rebuild ClearVault CA from that source (LGPL-2.1 section 6). Innovizta Technologies
+does not prohibit modifying ClearVault CA for your own use, or reverse engineering it to debug
+such modifications. For at least three years from the date you received this copy,
+Innovizta Technologies will also provide, on request and for no more than the cost of
+physically performing the transfer, the source code and build files that correspond to it.
 
 ```text
 GNU LESSER GENERAL PUBLIC LICENSE
