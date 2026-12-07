@@ -5,7 +5,7 @@
 use crate::dates::{parse_rfc3339, Clock};
 use domain::{
     category_of_name, display_path, drive_of, human_size, indian, Category, DeletionRecord,
-    DuplicateGroup, ReportMeta, ScanResult, ALL_CATEGORIES,
+    DuplicateGroup, ReportMeta, ScanFacts, ScanResult, ALL_CATEGORIES,
 };
 use std::collections::HashMap;
 
@@ -123,6 +123,11 @@ pub struct ReportModel<'a> {
     /// The part of `deleted_permanent` that Windows deleted although the Recycle Bin was
     /// asked to keep the file.
     pub deleted_by_windows: u64,
+
+    /// The scan's original totals and report facts (the `Scan result.xlsx` About sheet).
+    /// Empty until [`ReportModel::with_scan_facts`] is called.
+    pub facts: ScanFacts,
+    pub app_version: String,
 }
 
 /// Space used by extra copies of one group: size x (copies - 1).
@@ -449,9 +454,19 @@ impl<'a> ReportModel<'a> {
                 .filter(|d| d.result == "deleted_permanently_by_windows")
                 .count() as u64,
             deletions: meta.deletions.clone(),
+            facts: ScanFacts::default(),
+            app_version: String::new(),
         };
         model.sentence = model.build_sentence();
         model
+    }
+
+    /// Adds what the `Scan result.xlsx` About sheet states: the scan's original totals and the
+    /// app version.
+    pub fn with_scan_facts(mut self, facts: ScanFacts, app_version: &str) -> Self {
+        self.facts = facts;
+        self.app_version = app_version.to_owned();
+        self
     }
 
     /// "Files deleted after the scan: N (Recycle Bin: a, permanent: b)"; `None` when nothing

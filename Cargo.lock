@@ -5248,12 +5248,14 @@ dependencies = [
  "lopdf",
  "rust_xlsxwriter",
  "rustybuzz",
+ "sha2 0.10.9",
  "tempfile",
  "time",
  "ttf-parser",
  "unicode-bidi",
  "unicode-script",
  "unicode-segmentation",
+ "zip 9.9.0",
 ]
 
 [[package]]

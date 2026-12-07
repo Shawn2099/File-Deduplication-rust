@@ -1,4 +1,5 @@
-//! Excel export: Summary, Duplicate Groups (one row per file, split into "(2)", "(3)" ... sheets
+//! `Scan result.xlsx` (About, Duplicate files, By Type, By Location; `write_scan_workbook`)
+//! and, until the report rewrite removes it, the older export (`write_excel`): Summary, Duplicate Groups (one row per file, split into "(2)", "(3)" ... sheets
 //! without ever splitting a group), By Type, By Location and, only when files were deleted
 //! after the scan, Deleted Files.
 //!
@@ -10,8 +11,11 @@ use crate::dates::parse_rfc3339;
 use crate::model::{
     deletion_method_label, deletion_result_label, group_category, group_extra_bytes, ReportModel,
 };
-use domain::{display_path, drive_of, human_size};
-use rust_xlsxwriter::{Color, Format, FormatAlign, Workbook, Worksheet, XlsxError};
+use domain::{display_path, drive_of, human_size, indian};
+use rust_xlsxwriter::{
+    Color, DocProperties, ExcelDateTime, Format, FormatAlign, ProtectionOptions, Workbook,
+    Worksheet, XlsxError,
+};
 use std::path::Path;
 
 /// Data rows (header excluded) per Duplicate Groups sheet.
@@ -94,7 +98,8 @@ pub(crate) fn write_excel_with_limit(
             format!("Duplicate Groups ({})", stats.group_sheet_rows.len() + 1)
         };
         ws.set_name(&name).map_err(err)?;
-        let (rows, after) = groups_sheet(ws, model, next, rows_per_sheet, &st).map_err(err)?;
+        let (rows, after) =
+            groups_sheet(ws, model, next, rows_per_sheet, &st, false).map_err(err)?;
         stats.group_sheet_rows.push(rows);
         next = after;
         if next >= model.order.len() {
@@ -194,8 +199,9 @@ fn groups_sheet(
     start: usize,
     limit: u32,
     st: &Styles,
+    with_hash: bool,
 ) -> Result<(u32, usize), XlsxError> {
-    let heads = [
+    let mut heads = vec![
         "Group #",
         "Group ID",
         "File name",
@@ -207,7 +213,12 @@ fn groups_sheet(
         "Copies",
         "Extra space for group (bytes)",
     ];
-    let widths = [10.0, 14.0, 36.0, 90.0, 18.0, 20.0, 16.0, 20.0, 9.0, 28.0];
+    let mut widths = vec![10.0, 14.0, 36.0, 90.0, 18.0, 20.0, 16.0, 20.0, 9.0, 28.0];
+    if with_hash {
+        heads.push("Hash (BLAKE3)");
+        widths.push(66.0);
+    }
+    let last_col = heads.len() as u16 - 1;
     for (c, (h, w)) in heads.iter().zip(widths).enumerate() {
         ws.set_column_width(c as u16, w)?;
         ws.write_string_with_format(0, c as u16, *h, &st.head)?;
@@ -245,11 +256,14 @@ fn groups_sheet(
             )?;
             ws.write_number_with_format(row, 8, g.copies() as f64, &st.count)?;
             ws.write_number_with_format(row, 9, extra, &st.count)?;
+            if with_hash {
+                ws.write_string(row, 10, clean(&g.hash))?;
+            }
             row += 1;
         }
         next += 1;
     }
-    ws.autofilter(0, 0, row.saturating_sub(1).max(1), 9)?;
+    ws.autofilter(0, 0, row.saturating_sub(1).max(1), last_col)?;
     Ok((row - 1, next))
 }
 
@@ -372,5 +386,226 @@ fn deleted_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(),
         row += 1;
     }
     ws.autofilter(0, 0, row.saturating_sub(1).max(1), 6)?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Scan result.xlsx
+// ---------------------------------------------------------------------------
+
+/// Sheet protection with no password. AutoFilter, selecting and column widths stay allowed;
+/// everything else is refused, so the workbook cannot be changed by accident.
+fn protect(ws: &mut Worksheet) {
+    ws.protect_with_options(&ProtectionOptions {
+        use_autofilter: true,
+        select_locked_cells: true,
+        select_unlocked_cells: true,
+        format_columns: true,
+        ..Default::default()
+    });
+}
+
+pub fn write_scan_workbook(model: &ReportModel, path: &Path) -> Result<ExcelStats, String> {
+    write_scan_workbook_with_limit(model, path, ROWS_PER_SHEET)
+}
+
+/// The scan-time workbook: About, Duplicate files (split into "(2)", "(3)" ... sheets without
+/// ever splitting a group), By Type and By Location. Nothing about files deleted afterwards.
+pub(crate) fn write_scan_workbook_with_limit(
+    model: &ReportModel,
+    path: &Path,
+    rows_per_sheet: u32,
+) -> Result<ExcelStats, String> {
+    let st = styles();
+    let mut wb = Workbook::new();
+    if let Some(dir) = path.parent() {
+        // Spill files next to the target, not on the system drive.
+        let _ = wb.set_tempdir(dir);
+    }
+    wb.read_only_recommended();
+    // The same data gives the same document date (the scan finish time).
+    if let Some(t) = model.scan_unix {
+        if let Some(created) = utc_excel_time(t) {
+            wb.set_properties(&DocProperties::new().set_creation_datetime(&created));
+        }
+    }
+
+    // About comes first but needs the sheet names, so it is filled in at the end.
+    wb.add_worksheet().set_name("About").map_err(err)?;
+
+    let mut stats = ExcelStats::default();
+    let mut names: Vec<String> = Vec::new();
+    let mut next = 0usize;
+    loop {
+        let ws = wb.add_worksheet_with_constant_memory().map_err(err)?;
+        let name = if names.is_empty() {
+            "Duplicate files".to_string()
+        } else {
+            format!("Duplicate files ({})", names.len() + 1)
+        };
+        ws.set_name(&name).map_err(err)?;
+        let (rows, after) =
+            groups_sheet(ws, model, next, rows_per_sheet, &st, true).map_err(err)?;
+        protect(ws);
+        names.push(name);
+        stats.group_sheet_rows.push(rows);
+        next = after;
+        if next >= model.order.len() {
+            break;
+        }
+    }
+
+    let ws = wb.add_worksheet();
+    type_sheet(ws, model, &st).map_err(err)?;
+    protect(ws);
+    let ws = wb.add_worksheet();
+    location_sheet(ws, model, &st).map_err(err)?;
+    protect(ws);
+
+    let about = wb.worksheet_from_index(0).map_err(err)?;
+    about_sheet(about, model, &st, &names, &stats.group_sheet_rows).map_err(err)?;
+    protect(about);
+
+    wb.save(path).map_err(err)?;
+    Ok(stats)
+}
+
+fn utc_excel_time(unix: i64) -> Option<ExcelDateTime> {
+    let t = time::OffsetDateTime::from_unix_timestamp(unix).ok()?;
+    ExcelDateTime::from_ymd(t.year().try_into().ok()?, t.month() as u8, t.day())
+        .ok()?
+        .and_hms(t.hour().into(), t.minute(), t.second())
+        .ok()
+}
+
+/// One label / text row on the About sheet.
+fn put_text(
+    ws: &mut Worksheet,
+    st: &Styles,
+    row: &mut u32,
+    label: &str,
+    value: &str,
+) -> Result<(), XlsxError> {
+    ws.write_string_with_format(*row, 0, label, &st.label)?;
+    ws.write_string_with_format(*row, 1, clean(value), &st.wrap)?;
+    *row += 1;
+    Ok(())
+}
+
+/// One label / number row on the About sheet.
+fn put_num(
+    ws: &mut Worksheet,
+    st: &Styles,
+    row: &mut u32,
+    label: &str,
+    v: u64,
+) -> Result<(), XlsxError> {
+    ws.write_string_with_format(*row, 0, label, &st.label)?;
+    ws.write_number_with_format(*row, 1, v as f64, &st.count)?;
+    *row += 1;
+    Ok(())
+}
+
+fn about_sheet(
+    ws: &mut Worksheet,
+    m: &ReportModel,
+    st: &Styles,
+    sheet_names: &[String],
+    sheet_rows: &[u32],
+) -> Result<(), XlsxError> {
+    ws.set_column_width(0, 36)?;
+    ws.set_column_width(1, 90)?;
+    ws.write_string_with_format(0, 0, "ClearVault CA - Scan result", &st.title)?;
+    let row = &mut 2u32;
+    let org = if m.organisation.is_empty() {
+        "TRIAL VERSION"
+    } else {
+        &m.organisation
+    };
+    put_text(ws, st, row, "Prepared for", org)?;
+    let when = m
+        .scan_unix
+        .map(|t| {
+            format!(
+                "{} {} (UTC{})",
+                m.clock.date_time(t),
+                m.clock.short_zone(),
+                m.clock.offset_label().trim_start_matches("UTC")
+            )
+        })
+        .unwrap_or_else(|| m.result.completed_at_utc.clone());
+    put_text(ws, st, row, "Scan finished", &when)?;
+    put_text(ws, st, row, "Locations scanned", &m.locations.join("; "))?;
+    put_text(ws, st, row, "Not scanned", &m.not_scanned_text())?;
+    *row += 1;
+    put_num(ws, st, row, "Files scanned", m.files_scanned)?;
+    put_num(ws, st, row, "Duplicate groups", m.facts.found_groups)?;
+    put_num(ws, st, row, "Extra copies", m.facts.found_extra_copies)?;
+    put_num(
+        ws,
+        st,
+        row,
+        "Space used by extra copies (bytes)",
+        m.facts.found_extra_bytes,
+    )?;
+    put_text(
+        ws,
+        st,
+        row,
+        "Space used by extra copies",
+        &human_size(m.facts.found_extra_bytes),
+    )?;
+    *row += 1;
+    let holders: Vec<String> = sheet_names
+        .iter()
+        .zip(sheet_rows)
+        .map(|(n, r)| format!("{n} ({} rows)", indian(u64::from(*r))))
+        .collect();
+    put_text(ws, st, row, "File rows are on", &holders.join("; "))?;
+    put_text(ws, st, row, "ClearVault CA version", &m.app_version)?;
+    *row += 1;
+    put_text(
+        ws,
+        st,
+        row,
+        "About this workbook",
+        "This workbook shows the duplicate files found when the scan finished. ClearVault does \
+         not change it after deletions; see Deletion log.csv in the same folder.",
+    )?;
+    put_text(
+        ws,
+        st,
+        row,
+        "Protection",
+        "The sheets are protected against accidental changes (no password).",
+    )?;
+    if m.trial_limited {
+        put_text(
+            ws,
+            st,
+            row,
+            "Trial results",
+            "TRIAL VERSION: first 50 duplicate groups only (A\u{2013}Z by file name). Every \
+             figure covers those groups only.",
+        )?;
+    }
+    if m.facts.found_estimated {
+        put_text(
+            ws,
+            st,
+            row,
+            "Earlier version",
+            "Scan made with an earlier version; files deleted before 0.9.4 are not listed.",
+        )?;
+    }
+    if let Some(on) = &m.facts.xlsx_recreated_at {
+        put_text(
+            ws,
+            st,
+            row,
+            "Re-created",
+            &format!("Re-created on {on} from ClearVault's copy of the scan."),
+        )?;
+    }
     Ok(())
 }

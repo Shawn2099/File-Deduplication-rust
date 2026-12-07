@@ -4,11 +4,12 @@
 
 mod dates;
 mod excel;
+pub mod folder;
 mod model;
 mod pdf;
 
 pub use dates::Clock;
-pub use excel::{write_excel, ExcelStats};
+pub use excel::{write_excel, write_scan_workbook, ExcelStats};
 pub use model::ReportModel;
 pub use pdf::{estimate_pages, FontFiles};
 
@@ -19,6 +20,18 @@ use std::path::{Path, PathBuf};
 pub const ERR_READ_ONLY: &str = "target-read-only";
 pub const ERR_LOCKED: &str = "target-in-use";
 pub const ERR_FONTS: &str = "fonts-missing";
+/// `write_scan_result` found a `Scan result.xlsx` already in the folder and left it alone.
+pub const ERR_EXISTS: &str = "target-exists";
+
+/// File name of the scan-time workbook.
+pub const SCAN_RESULT_NAME: &str = "Scan result.xlsx";
+
+/// A written `Scan result.xlsx`: where it is and the SHA-256 of its bytes (lower-case hex).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScanResultFile {
+    pub path: PathBuf,
+    pub sha256: String,
+}
 
 pub struct ClearVaultReportExporter;
 
@@ -78,6 +91,66 @@ fn write_atomically(
     result
 }
 
+/// SHA-256 of a file, as lower-case hex.
+fn sha256_file(path: &Path) -> std::io::Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher)?;
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+/// Writes `Scan result.xlsx` into `dir`: a temporary file first, then a rename. An existing
+/// `Scan result.xlsx` is an error (`ERR_EXISTS`) and is never overwritten. Afterwards the
+/// file's read-only attribute is set. No temporary file is left behind on failure.
+pub fn write_scan_result(model: &ReportModel, dir: &Path) -> Result<ScanResultFile, String> {
+    write_scan_file(dir, |tmp| {
+        excel::write_scan_workbook(model, tmp).map(|_| ())
+    })
+}
+
+fn write_scan_file(
+    dir: &Path,
+    write: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<ScanResultFile, String> {
+    let target = dir.join(SCAN_RESULT_NAME);
+    if target.exists() {
+        return Err(ERR_EXISTS.to_string());
+    }
+    let tmp = temp_path_for(&target);
+    // A stale temporary file (the app closed mid-write) is replaced.
+    let _ = std::fs::remove_file(&tmp);
+    let done = write(&tmp)
+        .and_then(|()| sha256_file(&tmp).map_err(|e| io_error(&e)))
+        .and_then(|sha256| {
+            if target.exists() {
+                return Err(ERR_EXISTS.to_string());
+            }
+            std::fs::rename(&tmp, &target).map_err(|e| io_error(&e))?;
+            Ok(sha256)
+        });
+    let sha256 = match done {
+        Ok(h) => h,
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
+        }
+    };
+    if let Ok(meta) = std::fs::metadata(&target) {
+        let mut perms = meta.permissions();
+        perms.set_readonly(true);
+        let _ = std::fs::set_permissions(&target, perms);
+    }
+    Ok(ScanResultFile {
+        path: target,
+        sha256,
+    })
+}
+
 /// Writes one report from a prepared model; the exporter and the tests share this.
 pub fn export_model(
     model: &ReportModel,
@@ -129,5 +202,7 @@ impl ReportExporter for ClearVaultReportExporter {
     }
 }
 
+#[cfg(test)]
+mod scan_tests;
 #[cfg(test)]
 mod tests;
