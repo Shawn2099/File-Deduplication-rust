@@ -6,6 +6,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+tracing.workspace = true
 domain.workspace = true
 platform = { path = "../platform" }
 thiserror.workspace = true

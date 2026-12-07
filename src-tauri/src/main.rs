@@ -1,8 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod panic;
-
-use clearvault_ca_lib::{run_with_services, AppServices};
+use clearvault_ca_lib::{panic, run_with_services, AppServices};
 use core_engine::CzkawkaEngineAdapter;
 use licensing::OfflineLicenseManager;
 use reporting::ClearVaultReportExporter;

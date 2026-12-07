@@ -35,11 +35,11 @@ fn machine_guid() -> Result<String, LicenceError> {
             KEY_READ | KEY_WOW64_64KEY,
         )
         .map_err(|e| {
-            eprintln!("cannot read MachineGuid: {e}");
+            tracing::warn!("cannot read MachineGuid: {e}");
             LicenceError::Storage
         })?;
     key.get_value::<String, _>("MachineGuid").map_err(|e| {
-        eprintln!("missing MachineGuid: {e}");
+        tracing::warn!("missing MachineGuid: {e}");
         LicenceError::Storage
     })
 }

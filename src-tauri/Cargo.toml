@@ -19,6 +19,9 @@ platform = { path = "../crates/platform" }
 storage.workspace = true
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tracing-appender = "0.2"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"

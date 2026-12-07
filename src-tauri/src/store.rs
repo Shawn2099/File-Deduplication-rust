@@ -48,7 +48,7 @@ impl StoreHandle {
 pub fn init(app: &AppHandle) -> Result<(), IpcError> {
     let opened = data_dir(app).and_then(|dir| {
         Store::open(&dir.join(DB_FILE_NAME)).map_err(|e| {
-            eprintln!("snapshot store open failed: {e}");
+            tracing::warn!("snapshot store open failed: {e}");
             IpcError::from_code(ErrorCode::Internal)
         })
     });
@@ -58,19 +58,19 @@ pub fn init(app: &AppHandle) -> Result<(), IpcError> {
             if let Ok(legacy) = last_scan_file(app) {
                 match store.import_legacy_json(&legacy) {
                     Ok(LegacyImport::Imported) => {
-                        eprintln!("imported previous scan from last_scan.json")
+                        tracing::info!("imported previous scan from last_scan.json")
                     }
                     Ok(_) => {}
-                    Err(e) => eprintln!("legacy scan import failed: {e}"),
+                    Err(e) => tracing::warn!("legacy scan import failed: {e}"),
                 }
             }
             store
         }
         Err(_) => {
-            eprintln!("snapshot store unavailable, using memory only");
+            tracing::warn!("snapshot store unavailable, using memory only");
             PERSISTENCE_UNAVAILABLE.store(true, Ordering::SeqCst);
             Store::open_in_memory().map_err(|e| {
-                eprintln!("in-memory snapshot store failed: {e}");
+                tracing::warn!("in-memory snapshot store failed: {e}");
                 IpcError::from_code(ErrorCode::Internal)
             })?
         }
@@ -91,7 +91,7 @@ pub fn file_path(app: &AppHandle, id: u64) -> IpcResult<PathBuf> {
         Ok(Some(path)) => Ok(path),
         Ok(None) => Err(ErrorCode::Missing.into()),
         Err(e) => {
-            eprintln!("file path lookup failed: {e}");
+            tracing::warn!("file path lookup failed: {e}");
             Err(IpcError::from_code(ErrorCode::Internal))
         }
     }
@@ -108,7 +108,7 @@ where
         let handle = app.state::<StoreHandle>();
         let store = handle.lock();
         work(&store).map_err(|e| {
-            eprintln!("snapshot query failed: {e}");
+            tracing::warn!("snapshot query failed: {e}");
             IpcError::from_code(ErrorCode::Internal)
         })
     })

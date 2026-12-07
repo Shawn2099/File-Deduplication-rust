@@ -105,7 +105,7 @@ async fn export(app: AppHandle, format: ReportFormat) -> IpcResult<Option<String
     .map_err(|_| IpcError::from_code(ErrorCode::ExportFailed))?
     .map_err(|e| {
         let text = e.to_string();
-        eprintln!("report export failed: {text}");
+        tracing::error!("report export failed");
         failed(friendly(&text))
     })?;
 
@@ -157,7 +157,7 @@ async fn reveal(path: &Path) -> IpcResult<()> {
         .await
         .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
         .map_err(|e| {
-            eprintln!("reveal report failed: {e:?}");
+            tracing::warn!("reveal report failed: {e:?}");
             IpcError::from_code(ErrorCode::Missing)
         })
 }

@@ -10,6 +10,7 @@ license.workspace = true
 release-guard = []
 
 [dependencies]
+tracing.workspace = true
 domain.workspace = true
 ed25519-dalek = "3"
 hex = "0.4"

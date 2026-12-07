@@ -98,7 +98,7 @@ pub async fn export_activation_request(
     let json =
         serde_json::to_vec_pretty(&request).map_err(|_| IpcError::from(ErrorCode::ExportFailed))?;
     std::fs::write(&path, json).map_err(|e| {
-        eprintln!("could not save the activation request: {e}");
+        tracing::warn!("could not save the activation request: {e}");
         IpcError::from(ErrorCode::ExportFailed)
     })?;
     Ok(Some(path.to_string_lossy().into_owned()))

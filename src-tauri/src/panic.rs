@@ -42,11 +42,31 @@ pub fn redact(s: &str) -> String {
             if word.contains('/') || word.contains('\\') {
                 out.push_str("<path>");
             } else {
-                out.push_str(&word);
+                out.push_str(&hide_file_name(&word));
             }
         }
     }
     out
+}
+
+/// Replaces a word that looks like `name.ext` (extension of 1-8 letters or digits with at least
+/// one letter, e.g. `.pdf`, `.tar.gz`) with `<path>`, keeping surrounding punctuation.
+/// Version numbers such as `1.2.3` have no letter in the extension and stay.
+fn hide_file_name(word: &str) -> String {
+    let core_start = word.find(|c: char| c.is_alphanumeric()).unwrap_or(word.len());
+    let core_end = word
+        .rfind(|c: char| c.is_alphanumeric())
+        .map_or(core_start, |i| i + word[i..].chars().next().map_or(1, char::len_utf8));
+    let core = &word[core_start..core_end];
+    if let Some((stem, ext)) = core.rsplit_once('.') {
+        let ext_ok = (1..=8).contains(&ext.chars().count())
+            && ext.chars().all(|c| c.is_ascii_alphanumeric())
+            && ext.chars().any(|c| c.is_ascii_alphabetic());
+        if ext_ok && !stem.is_empty() {
+            return format!("{}<path>{}", &word[..core_start], &word[core_end..]);
+        }
+    }
+    word.to_string()
 }
 
 /// Crate-relative source path: drops any absolute prefix.
@@ -140,7 +160,7 @@ fn prune(dir: &Path, keep: usize) {
     }
 }
 
-fn logs_dir() -> Option<PathBuf> {
+pub fn logs_dir() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA")?;
     Some(PathBuf::from(base).join(IDENTIFIER).join("logs"))
 }
@@ -200,6 +220,15 @@ mod tests {
         assert!(r.contains("<path>") && r.contains("failed"));
         let q = redact("open \"D:/my docs/a b.pdf\" failed");
         assert!(!q.contains("a b") && q.ends_with("failed"), "{q}");
+    }
+
+    #[test]
+    fn redact_hides_slash_free_file_names() {
+        let r = redact("cannot open secret.pdf, \"Report Q1.xlsx\" and a.tar.gz (x.DOCX) v1.2.3 done.");
+        for bad in ["secret", "xlsx", "tar", "DOCX"] {
+            assert!(!r.contains(bad), "{r}");
+        }
+        assert!(r.contains("v1.2.3") && r.contains("cannot open") && r.ends_with("done."), "{r}");
     }
 
     #[test]

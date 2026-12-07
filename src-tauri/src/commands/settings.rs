@@ -29,7 +29,9 @@ pub fn get_settings(app: AppHandle) -> AppSettings {
 #[tauri::command]
 pub fn save_settings(app: AppHandle, settings: AppSettings) -> IpcResult<()> {
     let settings = validate_settings(settings)?;
-    save_settings_atomic(&app, &settings)
+    save_settings_atomic(&app, &settings)?;
+    crate::logging::set_enabled(settings.diagnostic_logging_enabled);
+    Ok(())
 }
 
 /// Which built-in protections are effectively on (plan 4.7), and whether an administrator has
@@ -64,7 +66,7 @@ fn machine_flag_off() -> bool {
     ) {
         Ok(v) => v.is_some_and(|v| v != 0),
         Err(e) => {
-            eprintln!("protection flag could not be read: {e}");
+            tracing::warn!("protection flag could not be read: {e}");
             false
         }
     }
@@ -91,7 +93,7 @@ fn helper_outcome(result: platform::Result<u32>) -> IpcResult<()> {
             ))
         }
         other => {
-            eprintln!("protection helper failed: {other:?}");
+            tracing::warn!("protection helper failed: {other:?}");
             Err(IpcError::internal(MSG_PROTECTION_FAILED))
         }
     }
@@ -259,7 +261,7 @@ pub fn check_locations_resolving(
         },
     )
     .map_err(|e| {
-        eprintln!("protected locations could not be resolved: {e}");
+        tracing::warn!("protected locations could not be resolved: {e}");
         IpcError::internal(MSG_PROTECTIONS_UNAVAILABLE)
     })?;
     Ok(check_locations_blocking(paths, &protections))
@@ -397,7 +399,7 @@ fn default_exclusions(
         vec![PathBuf::from(format!("{drive}\\"))]
     });
     let set = resolve_protections(&volumes, settings, own_data_dir).map_err(|e| {
-        eprintln!("protected locations could not be resolved: {e}");
+        tracing::warn!("protected locations could not be resolved: {e}");
         IpcError::internal(MSG_PROTECTIONS_UNAVAILABLE)
     })?;
     let mut out: Vec<DefaultExclusion> = set

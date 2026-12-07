@@ -229,7 +229,7 @@ pub fn persist_snapshot(
         .lock()
         .replace_snapshot_with_meta(result, &meta)
         .map_err(|e| {
-            eprintln!("saving the snapshot failed: {e}");
+            tracing::warn!("saving the snapshot failed: {e}");
             e.to_string()
         })
 }
@@ -261,7 +261,7 @@ impl Drop for WorkerGuard {
         if self.published {
             return;
         }
-        eprintln!("scan worker exited without a result; reporting a crash");
+        tracing::error!("scan worker exited without a result; reporting a crash");
         if let Some(dir) = &self.data {
             remove_scan_marker(dir);
         }
@@ -358,11 +358,11 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
                 IpcError::new(ErrorCode::NoLocations, MSG_NO_SCANNABLE_LOCATIONS)
             }
             PrepareError::Protections(e) => {
-                eprintln!("protections could not be resolved: {e}");
+                tracing::warn!("protections could not be resolved: {e}");
                 IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED)
             }
             PrepareError::Roots(other) => {
-                eprintln!("selected locations could not be resolved: {other}");
+                tracing::warn!("selected locations could not be resolved: {other}");
                 IpcError::internal(MSG_SCAN_FAILED)
             }
         })?;
@@ -415,7 +415,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     let data = data_dir(&app).ok();
     if let Some(dir) = &data {
         if let Err(e) = write_scan_marker(dir, &display_roots) {
-            eprintln!("could not write the scan marker: {e}");
+            tracing::warn!("could not write the scan marker: {e}");
         }
     }
 

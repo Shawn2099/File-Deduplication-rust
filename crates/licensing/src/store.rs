@@ -202,7 +202,7 @@ impl TrialStore {
             Ok(text) => decode(&text).map_or(FileRead::Bad, FileRead::Ok),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => FileRead::Missing,
             Err(e) => {
-                eprintln!("trial state unreadable: {e}");
+                tracing::warn!("trial state unreadable: {e}");
                 FileRead::Bad
             }
         }
@@ -212,11 +212,11 @@ impl TrialStore {
         let text = encode(body);
         if let Err(e) = write_atomic(&self.file(), text.as_bytes()) {
             // No file: no mirror either, or the next launch would read the pair as tampering.
-            eprintln!("could not save the trial state: {e}");
+            tracing::warn!("could not save the trial state: {e}");
             return;
         }
         if !self.mirror.write(&text) {
-            eprintln!("could not save the trial mirror");
+            tracing::warn!("could not save the trial mirror");
         }
     }
 

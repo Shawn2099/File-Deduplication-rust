@@ -23,7 +23,7 @@ fn map_shell_error(e: ShellError) -> IpcError {
         ShellError::AccessDenied => ErrorCode::AccessDenied.into(),
         ShellError::NoAssociation => IpcError::internal(ShellError::NoAssociation.to_string()),
         ShellError::Failed(code) => {
-            eprintln!("shell call failed with code {code}");
+            tracing::warn!("shell call failed with code {code}");
             IpcError::internal(MSG_OPEN_FILE_FAILED)
         }
     }
@@ -53,7 +53,7 @@ fn check_exists(path: &Path) -> Result<(), ShellError> {
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Err(ShellError::AccessDenied),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(ShellError::NotFound),
         Err(e) => {
-            eprintln!("could not check the file before opening: {e}");
+            tracing::warn!("could not check the file before opening: {e}");
             Err(ShellError::NotFound)
         }
     }

@@ -4,6 +4,8 @@
 
 pub mod commands;
 pub mod error;
+pub mod logging;
+pub mod panic;
 pub mod state;
 pub mod store;
 
@@ -40,6 +42,7 @@ pub fn run_with_services(services: AppServices) {
         .manage(Shared::default())
         .manage(commands::report::LastReport::default())
         .setup(|app| {
+            logging::init(load_settings(app.handle()).diagnostic_logging_enabled);
             // Thread pool size is fixed for the process; a changed setting applies on next start.
             core_engine::apply_performance(load_settings(app.handle()).performance);
             state::detect_interrupted_previous(app.handle());

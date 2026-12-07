@@ -206,7 +206,7 @@ impl OfflineLicenseManager {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(e) => {
-                eprintln!("licence file unreadable: {e}");
+                tracing::warn!("licence file unreadable: {e}");
                 return Err(());
             }
         };
@@ -324,7 +324,7 @@ impl LicenseProvider for OfflineLicenseManager {
         self.check(response)?;
         let json = serde_json::to_vec_pretty(response).map_err(|_| LicenceError::Storage)?;
         write_atomic(&self.licence_path(), &json).map_err(|e| {
-            eprintln!("could not save the licence: {e}");
+            tracing::warn!("could not save the licence: {e}");
             LicenceError::Storage
         })?;
         Ok(self.info())

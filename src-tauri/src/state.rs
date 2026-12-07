@@ -66,11 +66,11 @@ impl Shared {
 /// The app data folder, created if needed.
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, IpcError> {
     let dir = app.path().app_data_dir().map_err(|e| {
-        eprintln!("app data folder unavailable: {e}");
+        tracing::warn!("app data folder unavailable: {e}");
         IpcError::internal(MSG_INTERNAL)
     })?;
     std::fs::create_dir_all(&dir).map_err(|e| {
-        eprintln!("could not create the app data folder: {e}");
+        tracing::warn!("could not create the app data folder: {e}");
         IpcError::internal(MSG_INTERNAL)
     })?;
     Ok(dir)
@@ -141,9 +141,9 @@ pub fn load_settings_strict(app: &AppHandle) -> Result<AppSettings, IpcError> {
     let file = settings_file(app)?;
     try_load_settings_from(&file).map_err(|e| {
         match &e {
-            SettingsError::Unreadable(io) => eprintln!("settings could not be read: {io}"),
+            SettingsError::Unreadable(io) => tracing::warn!("settings could not be read: {io}"),
             SettingsError::Corrupt => {
-                eprintln!("settings were corrupt and have been set aside");
+                tracing::warn!("settings were corrupt and have been set aside");
                 SETTINGS_RECOVERED.store(true, Ordering::SeqCst);
             }
         }
@@ -252,7 +252,7 @@ pub fn write_scan_marker(dir: &Path, roots: &[PathBuf]) -> std::io::Result<()> {
 pub fn remove_scan_marker(dir: &Path) {
     if let Err(e) = std::fs::remove_file(dir.join(SCAN_MARKER_NAME)) {
         if e.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("could not remove the scan marker: {e}");
+            tracing::warn!("could not remove the scan marker: {e}");
         }
     }
 }

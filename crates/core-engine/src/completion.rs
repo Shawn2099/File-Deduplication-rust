@@ -19,9 +19,6 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
-/// How many engine messages are written to the log.
-const LOGGED_MESSAGES: usize = 20;
-
 /// The file-system questions the completion rules ask.
 pub struct Checks<'a> {
     /// Can the folder be opened and listed?
@@ -345,7 +342,7 @@ pub fn run_scan_checked(
         Err(_) => return failed(ScanFailureReason::Crashed, 0),
         Ok(Err(DomainError::Cancelled)) => return ScanEnd::Cancelled,
         Ok(Err(e)) => {
-            eprintln!("scan failed: {e}");
+            tracing::error!("scan failed: {e}");
             let lost = inaccessible_roots(&config.roots, checks.accessible);
             let reason = if lost.is_empty() {
                 ScanFailureReason::Internal
@@ -357,8 +354,8 @@ pub fn run_scan_checked(
         Ok(Ok(output)) => output,
     };
 
-    for message in output.skipped_messages.iter().take(LOGGED_MESSAGES) {
-        eprintln!("scan skipped: {message}");
+    if !output.skipped_messages.is_empty() {
+        tracing::info!("{} items were skipped during the scan", output.skipped_count);
     }
     let skipped = output.skipped_count;
 
@@ -375,7 +372,7 @@ pub fn run_scan_checked(
         Ok(n) => n,
         Err(PostCheckError::Cancelled) => return ScanEnd::Cancelled,
         Err(e) => {
-            eprintln!("{e}");
+            tracing::warn!("{e}");
             return failed(ScanFailureReason::Internal, skipped);
         }
     };
@@ -395,7 +392,7 @@ pub fn run_scan_checked(
     match saved {
         Err(_) => failed(ScanFailureReason::Crashed, skipped),
         Ok(Err(e)) => {
-            eprintln!("could not save the scan: {e}");
+            tracing::warn!("could not save the scan: {e}");
             failed(ScanFailureReason::Internal, skipped)
         }
         Ok(Ok(())) => ScanEnd::Completed {
