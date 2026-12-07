@@ -882,6 +882,92 @@ fn twenty_thousand_groups_first_page_is_fast() {
 }
 
 #[test]
+fn two_hundred_thousand_files_queries_are_fast() {
+    const TOTAL_FILES: usize = 200_000;
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("huge.sqlite3");
+    let mut s = Store::open(&path).unwrap();
+    let mut groups = Vec::new();
+    let mut files = 0usize;
+    let mut i = 0u64;
+    while files < TOTAL_FILES {
+        let mut n = 2 + (i % 4) as usize; // 2-5 files per group
+        if TOTAL_FILES - files - n < 2 {
+            n = TOTAL_FILES - files; // last group takes the remainder
+        }
+        let d = ["C", "D", "E"][(i % 3) as usize];
+        let ext = ["jpg", "pdf", "docx", "mp4", "txt"][(i % 5) as usize];
+        let paths: Vec<String> = (0..n)
+            .map(|k| {
+                format!(
+                    r"{d}:\Users\someone\Documents\project{}\copy{k}\file_{i:06}.{ext}",
+                    (i + k as u64) % 97
+                )
+            })
+            .collect();
+        let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+        groups.push(group(&format!("g{i}"), (i * 7919) % 50_000_000 + 1, &refs));
+        files += n;
+        i += 1;
+    }
+    let total_groups = groups.len();
+    let r = result(groups);
+    let t = Instant::now();
+    s.replace_snapshot(&r).unwrap();
+    println!(
+        "{total_groups} groups / {files} files written in {:?}",
+        t.elapsed()
+    );
+    assert_eq!(files, TOTAL_FILES);
+
+    let mut q = query();
+    q.limit = 100;
+    for sort in [
+        SortBy::ExtraSpaceDesc,
+        SortBy::ModifiedDesc,
+        SortBy::FileNameAsc,
+        SortBy::FileNameDesc,
+        SortBy::SizeDesc,
+        SortBy::SizeAsc,
+        SortBy::CopiesDesc,
+        SortBy::CopiesAsc,
+    ] {
+        q.sort = sort;
+        let t = Instant::now();
+        let page = s.query_groups(&q).unwrap();
+        let e = t.elapsed();
+        println!("200k first page {sort:?}: {e:?}");
+        assert_eq!(page.groups.len(), 100);
+        assert_eq!(page.total_matching as usize, total_groups);
+        assert!(e.as_millis() < 1000, "{sort:?} took {e:?}");
+    }
+    q.sort = SortBy::FileNameAsc;
+    q.search = "project42".into();
+    q.drives = vec!["D:".into()];
+    q.extensions = vec!["pdf".into()];
+    q.categories = vec!["documents".into()];
+    let t = Instant::now();
+    let page = s.query_groups(&q).unwrap();
+    let e = t.elapsed();
+    println!(
+        "200k search+filters page: {e:?} ({} matching)",
+        page.total_matching
+    );
+    assert!(e.as_millis() < 1000, "search+filters took {e:?}");
+    q = query();
+    q.search = "file_005000".into();
+    let t = Instant::now();
+    let page = s.query_groups(&q).unwrap();
+    let e = t.elapsed();
+    println!(
+        "200k search-only page: {e:?} ({} matching)",
+        page.total_matching
+    );
+    assert_eq!(page.total_matching, 1);
+    assert!(e.as_millis() < 1000, "search-only took {e:?}");
+}
+
+#[test]
 fn load_scan_result_round_trips_groups_files_and_totals() {
     let mut r = sample();
     // Fields the snapshot must keep so reports match the scan: modified time and group ids.
