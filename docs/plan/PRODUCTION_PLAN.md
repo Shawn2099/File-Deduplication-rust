@@ -208,11 +208,12 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 | LGPL-2.1: accepted by the user for V1 (2026-12-07); compliance statement in the notices points to the public source repo + 3-year written offer. The GitHub repo must stay public (or the offer honoured) | User | Done |
 | Production key pair: generated 2026-12-07 with `keygen-cli generate-keys` into `Documents\ClearVault-Keys` on the dev PC (outside the repo); public key in `crates/licensing/keys/production_public_key.hex`; builds no longer use the test key. Owner must back up `private_key.hex` to two offline places | User | Done (backup: user) |
 | Code signing: not for V1 (no budget, user 2026-12-07). Installer is unsigned: SmartScreen shows "Windows protected your PC" (More info → Run anyway); write this in the install guide. Later: Azure Trusted Signing or SignPath Foundation (free for open source) | User | Accepted |
-| Support email and website in About | Client | Needed |
+| Support email and website in About (support@innoviztatechnologies.com, www.innoviztatechnologies.com) | Client | Done |
 | Server 2016 by RDP: trial screens, 2 scans then trial used, PDF, 1024×768 layout; 6.E load test | User | To do |
 | PDF in Edge and Acrobat; Excel Indian number format in Excel; screenshot pass of main screens | User | To do |
 | Phase 2 manual tests 2, 3, 7, 8; Phase 5 manual checks | User | To do |
 | Clean Windows 10 and Windows 11 install, upgrade over an older build keeps the trial count, uninstall | User | To do |
+| Beta 3 tester fixes (issue #2 scan priority, #3 one-page activation) merged into `feat/p6-hardening` (2026-12-07) | Us | Done |
 | Merge `feat/p6-hardening` (contains all phases) into `main`; tag `v1.0.0`; version number in `tauri.conf.json` | Us after review | After the above |
 
 Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts (LGPL-2.1 and MPL-2.0) and where to get the `rawler` and `symphonia` source; LGPL-2.1 accepted by the user for V1 (2026-12-07; no separate legal review); real About details; no placeholders; ProgramData ACL on the installed build.
