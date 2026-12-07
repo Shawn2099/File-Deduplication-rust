@@ -452,6 +452,8 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             slot.status.count_total = view.files_total;
         };
         let store = app.state::<StoreHandle>();
+        // Scanning runs at background priority; the save below runs on this normal-priority thread.
+        let pending = std::sync::Mutex::new(None);
         let end = core_engine::scan_pool::install(|| {
             run_scan_checked(
                 scanner.as_ref(),
@@ -460,11 +462,44 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
                 &on_progress,
                 &REAL_CHECKS,
                 &|result, skipped, changed| {
-                    let stored = result_for_storage(result, trial_limit);
-                    persist_snapshot(&store, &stored, skipped, changed, &skipped_locations)
+                    let stored = result_for_storage(result, trial_limit).into_owned();
+                    *pending.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some((stored, skipped, changed));
+                    Ok(())
                 },
             )
         });
+        let end = match (end, pending.into_inner().unwrap_or_else(|e| e.into_inner())) {
+            (
+                ScanEnd::Completed {
+                    has_duplicates,
+                    skipped_count,
+                },
+                Some((stored, skipped, changed)),
+            ) => {
+                let saved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    persist_snapshot(&store, &stored, skipped, changed, &skipped_locations)
+                }));
+                match saved {
+                    Ok(Ok(())) => ScanEnd::Completed {
+                        has_duplicates,
+                        skipped_count,
+                    },
+                    Ok(Err(e)) => {
+                        tracing::warn!("could not save the scan: {e}");
+                        ScanEnd::Failed {
+                            reason: ScanFailureReason::Internal,
+                            skipped_count,
+                        }
+                    }
+                    Err(_) => ScanEnd::Failed {
+                        reason: ScanFailureReason::Crashed,
+                        skipped_count,
+                    },
+                }
+            }
+            (end, _) => end,
+        };
         // Counted only after the result was saved, and before the UI sees "completed".
         if counts_as_trial_scan(&end) {
             licensing.record_completed_scan();
