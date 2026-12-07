@@ -5,7 +5,8 @@ You sign with a private key. Only you have it.
 
 ## Getting keygen-cli
 
-Build it from this repository with `cargo build --release -p keygen-cli`; the program is `targetelease\keygen-cli.exe`.
+Build it from this repository with `cargo build --release -p keygen-cli`; the program is `target
+elease\keygen-cli.exe`.
 Keep a copy in the same folder as your keys and run it from there in PowerShell as `.\keygen-cli.exe` (PowerShell needs the `.\`).
 Never give keygen-cli or the private key to customers.
 
@@ -40,6 +41,14 @@ Back up the register too. It is your record of who has what.
 
 If the request has no organisation, add `--org "Firm name"`.
 If you have no request file, use `sign-manual` with `--machine-id`, `--key` and `--org`.
+
+## Licence Console (GUI)
+
+If you prefer a web page to the command line, build `keygen-web` (`cargo build --release -p keygen-web`),
+copy `keygen-web.exe` next to `private_key.hex` and double-click it. A page opens in your browser
+where you can activate a customer, make a new licence key, activate manually and see the register.
+It uses the same signing code and the same `licence_register.csv` as keygen-cli.
+See [KEYGEN_WEB.md](KEYGEN_WEB.md).
 
 ## Customer replaces their PC
 
