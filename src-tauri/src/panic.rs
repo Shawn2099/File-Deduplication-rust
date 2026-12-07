@@ -1,0 +1,245 @@
+//! Always-on panic hook: writes a redacted crash note to `<app data>\logs\crash-<time>.txt`
+//! and keeps the newest 20. Notes never contain file names or paths of user data. Every file
+//! error is ignored: the hook must never panic itself.
+
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const KEEP: usize = 20;
+/// Same folder Tauri resolves as the app data dir (see `state::data_dir`).
+const IDENTIFIER: &str = "com.innovizta.clearvault-ca";
+
+/// Replaces anything path-like with `<path>`: drive paths and UNC paths (to the next quote or
+/// the end of the text, since file names may hold spaces) and any word with `/` or `\`.
+pub fn redact(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = chars.get(i + 1).copied();
+        let after = chars.get(i + 2).copied();
+        let prev_ok = i == 0 || !chars[i - 1].is_alphanumeric();
+        let drive = prev_ok
+            && c.is_ascii_alphabetic()
+            && next == Some(':')
+            && matches!(after, Some('\\') | Some('/'));
+        let unc = c == '\\' && next == Some('\\');
+        if drive || unc {
+            while i < chars.len() && !matches!(chars[i], '"' | '\'' | '`' | '\n') {
+                i += 1;
+            }
+            out.push_str("<path>");
+        } else if c.is_whitespace() {
+            out.push(c);
+            i += 1;
+        } else {
+            let start = i;
+            while i < chars.len() && !chars[i].is_whitespace() {
+                i += 1;
+            }
+            let word: String = chars[start..i].iter().collect();
+            if word.contains('/') || word.contains('\\') {
+                out.push_str("<path>");
+            } else {
+                out.push_str(&word);
+            }
+        }
+    }
+    out
+}
+
+/// Crate-relative source path: drops any absolute prefix.
+fn relative_location(loc: &str) -> String {
+    let l = loc.replace('\\', "/");
+    if let Some(p) = l.rfind("/src/") {
+        return l[p + 1..].to_string();
+    }
+    let absolute = l.starts_with('/') || l.contains(':');
+    if absolute {
+        l.rsplit('/').next().unwrap_or("").to_string()
+    } else {
+        l
+    }
+}
+
+/// Keeps only the function names of a std backtrace (drops the `at <path>:line` lines).
+fn function_names(backtrace: &str) -> Vec<String> {
+    backtrace
+        .lines()
+        .filter_map(|line| {
+            let t = line.trim_start();
+            let (num, rest) = t.split_once(':')?;
+            if num.is_empty() || !num.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            Some(redact(rest.trim()))
+        })
+        .collect()
+}
+
+pub fn crash_note(
+    version: &str,
+    time: &str,
+    thread_name: &str,
+    location: &str,
+    message: &str,
+    backtrace_text: &str,
+) -> String {
+    let mut s = format!(
+        "ClearVault CA crash note\nVersion: {version}\nTime (UTC): {time}\nThread: {thread_name}\nLocation: {}\nMessage: {}\nBacktrace:\n",
+        relative_location(location),
+        redact(message)
+    );
+    for f in function_names(backtrace_text) {
+        s.push_str("  ");
+        s.push_str(&f);
+        s.push('\n');
+    }
+    s
+}
+
+/// `(display time, file-name time)` in UTC from seconds and millis since the Unix epoch.
+fn utc_stamps(secs: u64, millis: u32) -> (String, String) {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let (h, m, sec) = (rem / 3600, rem % 3600 / 60, rem % 60);
+    // Civil-from-days (Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(mo <= 2);
+    (
+        format!("{y:04}-{mo:02}-{d:02} {h:02}:{m:02}:{sec:02}"),
+        format!("{y:04}{mo:02}{d:02}-{h:02}{m:02}{sec:02}-{millis:03}"),
+    )
+}
+
+/// Deletes all but the newest `keep` `crash-*.txt` files (names sort by time).
+fn prune(dir: &Path, keep: usize) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let n = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            n.starts_with("crash-") && n.ends_with(".txt")
+        })
+        .collect();
+    files.sort();
+    let extra = files.len().saturating_sub(keep);
+    for p in files.into_iter().take(extra) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+fn logs_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")?;
+    Some(PathBuf::from(base).join(IDENTIFIER).join("logs"))
+}
+
+fn write_note(info: &std::panic::PanicHookInfo<'_>) {
+    let Some(dir) = logs_dir() else { return };
+    let payload = info.payload();
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-text panic".to_string());
+    let location = info
+        .location()
+        .map(|l| format!("{}:{}", l.file(), l.line()))
+        .unwrap_or_default();
+    let thread = std::thread::current();
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    let (shown, stamp) = utc_stamps(now.as_secs(), now.subsec_millis());
+    let note = crash_note(
+        env!("CARGO_PKG_VERSION"),
+        &shown,
+        thread.name().unwrap_or("unnamed"),
+        &location,
+        &message,
+        &bt,
+    );
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join(format!("crash-{stamp}.txt")), note);
+    prune(&dir, KEEP);
+}
+
+/// Installs the hook, chaining the previous one so stderr output stays.
+pub fn install() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        // A panic inside the note writer must not escape the hook.
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_note(info)));
+        previous(info);
+    }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn redact_removes_paths() {
+        let r = redact("failed C:\\Users\\a\\x.pdf and \\\\srv\\s\\y and /home/a/b");
+        assert!(
+            !r.contains(":\\") && !r.contains("\\\\") && !r.contains("/home"),
+            "{r}"
+        );
+        assert!(r.contains("<path>") && r.contains("failed"));
+        let q = redact("open \"D:/my docs/a b.pdf\" failed");
+        assert!(!q.contains("a b") && q.ends_with("failed"), "{q}");
+    }
+
+    #[test]
+    fn note_drops_backtrace_paths() {
+        let bt = "   0: app::scan::run\n             at C:\\Users\\a\\src\\scan.rs:10\n   1: std::rt::lang_start\n             at /rustc/abc/library/rt.rs:1\n";
+        let n = crash_note(
+            "1.0",
+            "t",
+            "main",
+            "C:\\x\\y\\src\\commands\\scan.rs:42",
+            "bad C:\\q\\f.pdf",
+            bt,
+        );
+        assert!(n.contains("app::scan::run") && n.contains("std::rt::lang_start"));
+        assert!(n.contains("src/commands/scan.rs:42"));
+        assert!(
+            !n.contains(":\\") && !n.contains("rustc") && !n.contains("f.pdf"),
+            "{n}"
+        );
+    }
+
+    #[test]
+    fn prune_keeps_newest_20() {
+        let dir = std::env::temp_dir().join(format!("cv-crash-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for i in 0..25 {
+            std::fs::write(dir.join(format!("crash-{i:03}.txt")), "x").unwrap();
+        }
+        std::fs::write(dir.join("other.log"), "x").unwrap();
+        prune(&dir, 20);
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names.len(), 21);
+        assert!(names.contains(&"crash-024.txt".to_string()));
+        assert!(!names.contains(&"crash-004.txt".to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

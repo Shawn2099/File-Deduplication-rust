@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod panic;
+
 use clearvault_ca_lib::{run_with_services, AppServices};
 use core_engine::CzkawkaEngineAdapter;
 use licensing::OfflineLicenseManager;
@@ -33,6 +35,7 @@ fn helper_exit_code(args: &[std::ffi::OsString]) -> Option<u32> {
 }
 
 fn main() {
+    panic::install();
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     if let Some(code) = helper_exit_code(&args) {
         std::process::exit(code as i32);
