@@ -1,6 +1,6 @@
 //! Scan tuning: every czkawka flag (`new_finder`) and the thread count per performance
-//! setting. The thread pool is sized once at start-up (`apply_performance`); a changed
-//! setting applies the next time the app starts.
+//! setting. The scan pool is built once at start-up (`scan_pool::init`); a changed setting
+//! applies the next time the app starts.
 
 use crate::protections::{ProtectionReason, ProtectionSet};
 use crate::roots::{volume_key_of, volume_root_of, ResolvedRoots};
@@ -9,7 +9,6 @@ use czkawka_core::common::tool_data::{CommonData, DeleteMethod};
 use czkawka_core::tools::duplicate::{DuplicateFinder, DuplicateFinderParameters};
 use domain::{ScanConfig, ScanPerformance};
 use std::path::{Path, PathBuf};
-use std::sync::Once;
 
 /// The exclusion set a scan runs with: exactly the folders the caller resolved
 /// (`resolve_protections` entries plus the user's custom folders), handed to the engine as
@@ -86,11 +85,11 @@ pub fn new_finder(roots: Vec<PathBuf>, excluded_folders: Vec<PathBuf>) -> Duplic
 }
 
 /// Scan thread count for a performance setting. `cores` is the machine's logical core count.
-/// Low = 2, Balanced = half the cores (at least 2), High = all cores.
+/// Low = 1, Balanced = half the cores (at least 2), High = all cores.
 pub fn thread_count_for(performance: ScanPerformance, cores: usize) -> usize {
     let cores = cores.max(1);
     match performance {
-        ScanPerformance::Low => 2,
+        ScanPerformance::Low => 1,
         ScanPerformance::Balanced => (cores / 2).max(2),
         ScanPerformance::High => cores,
     }
@@ -230,21 +229,6 @@ fn respell_like_root(path: &Path, roots: &[&PathBuf]) -> PathBuf {
     PathBuf::from(out)
 }
 
-static INIT_THREADS: Once = Once::new();
-
-/// Sizes the global scan thread pool once per process. czkawka's `set_number_of_threads`
-/// builds rayon's global pool and panics if it runs twice, so later calls are ignored: a
-/// changed setting takes effect at the next app start.
-pub fn apply_performance(performance: ScanPerformance) {
-    INIT_THREADS.call_once(|| {
-        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let n = thread_count_for(performance, cores);
-        let _ = std::panic::catch_unwind(|| {
-            czkawka_core::common::threads::set_number_of_threads(n);
-        });
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,10 +305,10 @@ mod tests {
 
     #[test]
     fn performance_maps_to_thread_counts() {
-        assert_eq!(thread_count_for(ScanPerformance::Low, 16), 2);
+        assert_eq!(thread_count_for(ScanPerformance::Low, 16), 1);
         assert_eq!(thread_count_for(ScanPerformance::Balanced, 16), 8);
         assert_eq!(thread_count_for(ScanPerformance::High, 16), 16);
-        assert_eq!(thread_count_for(ScanPerformance::Low, 1), 2);
+        assert_eq!(thread_count_for(ScanPerformance::Low, 1), 1);
         assert_eq!(thread_count_for(ScanPerformance::Balanced, 2), 2);
         assert_eq!(thread_count_for(ScanPerformance::Balanced, 1), 2);
         assert_eq!(thread_count_for(ScanPerformance::High, 0), 1);

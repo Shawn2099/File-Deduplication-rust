@@ -8,6 +8,7 @@ pub mod fatal;
 pub mod known_folders;
 pub mod paths;
 pub mod power;
+pub mod priority;
 pub mod registry;
 pub mod shell;
 

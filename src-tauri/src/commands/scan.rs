@@ -452,17 +452,19 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             slot.status.count_total = view.files_total;
         };
         let store = app.state::<StoreHandle>();
-        let end = run_scan_checked(
-            scanner.as_ref(),
-            &config,
-            cancel.clone(),
-            &on_progress,
-            &REAL_CHECKS,
-            &|result, skipped, changed| {
-                let stored = result_for_storage(result, trial_limit);
-                persist_snapshot(&store, &stored, skipped, changed, &skipped_locations)
-            },
-        );
+        let end = core_engine::scan_pool::install(|| {
+            run_scan_checked(
+                scanner.as_ref(),
+                &config,
+                cancel.clone(),
+                &on_progress,
+                &REAL_CHECKS,
+                &|result, skipped, changed| {
+                    let stored = result_for_storage(result, trial_limit);
+                    persist_snapshot(&store, &stored, skipped, changed, &skipped_locations)
+                },
+            )
+        });
         // Counted only after the result was saved, and before the UI sees "completed".
         if counts_as_trial_scan(&end) {
             licensing.record_completed_scan();
