@@ -80,6 +80,10 @@
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield</span>
             <span data-design-text-token="body-sm">Scan Safety</span>
           </a>
+          <a href="settings.html#deleting-files" class="settings-nav-item w-full text-left flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+            <span data-design-text-token="body-sm">Deleting Files</span>
+          </a>
           <a href="settings_scan_performance.html" class="settings-nav-item w-full text-left flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">speed</span>
             <span data-design-text-token="body-sm">Scan Performance</span>
@@ -198,6 +202,39 @@
 
                 <div id="custom-folders-list" class="divide-y divide-light-outline-variant border border-light-outline-variant rounded bg-light-surface">
                   <!-- Rendered by script -->
+                </div>
+              </div>
+            </section>
+
+            <!-- Deleting Files -->
+            <section id="deleting-files" class="settings-panel hidden flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Deleting Files</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                  Choose whether ClearVault CA lets you delete duplicate copies from the results.
+                </p>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md bg-light-surface divide-y divide-light-outline-variant">
+                <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Allow deleting files</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Lets you delete selected duplicate copies from the results. At least one copy of each file is always kept.</span>
+                  </div>
+                  <button id="toggle-allow-delete" type="button" role="switch" aria-checked="true" aria-label="Allow deleting files" data-on-click="toggleSimpleSwitch(&#39;toggle-allow-delete&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-outline-variant transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                    <span class="pointer-events-none inline-block h-6 w-6 translate-x-0 rounded-full bg-light-surface shadow transition-transform duration-state-change"></span>
+                  </button>
+                </div>
+
+                <div class="p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Deletion records</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">A record of every deletion is saved on this PC.</span>
+                  </div>
+                  <button type="button" data-on-click="openDeletionRecords()" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                    <span data-design-text-token="label-sm">Open Deletion Records Folder</span>
+                  </button>
                 </div>
               </div>
             </section>

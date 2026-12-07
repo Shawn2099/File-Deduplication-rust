@@ -496,6 +496,20 @@ mod tests {
     }
 
     #[test]
+    fn validate_settings_passes_allow_file_deletion_through() {
+        let off = AppSettings {
+            allow_file_deletion: false,
+            ..AppSettings::default()
+        };
+        assert!(!validate_settings(off).unwrap().allow_file_deletion);
+        assert!(
+            validate_settings(AppSettings::default())
+                .unwrap()
+                .allow_file_deletion
+        );
+    }
+
+    #[test]
     fn validate_dedups_case_insensitively_and_tidies() {
         let out = validate_settings(settings_with(&[r"D:\Old\", "d:/old", r"E:\x"])).unwrap();
         assert_eq!(

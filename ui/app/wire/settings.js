@@ -79,6 +79,7 @@
 
   function apply(s) {
     setSwitchState("toggle-diagnostics", !!s.diagnostic_logging_enabled);
+    setSwitchState("toggle-allow-delete", s.allow_file_deletion !== false);
     selectPerformance(s.performance || "balanced");
     selectTheme(s.appearance || "light");
     customExcludedFolders = (s.custom_excluded_folders || []).slice();
@@ -94,6 +95,7 @@
       performance: selected(".perf-card", "data-perf") || "balanced",
       appearance: selected(".theme-card", "data-theme") || "light",
       diagnostic_logging_enabled: isOn("toggle-diagnostics"),
+      allow_file_deletion: isOn("toggle-allow-delete"),
       custom_excluded_folders: customExcludedFolders.slice(),
     });
   }
@@ -158,6 +160,11 @@
   };
 
   window.saveSettings = () => persist("Settings saved");
+
+  // The records folder is created and opened by the backend command added with the deletion record.
+  window.openDeletionRecords = () => {
+    cv.invoke("open_deletion_records").catch(() => showToast("Could not open the deletion records folder."));
+  };
 
   const originalRestore = window.confirmRestoreDefaults;
   window.confirmRestoreDefaults = function () {

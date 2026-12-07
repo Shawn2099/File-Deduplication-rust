@@ -79,6 +79,9 @@ pub struct AppSettings {
     pub performance: ScanPerformance,
     pub appearance: AppearanceMode,
     pub diagnostic_logging_enabled: bool,
+    /// "Allow deleting files": lets the user delete selected duplicate copies from the
+    /// results. On by default, also for older settings files that lack it.
+    pub allow_file_deletion: bool,
     pub custom_excluded_folders: Vec<PathBuf>,
 }
 
@@ -92,6 +95,7 @@ impl Default for AppSettings {
             performance: ScanPerformance::Balanced,
             appearance: AppearanceMode::Light,
             diagnostic_logging_enabled: false,
+            allow_file_deletion: true,
             custom_excluded_folders: Vec::new(),
         }
     }
@@ -111,6 +115,7 @@ struct RawAppSettings {
     performance: ScanPerformance,
     appearance: AppearanceMode,
     diagnostic_logging_enabled: bool,
+    allow_file_deletion: bool,
     custom_excluded_folders: Vec<PathBuf>,
 }
 
@@ -126,6 +131,7 @@ impl Default for RawAppSettings {
             performance: d.performance,
             appearance: d.appearance,
             diagnostic_logging_enabled: d.diagnostic_logging_enabled,
+            allow_file_deletion: d.allow_file_deletion,
             custom_excluded_folders: d.custom_excluded_folders,
         }
     }
@@ -142,6 +148,7 @@ impl From<RawAppSettings> for AppSettings {
             performance: raw.performance,
             appearance: raw.appearance,
             diagnostic_logging_enabled: raw.diagnostic_logging_enabled,
+            allow_file_deletion: raw.allow_file_deletion,
             custom_excluded_folders: raw.custom_excluded_folders,
         }
     }
@@ -1033,6 +1040,7 @@ mod tests {
             performance: ScanPerformance::High,
             appearance: AppearanceMode::Dark,
             diagnostic_logging_enabled: true,
+            allow_file_deletion: false,
             custom_excluded_folders: vec![PathBuf::from(r"D:\Archive")],
         };
         let text = serde_json::to_string(&s).unwrap();
@@ -1051,10 +1059,27 @@ mod tests {
             serde_json::from_str(r#"{"built_in_protections_enabled":false}"#).unwrap();
         assert!(old_off.skip_cloud_folders);
         assert!(!partial.diagnostic_logging_enabled);
+        // Older settings files without the delete switch mean on.
+        assert!(partial.allow_file_deletion);
         assert!(partial.custom_excluded_folders.is_empty());
 
         let empty: AppSettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, AppSettings::default());
+    }
+
+    #[test]
+    fn allow_file_deletion_defaults_on_and_false_round_trips() {
+        assert!(AppSettings::default().allow_file_deletion);
+        let off: AppSettings = serde_json::from_str(r#"{"allow_file_deletion":false}"#).unwrap();
+        assert!(!off.allow_file_deletion);
+        let text = serde_json::to_string(&off).unwrap();
+        assert!(
+            !serde_json::from_str::<AppSettings>(&text)
+                .unwrap()
+                .allow_file_deletion
+        );
+        let no_field: AppSettings = serde_json::from_str(r#"{"performance":"high"}"#).unwrap();
+        assert!(no_field.allow_file_deletion);
     }
 
     #[test]

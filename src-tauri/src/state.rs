@@ -404,6 +404,21 @@ mod settings_file_tests {
     }
 
     #[test]
+    fn settings_file_keeps_allow_file_deletion() {
+        let dir = scratch("allow_delete");
+        let file = dir.join("settings.json");
+        let off = AppSettings {
+            allow_file_deletion: false,
+            ..AppSettings::default()
+        };
+        save_settings_to(&file, &off).unwrap();
+        assert!(!try_load_settings_from(&file).unwrap().allow_file_deletion);
+        // An older file without the field loads as on.
+        std::fs::write(&file, br#"{"performance":"low"}"#).unwrap();
+        assert!(try_load_settings_from(&file).unwrap().allow_file_deletion);
+    }
+
+    #[test]
     fn strict_read_distinguishes_missing_unreadable_and_corrupt() {
         let dir = scratch("strict");
         let file = dir.join("settings.json");

@@ -325,6 +325,10 @@ pub fn changed_fields(old: &AppSettings, new: &AppSettings) -> Vec<&'static str>
             old.diagnostic_logging_enabled != new.diagnostic_logging_enabled,
         ),
         (
+            "allow_file_deletion",
+            old.allow_file_deletion != new.allow_file_deletion,
+        ),
+        (
             "custom_excluded_folders",
             old.custom_excluded_folders != new.custom_excluded_folders,
         ),
@@ -335,16 +339,23 @@ pub fn changed_fields(old: &AppSettings, new: &AppSettings) -> Vec<&'static str>
         .collect()
 }
 
-pub fn format_settings_saved(changed: &[&str]) -> String {
+pub fn format_settings_saved(changed: &[&str], delete_allowed: bool) -> String {
+    let delete = if delete_allowed { "on" } else { "off" };
     if changed.is_empty() {
-        "settings saved changed=none".into()
+        format!("settings saved changed=none delete={delete}")
     } else {
-        format!("settings saved changed={}", changed.join(","))
+        format!(
+            "settings saved changed={} delete={delete}",
+            changed.join(",")
+        )
     }
 }
 
 pub fn settings_saved(old: &AppSettings, new: &AppSettings) {
-    tracing::info!("{}", format_settings_saved(&changed_fields(old, new)));
+    tracing::info!(
+        "{}",
+        format_settings_saved(&changed_fields(old, new), new.allow_file_deletion)
+    );
 }
 
 /// A licence step: `what` is a fixed phrase; `result` is `ok`, `cancelled` or an error code.
@@ -355,6 +366,18 @@ pub fn licence_event(what: &str, result: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_saved_line_shows_delete_switch() {
+        assert_eq!(
+            format_settings_saved(&[], true),
+            "settings saved changed=none delete=on"
+        );
+        assert_eq!(
+            format_settings_saved(&["allow_file_deletion"], false),
+            "settings saved changed=allow_file_deletion delete=off"
+        );
+    }
 
     #[test]
     fn scan_start_line_shows_threads_and_priority() {
