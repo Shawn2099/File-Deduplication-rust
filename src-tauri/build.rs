@@ -28,6 +28,12 @@ fn main() {
             "import_activation_response",
             "open_logs_folder",
             "export_diagnostic_logs",
+            "get_delete_status_for",
+            "preview_delete",
+            "start_delete",
+            "delete_status",
+            "cancel_delete",
+            "open_deletion_records",
         ]));
     if let Err(e) = tauri_build::try_build(attrs) {
         panic!("tauri build failed: {e:#}");

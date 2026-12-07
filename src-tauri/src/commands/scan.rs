@@ -62,11 +62,14 @@ pub struct PreviousSlot {
 /// slot shows "running" and has a cancel flag from this moment, so a cancel or an app exit
 /// during preparation is seen. Returns the new scan's generation, its cancel flag and what to
 /// restore if preparation fails.
-fn claim_scan_slot(shared: &Shared) -> IpcResult<(u64, Arc<AtomicBool>, PreviousSlot)> {
+pub(crate) fn claim_scan_slot(shared: &Shared) -> IpcResult<(u64, Arc<AtomicBool>, PreviousSlot)> {
     let deadline = Instant::now() + Duration::from_secs(15);
     loop {
         {
             let mut slot = shared.lock();
+            if slot.delete_running {
+                return Err(ErrorCode::Busy.into());
+            }
             if slot.status.state != "running" {
                 let previous = PreviousSlot {
                     status: slot.status.clone(),

@@ -42,6 +42,8 @@ pub fn run_with_services(services: AppServices) {
         .plugin(tauri_plugin_dialog::init())
         .manage(services)
         .manage(Shared::default())
+        .manage(state::DeleteSlot::default())
+        .manage(state::ProtectionCache::default())
         .manage(commands::report::LastReport::default())
         .setup(|app| {
             let settings = load_settings(app.handle());
@@ -84,6 +86,12 @@ pub fn run_with_services(services: AppServices) {
             commands::licence::import_activation_response,
             commands::diagnostics::open_logs_folder,
             commands::diagnostics::export_diagnostic_logs,
+            commands::delete::get_delete_status_for,
+            commands::delete::preview_delete,
+            commands::delete::start_delete,
+            commands::delete::delete_status,
+            commands::delete::cancel_delete,
+            commands::delete::open_deletion_records,
         ])
         .build(tauri::generate_context!());
     let app = match app {
@@ -101,6 +109,7 @@ pub fn run_with_services(services: AppServices) {
         // here; a scan still running must not leave its marker behind.
         if let tauri::RunEvent::Exit = event {
             state::shutdown_scan(app, state::SHUTDOWN_GRACE);
+            state::shutdown_delete(app, state::SHUTDOWN_GRACE);
         }
     });
 }

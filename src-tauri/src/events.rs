@@ -259,6 +259,29 @@ pub fn cancel_requested() {
     tracing::info!("scan cancel requested");
 }
 
+/// `delete_started files=N mode=recycle`: counts only, never a path.
+pub fn format_delete_started(files: usize, recycle: bool) -> String {
+    format!(
+        "delete_started files={files} mode={}",
+        if recycle { "recycle" } else { "permanent" }
+    )
+}
+
+pub fn delete_started(files: usize, recycle: bool) {
+    tracing::info!("{}", format_delete_started(files, recycle));
+}
+
+pub fn format_delete_finished(s: &crate::state::DeleteStatus) -> String {
+    format!(
+        "delete_finished recycled={} permanent={} skipped={} stopped={} halted={}",
+        s.recycled, s.deleted, s.skipped, s.stopped, s.halted
+    )
+}
+
+pub fn delete_finished(s: &crate::state::DeleteStatus) {
+    tracing::info!("{}", format_delete_finished(s));
+}
+
 pub fn exit_while_scanning() {
     tracing::info!("app exit while a scan is running; stopping the scan");
 }
@@ -376,6 +399,25 @@ mod tests {
         assert_eq!(
             format_settings_saved(&["allow_file_deletion"], false),
             "settings saved changed=allow_file_deletion delete=off"
+        );
+    }
+
+    #[test]
+    fn delete_lines_hold_counts_only() {
+        assert_eq!(
+            format_delete_started(3, true),
+            "delete_started files=3 mode=recycle"
+        );
+        let s = crate::state::DeleteStatus {
+            recycled: 2,
+            deleted: 1,
+            skipped: 4,
+            stopped: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            format_delete_finished(&s),
+            "delete_finished recycled=2 permanent=1 skipped=4 stopped=true halted=false"
         );
     }
 

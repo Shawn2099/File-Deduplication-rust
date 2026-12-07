@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-status"
+description = "Enables the delete_status command without any pre-configured scope."
+commands.allow = ["delete_status"]
+
+[[permission]]
+identifier = "deny-delete-status"
+description = "Denies the delete_status command without any pre-configured scope."
+commands.deny = ["delete_status"]
