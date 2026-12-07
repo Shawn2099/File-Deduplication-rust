@@ -203,6 +203,8 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 ### Phase 8 — Delete selected duplicates (`feat/p8-delete`)
 Plan, decisions, chunks and tests: `docs/plan/DELETE_PLAN.md` (GitHub issue #4). Branches off `feat/p6-hardening` by the user's decision. Decisions are recorded in PRD Addendum section 11.
 
+**Status (2026-12-07):** chunks 1-9 built and reviewed; chunk 10 prep done (version 0.9.3, unconfirmed-delete labels fixed in reports, install guide note). Manual delete tests pending (user, this PC and Server 2016 box); beta 4 MSI not built yet.
+
 ### Then — Release (plan section 9)
 
 **Release checklist (2026-12-07; all phases code-complete):**

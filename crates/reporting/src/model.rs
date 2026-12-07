@@ -117,6 +117,9 @@ pub struct ReportModel<'a> {
     pub deleted_recycled: u64,
     /// Not in the Recycle Bin: permanent deletes, including those Windows made itself.
     pub deleted_permanent: u64,
+    /// Gone from the folder but not found in the Recycle Bin afterwards (not counted as
+    /// permanent).
+    pub deleted_unconfirmed: u64,
     /// The part of `deleted_permanent` that Windows deleted although the Recycle Bin was
     /// asked to keep the file.
     pub deleted_by_windows: u64,
@@ -138,6 +141,8 @@ pub fn group_category(g: &DuplicateGroup) -> Category {
 pub fn deletion_method_label(d: &DeletionRecord) -> &'static str {
     if d.result == "recycled" {
         "Recycle Bin"
+    } else if d.result == "deleted_unconfirmed" {
+        "Recycle Bin (not confirmed)"
     } else {
         "Permanent"
     }
@@ -151,7 +156,7 @@ pub fn deletion_result_label(d: &DeletionRecord) -> &'static str {
         "deleted_permanently_by_windows" => {
             "Deleted permanently by Windows (Recycle Bin did not keep it)"
         }
-        "deleted_unconfirmed" => "Gone, not confirmed in the Recycle Bin",
+        "deleted_unconfirmed" => "Gone — not confirmed in the Recycle Bin; check the Recycle Bin",
         _ => "Deleted",
     }
 }
@@ -431,7 +436,12 @@ impl<'a> ReportModel<'a> {
             deleted_permanent: meta
                 .deletions
                 .iter()
-                .filter(|d| d.result != "recycled")
+                .filter(|d| d.result != "recycled" && d.result != "deleted_unconfirmed")
+                .count() as u64,
+            deleted_unconfirmed: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result == "deleted_unconfirmed")
                 .count() as u64,
             deleted_by_windows: meta
                 .deletions
@@ -450,11 +460,17 @@ impl<'a> ReportModel<'a> {
         if self.deletions.is_empty() {
             return None;
         }
+        let unconfirmed = if self.deleted_unconfirmed > 0 {
+            format!(", not confirmed: {}", indian(self.deleted_unconfirmed))
+        } else {
+            String::new()
+        };
         Some(format!(
-            "Files deleted after the scan: {} (Recycle Bin: {}, permanent: {})",
+            "Files deleted after the scan: {} (Recycle Bin: {}, permanent: {}{})",
             indian(self.deletions.len() as u64),
             indian(self.deleted_recycled),
-            indian(self.deleted_permanent)
+            indian(self.deleted_permanent),
+            unconfirmed
         ))
     }
 

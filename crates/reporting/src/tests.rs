@@ -308,6 +308,30 @@ fn meta_with_deletions() -> ReportMeta {
 }
 
 #[test]
+fn unconfirmed_deletions_are_not_permanent() {
+    let mut meta = meta_with_deletions();
+    meta.deletions.push(domain::DeletionRecord {
+        result: "deleted_unconfirmed".into(),
+        method: "recycle".into(),
+        ..dels().remove(0)
+    });
+    let r = sample();
+    let m = ReportModel::build(&r, &meta, Clock::UTC);
+    assert_eq!(m.deleted_permanent, 2);
+    assert_eq!(m.deleted_unconfirmed, 1);
+    assert_eq!(
+        m.deleted_line().unwrap(),
+        "Files deleted after the scan: 5 (Recycle Bin: 2, permanent: 2, not confirmed: 1)"
+    );
+    let d = &meta.deletions[4];
+    assert_eq!(
+        crate::model::deletion_method_label(d),
+        "Recycle Bin (not confirmed)"
+    );
+    assert!(crate::model::deletion_result_label(d).contains("check the Recycle Bin"));
+}
+
+#[test]
 fn deletion_counts_and_summary_line() {
     let r = sample();
     let m = ReportModel::build(&r, &meta_with_deletions(), Clock::UTC);

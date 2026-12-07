@@ -1304,7 +1304,7 @@ impl<'e, 'm, 'a> Layout<'e, 'm, 'a> {
                 "recycled" => "Recycle Bin",
                 "deleted" => "Permanent",
                 "deleted_permanently_by_windows" => "Permanent, by Windows",
-                "deleted_unconfirmed" => "Gone, not confirmed",
+                "deleted_unconfirmed" => "Recycle Bin (not confirmed)",
                 _ => "Deleted",
             };
             let how_lines = self.eng.wrap(how, 9.5, false, how_w);

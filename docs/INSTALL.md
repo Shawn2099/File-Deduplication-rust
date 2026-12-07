@@ -16,6 +16,12 @@
 ## Trial
 The trial allows 2 scans. Each trial scan shows up to 50 duplicate groups. To keep using the app, buy a licence and activate it (Menu → Licence Management → Activate Licence: save the request file, email it to support@innoviztatechnologies.com, then import the reply).
 
+## Deleting duplicate files
+You can delete ticked duplicate copies from the results. At least one copy of each file is always kept.
+- Moving files to the Recycle Bin works as it does in Explorer. If that drive's Recycle Bin is full, Windows removes its oldest items to make room.
+- Every delete run saves a record (a CSV file) in the ClearVault CA data folder: `%LOCALAPPDATA%\com.innovizta.clearvault-ca\deletion-records`.
+- To switch deleting off, go to Settings > Deleting Files and turn off **Allow deleting files**.
+
 ## Updating
 Install the new version over the old one. Settings, saved results and the trial or licence are kept.
 
