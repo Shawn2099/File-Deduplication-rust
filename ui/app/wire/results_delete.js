@@ -34,6 +34,7 @@
   let selBytes = 0;
   let running = false;
   let lastMode = "recycle";
+  let runId = ""; // delete_status keeps the last run, so only a status with this run_id counts
 
   // ---- Footer bar -------------------------------------------------------------------------
 
@@ -315,6 +316,34 @@
       if (fn) fn(b);
     });
   }
+  const MSG_STALE = "These results have changed. Please reload the page and try again.";
+  const BUSY_RETRY_MS = 800;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Calls a delete command; one short retry if "busy" (a run that just finished may not have
+  // released its slot yet).
+  async function callDelete(cmd, args) {
+    try {
+      return await cv.invoke(cmd, args);
+    } catch (e) {
+      if (!e || e.code !== "busy") throw e;
+      await sleep(BUSY_RETRY_MS);
+      return cv.invoke(cmd, args);
+    }
+  }
+  // Shows a failed command. The stale-snapshot error (results changed, or a scan failed or was
+  // cancelled) means: reload the results. Everything else shows the backend's own message.
+  function failModal(e) {
+    if (e && e.code === "invalid_input" && String(e) === MSG_STALE) {
+      const card = showModal({
+        title: "The results have changed", icon: "refresh", danger: true,
+        body: para("Nothing was deleted. These results are out of date, so please reload the results and choose the files again."),
+        buttons: [{ act: "cancel", label: "Close" }, { act: "reload", label: "Reload results", kind: "primary" }],
+        focus: "reload", escape: closeModal,
+      });
+      return wire(card, { cancel: closeModal, reload: () => location.reload() });
+    }
+    errorModal(String(e));
+  }
   const errorModal = (message, title) => {
     const card = showModal({
       title: title || "Nothing was deleted", icon: "error", danger: true,
@@ -360,10 +389,10 @@
     wire(card, { cancel: () => { flowToken++; closeModal(); } });
     let p;
     try {
-      p = await cv.invoke("preview_delete", { fileIds: ids, mode });
+      p = await callDelete("preview_delete", { fileIds: ids, mode });
     } catch (e) {
       if (token !== flowToken) return;
-      return errorModal(String(e));
+      return failModal(e);
     }
     if (token !== flowToken) return;
     popup2(ids, mode, p);
@@ -452,11 +481,13 @@
   }
 
   async function startRun(fileIds, mode, confirmed) {
+    let started;
     try {
-      await cv.invoke("start_delete", { fileIds, mode, confirmedPermanentIds: confirmed });
+      started = await callDelete("start_delete", { fileIds, mode, confirmedPermanentIds: confirmed });
     } catch (e) {
-      return errorModal(String(e));
+      return failModal(e); // record_unavailable / no Recycle Bin session: the backend's message
     }
+    runId = started && started.run_id ? String(started.run_id) : "";
     setRunning(true);
     progress();
   }
@@ -549,6 +580,10 @@
     let st;
     try { st = await cv.invoke("delete_status"); } catch (_) { if (gen === pollGen) pollTimer = setTimeout(() => poll(gen), 500); return; }
     if (gen !== pollGen) return;
+    if (!runId || st.run_id !== runId) { // an older run's status: not ours yet
+      pollTimer = setTimeout(() => poll(gen), POLL_MS);
+      return;
+    }
     if (!st.finished) {
       if (line) line.textContent = `Deleting files… ${n(st.done)} of ${n(st.total)}`;
       if (bar2) bar2.style.width = st.total ? `${Math.min(100, Math.round((st.done / st.total) * 100))}%` : "0%";
@@ -572,16 +607,21 @@
 
   function result(st) {
     const out = st.outcomes || [];
+    const count = (r) => out.filter((o) => o.result === r).length;
     const skipped = out.filter((o) => o.result === "skipped");
     const stoppedBefore = skipped.filter((o) => o.reason === "not_attempted").length;
     const otherSkipped = skipped.length - stoppedBefore;
-    const byWindows = out.filter((o) => o.result === "deleted_permanently_by_windows").length;
+    const byWindows = count("deleted_permanently_by_windows");
+    const unconfirmed = count("deleted_unconfirmed");
+    const byUser = out.length ? count("deleted") : st.deleted;
     const again = out.filter((o) => o.result === "skipped" && (o.try_again || TRY_AGAIN.has(o.reason))).map((o) => o.file_id);
     const refused = out.filter((o) => o.result === "skipped" && BIN_REFUSED.has(o.reason)).map((o) => o.file_id);
 
     const counts = list([
       `Moved to Recycle Bin: ${n(st.recycled)}`,
-      `Deleted permanently: ${n(st.deleted)}`,
+      `Deleted permanently: ${n(byUser)}`,
+      ...(byWindows ? [`Deleted permanently by Windows: ${n(byWindows)}`] : []),
+      ...(unconfirmed ? [`Gone, but not confirmed as deleted: ${n(unconfirmed)}`] : []),
       `Skipped: ${n(otherSkipped)}`,
       `Stopped before: ${n(stoppedBefore)}`,
     ]);
@@ -593,8 +633,9 @@
       notices.push(d);
     };
     if (st.halted) {
-      const c = byWindows || 1;
-      notice(`Windows deleted ${c} ${c === 1 ? "file" : "files"} permanently instead of moving ${c === 1 ? "it" : "them"} to the Recycle Bin. ClearVault CA stopped. The file is listed in the deletion record.`);
+      notice(byWindows || !unconfirmed
+        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. ClearVault CA stopped, and the remaining files were not touched. The file is listed in the deletion record."
+        : "A file disappeared and could not be confirmed as deleted. ClearVault CA stopped, and the remaining files were not touched. It is listed in the deletion record.");
     }
     if (st.record_failed) notice("The deletion record could not be written, so ClearVault CA stopped after that file.");
 
@@ -619,7 +660,9 @@
     if (refused.length) buttons.push({ act: "perm", label: "Delete these permanently…", kind: "dangerOutline" });
     buttons.push({ act: "done", label: "Done", kind: "primary" });
 
-    const title = st.stopped ? "Deleting stopped" : st.halted || st.record_failed ? "Deleting stopped early" : "Deleting finished";
+    const title = st.halted ? "Deleting stopped: Windows deleted a file permanently"
+      : st.record_failed ? "Deleting stopped: the record could not be written"
+      : st.stopped ? "Deleting stopped" : "Deleting finished";
     const card = showModal({
       title, icon: st.halted || st.record_failed ? "warning" : "check_circle", danger: !!(st.halted || st.record_failed), wide: true,
       body: stack(...notices, counts, out.length ? rowsWrap : null, more),
