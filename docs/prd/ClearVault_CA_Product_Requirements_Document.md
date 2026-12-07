@@ -578,6 +578,8 @@ Do not show blank summary cards or an empty results table that could be mistaken
 
 # 9. Reports
 
+*(Superseded by Addendum section 12: `Scan result.xlsx` is written automatically at scan end, Create Report makes `Summary report.pdf` only, and both are saved in a scan folder under `Documents\ClearVault Reports`. The Excel choice and the Save dialog below no longer apply.)*
+
 ## 9.1 Supported formats
 
 ClearVault CA supports:
@@ -699,7 +701,7 @@ An Export Diagnostic Logs action (for example, as a ZIP file) may be considered 
 
 Do not add complex log levels, retention settings or technical diagnostic controls for ordinary users.
 
-Do not describe diagnostics as an audit trail of file deletion or movement. ClearVault CA does not delete or move files. *(Superseded by Addendum section 11: the per-run deletion record is a separate CSV, not a diagnostic log; diagnostic logs still hold no paths.)*
+Do not describe diagnostics as an audit trail of file deletion or movement. ClearVault CA does not delete or move files. *(Superseded by Addendum section 11: the per-run deletion record is a separate CSV, not a diagnostic log; diagnostic logs still hold no paths. Since beta 5 the per-scan `Deletion log.csv` is in the scan's reports folder: Addendum section 12.)*
 
 ## 10.7 Restore Defaults
 

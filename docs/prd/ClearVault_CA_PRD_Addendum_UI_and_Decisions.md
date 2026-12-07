@@ -391,8 +391,43 @@ Cancel has default focus in every pop-up; Escape cancels.
 - Problem files (in use, access denied, read-only in permanent mode, changed, missing, path too long, drive not available) are skipped with a plain reason and listed on the result screen. The app never force-closes programs, schedules delete-on-reboot, retries silently, clears the read-only attribute or elevates.
 - Before each file the app re-checks that it is unchanged since the scan and that another unchanged copy in the same group stays.
 
-## 11.5 Record
+## 11.5 Record *(superseded by section 12)*
 
 - One CSV per run in Local AppData (not in the diagnostic logs, and not in the diagnostic ZIP).
 - PDF and Excel reports gain a section "Files deleted after the scan". The wording is "supports", never "certifies".
 - No file paths in the diagnostic logs.
+
+---
+
+# 12. Reports and deletion log per scan (beta 5, version 0.9.4)
+
+Full plan: `docs/plan/REPORTS_PLAN.md`. This section replaces section 11.5 and the Excel/PDF report choice in the PRD. The wording is "supports", never "certifies".
+
+## 12.1 Reports folder and files
+
+- **Folder.** One folder per scan: `<parent>\Scan YYYY-MM-DD HHMM`, named from the scan finish time (local, 24-hour). If the name is taken, ` (2)`, ` (3)` and so on are added; nothing is overwritten. The default parent is `Documents\ClearVault Reports`; it can be changed in Settings. The app checks the folder can be written to, warns once if it is inside OneDrive, and asks for another folder if it cannot be written.
+- **Change folder.** [Change...] always stores `<picked folder>\ClearVault Reports` and shows that full path, so picking `D:\Clients` or a drive root never removes the user's data from scans.
+- **Not scanned.** The reports parent folder is excluded from scans, like ClearVault's own data folder. It is not shown in Settings > Excluded folders. Copied scan folders therefore never appear as duplicates.
+- **`Scan result.xlsx`.** Written automatically once, when a scan finishes successfully. It shows the scan as it was: every duplicate group and file, plus the scan facts on an About sheet. It is never rewritten, except to re-create it when it is missing. It is read-only recommended, sheet-protected with no password (AutoFilter allowed) and has the read-only attribute. Rows past 1,000,000 continue on extra sheets. On the trial, the 50-group limit is stated inside. Strings are written as text. If writing fails, the scan still completes and the app says once where and why.
+- **`Deletion log.csv`.** In the scan folder. Created at the first delete batch from that scan's results and appended with each batch. Columns: local date and time; file path; size; hash; method (Recycle Bin or permanent); result (including skipped and failed, with the reason); kept copy; Windows user; PC; run id. UTF-8 with BOM, formula-neutralised. It replaces the per-run CSVs in `%LOCALAPPDATA%\com.innovizta.clearvault-ca\deletion-records`. The Settings button "Open Deletion Records Folder" is now "Open Reports Folder".
+- **`Summary report.pdf`.** Made only when the user clicks Create Report; about 2 pages. It holds the scan facts, the totals found at scan, deletion counts from this scan, the names of the xlsx and CSV, the xlsx SHA-256 with a `Get-FileHash` check command, the CSV row count, "Keep the original; work on a copy.", "ClearVault keeps deletion records only until the next scan. Keep this folder if you need them." and the trial note. It has no long path lists. It is saved into the scan folder with no Save dialog, and then the folder opens.
+- **Create Report again.** Saves `Summary report (2).pdf`, then `(3)` and so on. Create Report waits until the CSV is complete: if the CSV is locked it refuses with "Close Deletion log.csv; it will be updated afterwards." It also refuses while the xlsx is still being written.
+- **Excel export is removed.** Create Report makes the PDF only. The PDF/Excel menu and the "long PDF" warning are gone.
+- **Delete result screen.** Has an "Open folder" button that opens the scan folder.
+
+## 12.2 Storage
+
+- The scan's original totals are kept: deleting files no longer overwrites them. The xlsx and the PDF always show the totals at scan time.
+- Deleted files are moved, not erased, in the database (`file_removed`, `grp_removed`), so the scan-time result can be rebuilt. The Results pages read the same tables as before.
+- The master deletion log is kept only in the app database, for the current scan only. Every batch writes the database first, then the CSV. If the CSV is locked or missing, ClearVault retries or rebuilds it from the database and says: "Close Deletion log.csv; it will be updated afterwards." When the next scan starts, before the database is cleared, ClearVault makes sure the CSV is complete.
+- **Scans from before 0.9.4.** Rows removed before 0.9.4 are gone from the database. The original extra copies and bytes are rebuilt exactly; the group count and the deleted files' rows cannot be. The PDF and the About sheet say: "Scan made with an earlier version; files deleted before 0.9.4 are not listed." Such a scan has no folder; one is created from the scan time the first time it is needed. Old CSVs in `deletion-records` are left in place and never deleted.
+- Only one scan is held in the app. Older scans exist only as their `Scan ...` folders on disk. ClearVault does not list, read or change them.
+
+## 12.3 Scan folder missing or unreachable
+
+Handled whenever the app writes to the scan folder: each delete batch, the check before the next scan, and Create Report.
+
+- **B1. OneDrive online-only placeholder.** The folder exists, so write normally. No message.
+- **B2. Folder deleted, moved or renamed, but its location can be reached.** Re-create the same folder path, rewrite the full `Deletion log.csv` from the database and re-create `Scan result.xlsx` from the stored scan. Show one message: "The report folder was missing, so it was created again: <path>."
+- **B3. Location unreachable** (drive unplugged, network down, OneDrive signed out, no permission). Before a new scan clears the database, ask once: "The deletion log for your previous scan can't be saved to <path>. Choose another folder to save it, or start the new scan without saving it." Buttons: [Choose folder] / [Start scan without saving]. During a delete batch, B3 keeps the rows in the database and shows "Deletion log.csv couldn't be updated; it will be saved later." It never blocks or fails the delete.
+- **Start scan without saving.** The log is lost (the firm's decision). One line goes to the diagnostic log, with counts only: `deletion_log_discarded rows=N`.

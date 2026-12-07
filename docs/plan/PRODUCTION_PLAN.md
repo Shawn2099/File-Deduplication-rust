@@ -205,6 +205,11 @@ Plan, decisions, chunks and tests: `docs/plan/DELETE_PLAN.md` (GitHub issue #4).
 
 **Status (2026-12-07):** chunks 1-9 built and reviewed; chunk 10 prep done (version 0.9.3, unconfirmed-delete labels fixed in reports, install guide note). Manual delete tests pending (user, this PC and Server 2016 box); beta 4 MSI not built yet.
 
+### Phase 9 — Reports and deletion log per scan (`feat/p9-reports`)
+Plan, decisions and chunks: `docs/plan/REPORTS_PLAN.md`. Branches off `feat/p8-delete` by the user's decision. Decisions are recorded in PRD Addendum section 12.
+
+**Status (2026-12-08):** chunks 1-7 built (version 0.9.4, beta 5); end-to-end checklist on this PC and the Server 2016 box pending; not pushed.
+
 ### Then — Release (plan section 9)
 
 **Release checklist (2026-12-07; all phases code-complete):**

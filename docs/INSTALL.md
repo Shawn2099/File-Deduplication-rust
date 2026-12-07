@@ -19,7 +19,10 @@ The trial allows 2 scans. Each trial scan shows up to 50 duplicate groups. To ke
 ## Deleting duplicate files
 You can delete ticked duplicate copies from the results. At least one copy of each file is always kept.
 - Moving files to the Recycle Bin works as it does in Explorer. If that drive's Recycle Bin is full, Windows removes its oldest items to make room.
-- Every delete run saves a record (a CSV file) in the ClearVault CA data folder: `%LOCALAPPDATA%\com.innovizta.clearvault-ca\deletion-records`.
+- Each scan has its own folder, `Documents\ClearVault Reports\Scan <date> <time>`. It holds `Scan result.xlsx` (written when the scan finishes), `Deletion log.csv` (after you delete) and `Summary report.pdf` (when you click Create Report). You can change the parent folder in Settings.
+- Keep the scan folder if you need the records: ClearVault keeps deletion records only until the next scan.
+- Folders from older versions in `%LOCALAPPDATA%\com.innovizta.clearvault-ca\deletion-records` are left as they were.
+- If Documents is inside OneDrive, ClearVault warns you once. Files marked online-only still work, but keep the folder on this PC if you want it always available.
 - To switch deleting off, go to Settings > Deleting Files and turn off **Allow deleting files**.
 
 ## Updating
