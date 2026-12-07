@@ -165,6 +165,16 @@ Exit: totals match across screen, Excel and PDF; scripts render correctly; 200,0
 - Tests: scripted progress sequences (out of order, shrinking, zero totals) give monotonic output; 5,000-file corpus shows real percentages; manual: 10 scans with no backward movement.
 - **Added 2026-12-06 (user saw the moving placeholder bar on a 22-lakh-file C: scan):** rough "About N min left" on steps 3–4 only, after ≥15 s in the step and ≥5 % progress, smoothed, hidden when unreliable, always worded "About". Started early, in parallel with Phase 2 wrap-up. Manual pass also checks: menu lock (2.K) and browser-key blocking (2.L) still hold on the new progress page.
 
+**Status (2026-12-07): code done.** Covers the five fixed steps, the never-backwards bar, the menu lock, "About N min left" on steps 3–4 only, the clean start page (commit 4e4c1fa), and the 5,000-file progress test (c060399). Manual checks still to do:
+
+- Manual checks (user, next build):
+  - 10 scans with no backward movement.
+  - Time left shown only on steps 3–4.
+  - Step 5 visible.
+  - Menu lock (2.K).
+  - Browser-key blocking (2.L).
+  - Alt+F4 retest (2.O).
+
 ### Phase 6 — Crash hardening and performance (`feat/p6-hardening`)
 
 | WP | Owns | Work |
