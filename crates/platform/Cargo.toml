@@ -23,3 +23,6 @@ windows = { version = "0.101", features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[lints]
+workspace = true

@@ -13,3 +13,6 @@ ed25519-dalek = { version = "3", features = ["rand_core"] }
 hex = "0.4"
 getrandom = { version = "0.4", features = ["sys_rng"] }
 serde_json.workspace = true
+
+[lints]
+workspace = true
