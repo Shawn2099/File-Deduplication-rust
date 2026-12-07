@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-licence-info"
+description = "Enables the get_licence_info command without any pre-configured scope."
+commands.allow = ["get_licence_info"]
+
+[[permission]]
+identifier = "deny-get-licence-info"
+description = "Denies the get_licence_info command without any pre-configured scope."
+commands.deny = ["get_licence_info"]

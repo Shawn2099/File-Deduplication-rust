@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-protection-switch"
+description = "Enables the set_protection_switch command without any pre-configured scope."
+commands.allow = ["set_protection_switch"]
+
+[[permission]]
+identifier = "deny-set-protection-switch"
+description = "Denies the set_protection_switch command without any pre-configured scope."
+commands.deny = ["set_protection_switch"]

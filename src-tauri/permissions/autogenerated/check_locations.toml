@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-locations"
+description = "Enables the check_locations command without any pre-configured scope."
+commands.allow = ["check_locations"]
+
+[[permission]]
+identifier = "deny-check-locations"
+description = "Denies the check_locations command without any pre-configured scope."
+commands.deny = ["check_locations"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-activation-response"
+description = "Enables the import_activation_response command without any pre-configured scope."
+commands.allow = ["import_activation_response"]
+
+[[permission]]
+identifier = "deny-import-activation-response"
+description = "Denies the import_activation_response command without any pre-configured scope."
+commands.deny = ["import_activation_response"]
