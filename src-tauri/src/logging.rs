@@ -58,7 +58,12 @@ impl Write for Sink {
                 *guard = open(&self.0.dir);
             }
             if let Some(f) = guard.as_mut() {
-                let text = redact(&String::from_utf8_lossy(buf));
+                // Keep the timestamp (first token) as is: it would look like a file name.
+                let raw = String::from_utf8_lossy(buf);
+                let text = match raw.split_once(' ') {
+                    Some((stamp, rest)) => format!("{stamp} {}", redact(rest)),
+                    None => redact(&raw),
+                };
                 // Logging must never fail the caller.
                 let _ = f.write_all(text.as_bytes());
             }
@@ -87,10 +92,35 @@ fn subscriber(sink: Sink) -> impl tracing::Subscriber + Send + Sync {
         .finish()
 }
 
+/// Deletes `clearvault.*.log` files older than `KEEP_DAYS` days; errors are ignored.
+fn prune_old(dir: &std::path::Path) {
+    let limit = std::time::Duration::from_secs(KEEP_DAYS as u64 * 86_400);
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        if !(name.starts_with("clearvault.") && name.ends_with(".log")) {
+            continue;
+        }
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > limit);
+        if old {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// Sets the switch and installs the global subscriber. Safe to call once at start-up.
 pub fn init(enabled: bool) {
     set_enabled(enabled);
     if let Some(dir) = logs_dir() {
+        prune_old(&dir);
         let _ = tracing::subscriber::set_global_default(subscriber(Sink::new(dir, &ENABLED)));
     }
 }
@@ -142,6 +172,7 @@ mod tests {
         assert_eq!(files.len(), 1);
         let text = std::fs::read_to_string(&files[0]).unwrap();
         assert!(text.contains("scan finished") && text.contains("<path>"), "{text}");
+        assert!(text.starts_with("20"), "{text}");
         assert!(!text.contains(":\\") && !text.contains("secret.pdf"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }

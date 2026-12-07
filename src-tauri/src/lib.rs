@@ -42,9 +42,11 @@ pub fn run_with_services(services: AppServices) {
         .manage(Shared::default())
         .manage(commands::report::LastReport::default())
         .setup(|app| {
-            logging::init(load_settings(app.handle()).diagnostic_logging_enabled);
+            let settings = load_settings(app.handle());
+            logging::init(settings.diagnostic_logging_enabled);
+            state::log_startup_warnings();
             // Thread pool size is fixed for the process; a changed setting applies on next start.
-            core_engine::apply_performance(load_settings(app.handle()).performance);
+            core_engine::apply_performance(settings.performance);
             state::detect_interrupted_previous(app.handle());
             store::init(app.handle())?;
             fit_small_screen(app.handle());

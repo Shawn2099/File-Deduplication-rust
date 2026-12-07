@@ -335,7 +335,7 @@ fn resolve_with(
 
     for raw in paths {
         let typed = normalize_path(raw)
-            .ok_or_else(|| RootsError::Unresolved(format!("not an absolute path: {raw:?}")))?;
+            .ok_or_else(|| RootsError::Unresolved("a selected location is not an absolute path".into()))?;
         let Some(key) = path_key(&typed) else {
             continue;
         };

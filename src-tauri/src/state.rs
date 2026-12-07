@@ -93,14 +93,35 @@ pub fn take_settings_recovered() -> bool {
 /// `load_settings_from`).
 pub fn load_settings(app: &AppHandle) -> AppSettings {
     match settings_file(app) {
-        Ok(file) => {
-            let (settings, recovered) = load_settings_from(&file);
-            if recovered {
-                SETTINGS_RECOVERED.store(true, Ordering::SeqCst);
+        Ok(file) => match try_load_settings_from(&file) {
+            Ok(settings) => settings,
+            Err(e) => {
+                let note = match e {
+                    SettingsError::Corrupt => {
+                        SETTINGS_RECOVERED.store(true, Ordering::SeqCst);
+                        "settings were corrupt and have been set aside; defaults used"
+                    }
+                    SettingsError::Unreadable(_) => "settings could not be read; defaults used",
+                };
+                STARTUP_WARNINGS
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .push(note);
+                AppSettings::default()
             }
-            settings
-        }
+        },
         Err(_) => AppSettings::default(),
+    }
+}
+
+/// Warnings found while loading settings before logging was set up.
+static STARTUP_WARNINGS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+/// Logs (and clears) the warnings collected by `load_settings`; call after `logging::init`.
+pub fn log_startup_warnings() {
+    let notes = std::mem::take(&mut *STARTUP_WARNINGS.lock().unwrap_or_else(|p| p.into_inner()));
+    for n in notes {
+        tracing::warn!("{n}");
     }
 }
 

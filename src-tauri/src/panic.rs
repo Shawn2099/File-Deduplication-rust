@@ -12,7 +12,8 @@ const IDENTIFIER: &str = "com.innovizta.clearvault-ca";
 /// Replaces anything path-like with `<path>`: drive paths and UNC paths (to the next quote or
 /// the end of the text, since file names may hold spaces) and any word with `/` or `\`.
 pub fn redact(s: &str) -> String {
-    let chars: Vec<char> = s.chars().collect();
+    let hidden = hide_quoted(s);
+    let chars: Vec<char> = hidden.chars().collect();
     let mut out = String::new();
     let mut i = 0;
     while i < chars.len() {
@@ -26,7 +27,10 @@ pub fn redact(s: &str) -> String {
             && matches!(after, Some('\\') | Some('/'));
         let unc = c == '\\' && next == Some('\\');
         if drive || unc {
-            while i < chars.len() && !matches!(chars[i], '"' | '\'' | '`' | '\n') {
+            // Stop at the matching closing quote when the path follows a quote character,
+            // else only at a double quote or newline (names may hold ' and spaces).
+            let quote = (i > 0 && matches!(chars[i - 1], '"' | '\'' | '`')).then(|| chars[i - 1]);
+            while i < chars.len() && chars[i] != '\n' && chars[i] != quote.unwrap_or('"') {
                 i += 1;
             }
             out.push_str("<path>");
@@ -46,6 +50,31 @@ pub fn redact(s: &str) -> String {
             }
         }
     }
+    out
+}
+
+/// Replaces double-quoted text holding a space, slash, backslash or dot with `"<redacted>"`.
+fn hide_quoted(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(open) = rest.find('"') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('"') else {
+            out.push_str(&rest[open..]);
+            return out;
+        };
+        let inner = &after[..close];
+        if inner.contains(|c: char| c.is_whitespace() || matches!(c, '/' | '\\' | '.')) {
+            out.push_str("\"<redacted>\"");
+        } else {
+            out.push('"');
+            out.push_str(inner);
+            out.push('"');
+        }
+        rest = &after[close + 1..];
+    }
+    out.push_str(rest);
     out
 }
 
@@ -225,10 +254,23 @@ mod tests {
     #[test]
     fn redact_hides_slash_free_file_names() {
         let r = redact("cannot open secret.pdf, \"Report Q1.xlsx\" and a.tar.gz (x.DOCX) v1.2.3 done.");
-        for bad in ["secret", "xlsx", "tar", "DOCX"] {
+        for bad in ["secret", "xlsx", "tar", "DOCX", "Report", "Q1"] {
             assert!(!r.contains(bad), "{r}");
         }
         assert!(r.contains("v1.2.3") && r.contains("cannot open") && r.ends_with("done."), "{r}");
+    }
+
+    #[test]
+    fn redact_handles_apostrophes_and_quotes() {
+        let r = redact(r"bad C:\Data\O'Brien contract final, next");
+        assert!(!r.contains("Brien") && !r.contains("contract") && !r.contains("final"), "{r}");
+        let r = redact(r"open 'C:\Data\a b' failed");
+        assert!(!r.contains("a b") && r.ends_with("' failed"), "{r}");
+        let r = redact("name \"Report Q1.xlsx\" and \"a/b\" and \"x.y\" kept \"ok\"");
+        for bad in ["Report", "Q1", "xlsx", "a/b", "x.y"] {
+            assert!(!r.contains(bad), "{r}");
+        }
+        assert!(r.contains("\"ok\"") && r.contains("kept"), "{r}");
     }
 
     #[test]
