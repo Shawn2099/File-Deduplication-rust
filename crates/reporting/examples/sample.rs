@@ -1,5 +1,6 @@
 //! Writes sample reports (PDF and XLSX, licensed and trial) from synthetic data.
 //! Usage: cargo run --release -p reporting --example sample -- <output dir>
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test/dev code only
 
 use domain::{
     DuplicateFile, DuplicateGroup, ReportFormat, ReportMeta, ScanResult, SkippedLocation,
