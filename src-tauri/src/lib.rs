@@ -82,7 +82,7 @@ pub fn run_with_services(services: AppServices) {
         Err(_) => {
             platform::fatal::show(
                 "ClearVault CA",
-                "ClearVault CA could not start. Please restart your computer and try again.                  If the problem continues, reinstall the app or contact support.",
+                "ClearVault CA could not start. Please restart your computer and try again. If the problem continues, reinstall the app or contact support.",
             );
             std::process::exit(1);
         }
