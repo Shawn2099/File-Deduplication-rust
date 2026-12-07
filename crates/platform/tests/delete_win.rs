@@ -2,9 +2,10 @@
 //! run with `cargo test --release -p platform -- --ignored delete`.
 //!
 //! Only temp files created by the test itself, in the OS temp folder, are touched. A file the
-//! test puts in the Recycle Bin is taken out again silently by restoring it with the shell's
-//! own "undelete" verb (which also removes the bin's metadata file) and then deleting the
-//! restored copy. Nothing inside `$Recycle.Bin` is ever deleted directly, and no dialog opens.
+//! test puts in the Recycle Bin is removed again without any shell verb (no dialog): the one
+//! `$I` file in the user's own bin folder whose content names exactly the test file's full
+//! path is found, then its `$R` content file and the `$I` file itself are deleted
+//! (cleanup note in `research_notes/.../experiments.md`). Nothing else in the bin is touched.
 #![cfg(windows)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -35,33 +36,93 @@ fn make(tag: &str) -> PathBuf {
     p
 }
 
-/// Restores `original` from the Recycle Bin (silent shell "undelete") and deletes the restored
-/// copy. Returns whether the file was found in the bin and cleaned up.
+/// The current user's SID, from `whoami /user /fo csv /nh` (`"domain\user","S-1-5-..."`).
+fn user_sid() -> String {
+    let out = Command::new("whoami")
+        .args(["/user", "/fo", "csv", "/nh"])
+        .output()
+        .expect("run whoami");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let sid = text
+        .trim()
+        .rsplit(',')
+        .next()
+        .unwrap()
+        .trim_matches('"')
+        .to_string();
+    assert!(sid.starts_with("S-1-"), "unexpected whoami output");
+    sid
+}
+
+/// Original path stored in a `$I` file (version 1: name at byte 24, version 2: length at
+/// byte 24, name at byte 28), as UTF-16 without the terminator.
+fn original_path_in_i_file(bytes: &[u8]) -> Option<String> {
+    let version = u64::from_le_bytes(bytes.get(..8)?.try_into().ok()?);
+    let name = match version {
+        1 => bytes.get(24..)?,
+        2 => bytes.get(28..)?,
+        _ => return None,
+    };
+    let units: Vec<u16> = name
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .take_while(|&u| u != 0)
+        .collect();
+    Some(String::from_utf16_lossy(&units))
+}
+
+/// Removes the one bin entry whose `$I` file names exactly `original`: its `$R` content file,
+/// then the `$I` file. No shell verb (no dialog can open), and nothing whose `$I` does not
+/// name our uniquely named test file is touched. Returns whether exactly one entry was found
+/// and removed.
 fn remove_from_bin(original: &std::path::Path) -> bool {
-    let name = original.file_stem().unwrap().to_string_lossy().into_owned();
-    let script = format!(
-        "$sh = New-Object -ComObject Shell.Application; \
-         $items = @($sh.NameSpace(10).Items() | Where-Object {{ $_.Name -like '*{name}*' }}); \
-         foreach ($i in $items) {{ $i.InvokeVerb('undelete') }}; \
-         if ($items.Count -gt 0) {{ 'found' }}"
-    );
+    // Long-name form of the folder (the bin stores the full long path), without `\\?\`.
+    let parent = fs::canonicalize(original.parent().unwrap()).unwrap();
+    let parent = parent.to_string_lossy();
+    let parent = parent.strip_prefix(r"\\?\").unwrap_or(&parent);
+    let want = format!(
+        r"{parent}\{}",
+        original.file_name().unwrap().to_string_lossy()
+    )
+    .to_lowercase();
+    let drive = &want[..2]; // "c:"
+    let dir = PathBuf::from(format!(r"{drive}\$Recycle.Bin\{}", user_sid()));
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
-        let out = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-            .output()
-            .expect("run powershell");
-        if String::from_utf8_lossy(&out.stdout).contains("found") {
-            // Wait for the restored file, then delete it.
-            while Instant::now() < deadline {
-                if original.exists() {
-                    assert_eq!(delete_permanently(original), PermanentOutcome::Deleted);
-                    return true;
-                }
-                std::thread::sleep(Duration::from_millis(200));
+        let matches: Vec<PathBuf> = fs::read_dir(&dir)
+            .map(|rd| {
+                rd.filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| {
+                        p.file_name()
+                            .is_some_and(|n| n.to_string_lossy().starts_with("$I"))
+                    })
+                    .filter(|p| {
+                        fs::read(p)
+                            .ok()
+                            .and_then(|b| original_path_in_i_file(&b))
+                            .is_some_and(|s| s.to_lowercase() == want)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        match matches.as_slice() {
+            [] => std::thread::sleep(Duration::from_millis(300)), // the bin can lag
+            [i_file] => {
+                let name = i_file.file_name().unwrap().to_string_lossy().into_owned();
+                let r_file = dir.join(format!("$R{}", &name[2..]));
+                assert!(
+                    r_file.is_file(),
+                    "content file for the test entry is missing"
+                );
+                // Test cleanup only: these two files are our own test file's bin entry.
+                fs::remove_file(&r_file).expect("remove $R");
+                fs::remove_file(i_file).expect("remove $I");
+                return true;
             }
+            _ => panic!("more than one bin entry names the test file"),
         }
-        std::thread::sleep(Duration::from_millis(500)); // bin listing can lag
     }
     false
 }
@@ -165,11 +226,8 @@ fn delete_identity_hard_link_equal_copy_different_attributes_only() {
     );
     assert!(!ia.is_reparse_point && !ia.is_link && !ia.is_read_only);
 
-    // Regression check (chunk 0.5): the attributes-only handle gives the same id as a normal
-    // read open would. Compare with std's file index of a handle opened for reading.
-    use std::os::windows::fs::MetadataExt;
-    let meta = fs::metadata(&a).unwrap();
-    assert!(meta.file_size() > 0);
+    // Regression check (chunk 0.5): identity works with an attributes-only handle (it never
+    // opens the file for reading) and gives a real, non-zero id.
     assert_ne!(ia.file_id, [0u8; 16]);
 
     // A missing file is NotFound, not a panic or a wrong identity.

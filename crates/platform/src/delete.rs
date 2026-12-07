@@ -31,6 +31,29 @@ fn utf16_len(path: &Path) -> usize {
     path.to_string_lossy().encode_utf16().count()
 }
 
+/// A full path in the normal Win32 form: `C:\...` or `\\server\share\...`. Relative,
+/// drive-relative (`C:x`), rooted-without-drive, verbatim (`\\?\`) and device (`\\.\`) paths
+/// are refused.
+pub fn normal_absolute(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    if !path.is_absolute() {
+        return false;
+    }
+    matches!(
+        path.components().next(),
+        Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::UNC(..))
+    )
+}
+
+/// Whether `root` (from `GetVolumePathNameW`) is a bare drive root such as `C:\`. A volume
+/// mounted in a folder (`C:\mnt\vol\`) is not: the drive helpers only look at the letter, so
+/// they would describe the host drive instead of the mounted volume.
+pub fn is_drive_root(root: &Path) -> bool {
+    let s = root.as_os_str().to_string_lossy();
+    let b = s.as_bytes();
+    b.len() == 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\'
+}
+
 // ---------------------------------------------------------------------------------------
 // Layer 1: the Recycle Bin pre-check (section 3.2). Pure decision, fed by Windows reads.
 // ---------------------------------------------------------------------------------------
@@ -202,6 +225,10 @@ pub fn classify_recycle(o: &RecycleObservation) -> RecycleOutcome {
         }
         return if o.file_gone {
             RecycleOutcome::GoneUnconfirmed
+        } else if o.guard_aborted {
+            // [EXP-S16] E4: after the guard's E_ABORT, PostDeleteItem still fires with
+            // hrDelete 0x80004004. The file is kept: a refusal, not a failure.
+            RecycleOutcome::Refused
         } else {
             RecycleOutcome::Failed { hr }
         };
@@ -339,10 +366,11 @@ mod win {
         Some(w)
     }
 
-    /// Delete and identity calls only accept a full path (drive letter or UNC), so a relative
-    /// path can never be resolved against the process's current folder.
+    /// Delete and identity calls only accept a full path in the normal form (drive letter or
+    /// UNC): a relative path is never resolved against the process's current folder, and
+    /// verbatim or device forms are refused (section 3.3: normal path form only).
     fn usable(path: &Path) -> bool {
-        path.is_absolute() && !path_too_long(path)
+        normal_absolute(path) && !path_too_long(path)
     }
 
     fn win32_code(e: &windows::core::Error) -> u32 {
@@ -499,6 +527,11 @@ mod win {
             });
         }
         let root = volume_root(path)?;
+        // A volume mounted in a folder: drive type and size would come from the host drive
+        // letter, so it cannot be checked (fail closed).
+        if !is_drive_root(&root) {
+            return None;
+        }
         let drive = drive_kind(&root);
         if drive != DriveKind::Fixed {
             return Some(BinFacts {
@@ -773,7 +806,7 @@ mod win {
                 code: ERROR_FILENAME_EXCED_RANGE,
             };
         }
-        if !path.is_absolute() {
+        if !normal_absolute(path) {
             return PermanentOutcome::Failed {
                 code: ERROR_INVALID_PARAMETER,
             };
@@ -954,6 +987,25 @@ mod tests {
         assert!(path_too_long(&long));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn normal_form_and_drive_root_rules() {
+        assert!(normal_absolute(Path::new(r"C:\a\b.txt")));
+        assert!(normal_absolute(Path::new(r"\\server\share\b.txt")));
+        assert!(!normal_absolute(Path::new("relative.txt")));
+        assert!(!normal_absolute(Path::new(r"C:b.txt")));
+        assert!(!normal_absolute(Path::new(r"\b.txt")));
+        assert!(!normal_absolute(Path::new(r"\\?\C:\a\b.txt")));
+        assert!(!normal_absolute(Path::new(r"\\?\UNC\server\share\b.txt")));
+        assert!(!normal_absolute(Path::new(r"\\.\C:\a\b.txt")));
+        assert!(is_drive_root(Path::new(r"C:\")));
+        assert!(is_drive_root(Path::new(r"d:\")));
+        assert!(!is_drive_root(Path::new(r"C:\mnt\vol\")));
+        assert!(!is_drive_root(Path::new(r"\\?\Volume{0000}\")));
+        assert!(!is_drive_root(Path::new("D:")));
+        assert!(!is_drive_root(Path::new(r"\\server\share\")));
+    }
+
     fn obs() -> RecycleObservation {
         RecycleObservation {
             guard_aborted: false,
@@ -993,6 +1045,15 @@ mod tests {
             perform_hr: Some(HR_ABORT),
             any_aborted: true,
             ..obs()
+        };
+        assert_eq!(classify_recycle(&o), Refused);
+        // Guard aborted and PostDeleteItem still fired with E_ABORT ([EXP-S16] E4): refused.
+        let o = RecycleObservation {
+            guard_aborted: true,
+            post: Some((HR_ABORT, false)),
+            perform_hr: Some(HR_ABORT),
+            any_aborted: false,
+            file_gone: false,
         };
         assert_eq!(classify_recycle(&o), Refused);
         // Locked file: hrDelete 0x80270027, file kept.
