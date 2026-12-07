@@ -6,6 +6,7 @@ pub mod drives;
 pub mod elevation;
 pub mod fatal;
 pub mod known_folders;
+pub mod os;
 pub mod paths;
 pub mod power;
 pub mod priority;

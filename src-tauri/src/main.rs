@@ -34,6 +34,13 @@ fn helper_exit_code(args: &[std::ffi::OsString]) -> Option<u32> {
 
 fn main() {
     panic::install();
+    if !platform::os::is_supported(platform::os::build_number()) {
+        platform::fatal::show(
+            "ClearVault CA",
+            "ClearVault CA needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.",
+        );
+        std::process::exit(1);
+    }
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     if let Some(code) = helper_exit_code(&args) {
         std::process::exit(code as i32);
