@@ -189,13 +189,13 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 - Tests: keygen-cli → app round trip; tampered signature; wrong machine; bad key format/check digit; clock rollback; corrupt licence; trial counting; exactly 50 groups A–Z stored. Manual: PRD 15.2 offline items on a clean VM; upgrade keeps the trial count.
 
 ### Then — Release (plan section 9)
-Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts and the LGPL-2.1 arrangement (legal review); real About details; no placeholders; ProgramData ACL on the installed build.
+Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts (LGPL-2.1 and MPL-2.0) and where to get the `rawler` and `symphonia` source; LGPL-2.1 legal review required for V1 (decided 2026-12-07); real About details; no placeholders; ProgramData ACL on the installed build.
 
 **Installer (2026-12-06):** WiX MSI bundles the WebView2 offline installer (`webviewInstallMode: offlineInstaller`), run only when WebView2 is missing; works without internet (+~130 MB). The Visual C++ runtime is linked statically and the UCRT is part of Windows 10/Server 2016+, so WebView2 is the only prerequisite. To do: stop cleanly with a clear message on Windows older than 10 / Server 2016; bundle `THIRD_PARTY_NOTICES.md` and show it from About (today About shows only the czkawka MIT text); add vendored tailwind.js (MIT) and Material Symbols (Apache-2.0) to the notices generator; regenerate notices after the last dependency change.
 
 **Clean-PC test machine:** Windows Server 2016 trial box (SSH `innoviztawinserver2016`, 1024×768 screen, no WebView2, UAC on). Install like a normal user, check WebView2 install, ProgramData folder and permissions, trial, scan, uninstall. Admin-approval test needs a second admin account (the built-in Administrator never sees UAC prompts).
 
-**Last step before release: trim czkawka_core (user decision 2026-12-06, only after the base app is finished and tested).** Private copy in our repo as `crates/czkawka_core` from 12.0.2 (not a GitHub fork: forks of public repos cannot be made private); keep LICENSE_MIT and an origin note. Keep only the duplicate tool and the shared code it uses; remove the other 12 tools and their libraries, which removes `rawler` (LGPL-2.1, the relinking obligation) and `symphonia` (MPL-2.0). Proof: old and new engines give identical results on the same folders, safety tests and upstream duplicate tests pass. Tauri's own MPL crates (cssparser, selectors, …) remain and only need notices. Cost: upstream fixes copied by hand (check czkawka release notes before each of our releases).
+**Later app version, not V1: trim czkawka_core (user decision 2026-12-07; V1 ships the full czkawka_core 12.0.2 with `rawler` and `symphonia`; trim only after the base app is finished and tested).** Private copy in our repo as `crates/czkawka_core` from 12.0.2 (not a GitHub fork: forks of public repos cannot be made private); keep LICENSE_MIT and an origin note. Keep only the duplicate tool and the shared code it uses; remove the other 12 tools and their libraries, which removes `rawler` (LGPL-2.1, the relinking obligation) and `symphonia` (MPL-2.0). Proof: old and new engines give identical results on the same folders, safety tests and upstream duplicate tests pass. Tauri's own MPL crates (cssparser, selectors, …) remain and only need notices. Cost: upstream fixes copied by hand (check czkawka release notes before each of our releases).
 
 ## 3. Crates
 
@@ -231,7 +231,7 @@ Run a licence check (`cargo deny check licenses`) after each addition.
 - Production key pair (client runs `keygen-cli`; we embed the public key only).
 - Decided 2026-12-06: organisation name from the licence only (no field); missing or tampered trial/licence data → trial treated as used (fail closed); logging off → crash notes only, no paths. Still to confirm: PRD Addendum 3 launch behaviour final.
 - Test kit: clean Windows 10 VM, Windows 11 PC, USB stick, network share, real OneDrive account.
-- Legal review of the LGPL-2.1 obligation.
+- Legal review of the LGPL-2.1 obligation (required for V1, decided 2026-12-07).
 
 ## 6. Disk strategy (C: about 7 GB free)
 - Delete `target\debug`; keep only `target\release`.
