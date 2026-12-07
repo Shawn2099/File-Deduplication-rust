@@ -30,3 +30,7 @@ storage = { path = "crates/storage" }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
