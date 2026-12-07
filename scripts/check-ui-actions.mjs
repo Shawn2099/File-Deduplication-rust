@@ -48,6 +48,13 @@ for (const f of jsFiles) {
 const allJs = jsFiles.map(read).join("\n");
 for (const f of jsFiles) for (const v of handlerValues(read(f))) for (const n of names(v)) { handlers++; allNames.add(n); if (n !== "close" && !defines(allJs, n)) problems.push(`${f}: template handler ${n} is not defined in any ui/app script`); }
 
+// Actions passed at runtime: errorCard(..., "x()") calls and default parameter strings like action = "x()".
+const runtimeActions = (src) => [
+  ...[...src.matchAll(/errorCard\([^()]*?,\s*"([^"]*)"\s*\)/g)].map((m) => m[1]),
+  ...[...src.matchAll(/action\s*=\s*"([^"]*)"/g)].map((m) => m[1]),
+];
+for (const f of jsFiles) for (const v of runtimeActions(read(f))) for (const n of names(v)) { handlers++; allNames.add(n); if (n !== "close" && !defines(allJs, n)) problems.push(`${f}: runtime action ${n} is not defined in any ui/app script`); }
+
 for (const f of htmlFiles) {
   const html = read(f);
   if (/\son(click|change|input|dblclick|contextmenu|keydown|keyup|submit|load|error|focus|blur|mouse[a-z]*)=/.test(html)) problems.push(`${f}: leftover on*= attribute`);
