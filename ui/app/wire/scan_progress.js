@@ -1,7 +1,6 @@
 // Scanning: poll the real scan, cancel, close-during-scan, then go to results.
 (function () {
   if (!cv.inTauri) return;
-  clearInterval(simTimer); // stop the mockup's fake progress
 
   const $ = (id) => document.getElementById(id);
   const fmtTime = (ms) => {

@@ -265,11 +265,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <div class="flex flex-col gap-gutter-md">
               <div class="flex items-baseline justify-between gap-gutter-md">
                 <span id="scan-step" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Step 1 of 5 · Finding files</span>
-                <span id="scan-percent" class="font-display text-display-lg text-light-primary tabular-nums" data-design-text-token="display-lg">64%</span>
+                <span id="scan-percent" class="font-display text-display-lg text-light-primary tabular-nums hidden" data-design-text-token="display-lg"></span>
               </div>
 
-              <div id="scan-bar-track" class="w-full h-5 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Progress of the current step">
-                <div id="scan-bar" class="h-full bg-light-primary rounded-full transition-all duration-surface-enter" style="width: 64%;"></div>
+              <div id="scan-bar-track" class="w-full h-5 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Progress of the current step">
+                <div id="scan-bar" class="h-full bg-light-primary rounded-full transition-all duration-surface-enter progress-indeterminate"></div>
               </div>
             </div>
 
@@ -280,20 +280,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </div>
               <div class="flex flex-col gap-0.5">
                 <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Current stage</span>
-                <span id="scan-stage" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Comparing file contents...</span>
+                <span id="scan-stage" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Finding files in the selected locations…</span>
               </div>
             </div>
 
             <!-- C. Stage-Appropriate Files Processed & D. Elapsed Time -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
               <div id="stage-files-card" class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
-                <span id="stage-files-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Files compared in this stage</span>
-                <span id="stage-files-count" class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">24,810 of 38,600 files</span>
+                <span id="stage-files-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Files found</span>
+                <span id="stage-files-count" class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">0 files</span>
               </div>
 
               <div class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
                 <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Elapsed time</span>
-                <span id="elapsed-time" class="font-display text-2xl font-bold text-light-on-surface tabular-nums">01:39</span>
+                <span id="elapsed-time" class="font-display text-2xl font-bold text-light-on-surface tabular-nums">00:00</span>
                 <span id="eta-text" class="hidden font-body text-body-sm text-light-on-surface-variant"></span>
               </div>
             </div>
@@ -381,40 +381,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     function closeCloseScanDialog() {
       document.getElementById('close-scan-dialog').classList.add('hidden');
     }
-
-    let elapsedSeconds = 99;
-    let simPercent = 64;
-    const elapsedEl = document.getElementById('elapsed-time');
-    const simTimer = setInterval(() => {
-      elapsedSeconds++;
-      const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
-      const secs = String(elapsedSeconds % 60).padStart(2, '0');
-      elapsedEl.textContent = `${mins}:${secs}`;
-
-      if (simPercent < 100) {
-        simPercent = Math.min(100, simPercent + 6);
-        const processed = Math.round((simPercent / 100) * 18420);
-        updateScanProgress({
-          percent: simPercent,
-          stage: simPercent < 100 ? 'Comparing file contents' : 'Scan complete — opening results...',
-          stageLabel: 'Files compared',
-          processed,
-          total: 18420
-        });
-        if (simPercent === 100) {
-          clearInterval(simTimer);
-          const footer = document.querySelector('footer .max-w-\\[960px\\]');
-          if (footer && !document.getElementById('view-results-btn')) {
-            const btn = document.createElement('a');
-            btn.id = 'view-results-btn';
-            btn.href = 'scan_results.html';
-            btn.className = 'h-11 inline-flex items-center justify-center gap-1.5 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg';
-            btn.innerHTML = '<span>View Results</span><span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>';
-            footer.appendChild(btn);
-          }
-        }
-      }
-    }, 1000);
 
     function updateScanProgress({ percent, stage, stageLabel, processed, total }) {
       const percentEl = document.getElementById('scan-percent');
