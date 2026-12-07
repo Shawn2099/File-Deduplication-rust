@@ -557,7 +557,7 @@
         cloudOk = true;
       }
       await cv.saveReportFolder(found.path, cloudOk);
-      try { await cv.invoke("retry_scan_report"); } catch (e) { showToast(String(e)); }
+      try { await cv.invoke("retry_scan_report"); } catch (e) { showToast(String(e)); return false; }
       return true;
     }
   }
@@ -603,9 +603,20 @@
   async function reportChecks(summary) {
     const key = `cv-report-checks:${summary.scanned_at_utc}`;
     if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, "1");
+    // The workbook is written after the results show, so a problem can be reported a while
+    // after this page opens: wait (bounded) until the workbook is there or a problem is known.
     let problem = null;
-    try { problem = (await cv.invoke("scan_status")).report_problem; } catch (_) { /* no message */ }
+    for (let i = 0; i < 60; i++) {
+      try { problem = (await cv.invoke("scan_status")).report_problem; } catch (_) { /* no message */ }
+      if (problem) break;
+      try {
+        const st = await cv.invoke("get_report_state");
+        if (!st.has_scan || st.xlsx_present) break;
+      } catch (_) { break; }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
     if (problem) {
       const c = await cv.dialog({
         title: "Reports not saved",
