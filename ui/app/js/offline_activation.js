@@ -28,6 +28,11 @@
       document.getElementById('offline-modal-backdrop').classList.add('hidden');
     }
 
+    function closeOfflineModalAndFocusResponse() {
+      closeOfflineModal();
+      document.getElementById('response-code').focus();
+    }
+
     function showOfflineModal(bodyHtml, footerHtml) {
       document.getElementById('offline-modal-body').innerHTML = bodyHtml;
       document.getElementById('offline-modal-footer').innerHTML = footerHtml;
@@ -43,8 +48,8 @@
             <p class="font-body text-body-md text-light-on-surface-variant">Your activation request has been generated. Send this request code or exported file to the ClearVault team to receive your activation response.</p>
           </div>
         </div>`,
-        `<button type="button" onclick="closeOfflineModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Done</button>
-         <button type="button" onclick="copyRequestCode(); closeOfflineModal();" class="h-10 inline-flex items-center gap-1.5 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm"><span class="material-symbols-outlined text-[16px]">content_copy</span><span>Copy Code</span></button>`
+        `<button type="button" data-on-click="closeOfflineModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Done</button>
+         <button type="button" data-on-click="copyRequestCode(); closeOfflineModal();" class="h-10 inline-flex items-center gap-1.5 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm"><span class="material-symbols-outlined text-[16px]">content_copy</span><span>Copy Code</span></button>`
       );
     }
 
@@ -89,8 +94,8 @@
               <p class="font-body text-body-md text-light-on-surface-variant">The activation response code could not be verified. Please check the code supplied by the ClearVault team.</p>
             </div>
           </div>`,
-          `<button type="button" onclick="closeOfflineModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
-           <button type="button" onclick="closeOfflineModal(); document.getElementById('response-code').focus();" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>`
+          `<button type="button" data-on-click="closeOfflineModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
+           <button type="button" data-on-click="closeOfflineModalAndFocusResponse()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>`
         );
         return;
       }

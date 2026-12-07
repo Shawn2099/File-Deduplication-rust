@@ -23,7 +23,7 @@
 
         <div class="flex items-center gap-gutter-sm">
           <div class="relative">
-            <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
               <span data-design-text-token="label-sm">Menu</span>
             </button>
@@ -50,7 +50,7 @@
                 <span data-design-text-token="body-sm">About ClearVault</span>
               </a>
               <div class="my-1 border-t border-light-outline-variant"></div>
-              <button type="button" onclick="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
                 <span data-design-text-token="body-sm">Exit</span>
               </button>
@@ -127,7 +127,7 @@
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Skip Windows System Folders</span>
                     <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Protects core Windows operating system files from being scanned.</span>
                   </div>
-                  <button id="toggle-system" type="button" role="switch" aria-checked="true" aria-label="Skip Windows System Folders" onclick="handleProtectedToggle(&#39;toggle-system&#39;, &#39;Windows System Folders&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <button id="toggle-system" type="button" role="switch" aria-checked="true" aria-label="Skip Windows System Folders" data-on-click="handleProtectedToggle(&#39;toggle-system&#39;, &#39;Windows System Folders&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
                     <span class="pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change"></span>
                   </button>
                 </div>
@@ -138,7 +138,7 @@
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Skip Installed Application Folders</span>
                     <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Skips software installation directories such as Program Files.</span>
                   </div>
-                  <button id="toggle-apps" type="button" role="switch" aria-checked="true" aria-label="Skip Installed Application Folders" onclick="handleProtectedToggle(&#39;toggle-apps&#39;, &#39;Installed Application Folders&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <button id="toggle-apps" type="button" role="switch" aria-checked="true" aria-label="Skip Installed Application Folders" data-on-click="handleProtectedToggle(&#39;toggle-apps&#39;, &#39;Installed Application Folders&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
                     <span class="pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change"></span>
                   </button>
                 </div>
@@ -149,7 +149,7 @@
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Skip Recycle Bin</span>
                     <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Excludes previously deleted items waiting in the Windows Recycle Bin.</span>
                   </div>
-                  <button id="toggle-recycle" type="button" role="switch" aria-checked="true" aria-label="Skip Recycle Bin" onclick="toggleSimpleSwitch(&#39;toggle-recycle&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <button id="toggle-recycle" type="button" role="switch" aria-checked="true" aria-label="Skip Recycle Bin" data-on-click="toggleSimpleSwitch(&#39;toggle-recycle&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
                     <span class="pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change"></span>
                   </button>
                 </div>
@@ -160,7 +160,7 @@
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Skip OneDrive and other cloud folders</span>
                     <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Turn off to include your OneDrive Desktop and Documents. Files stored only online may be downloaded during the scan.</span>
                   </div>
-                  <button id="toggle-cloud" type="button" role="switch" aria-checked="true" aria-label="Skip OneDrive and other cloud folders" onclick="toggleSimpleSwitch(&#39;toggle-cloud&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <button id="toggle-cloud" type="button" role="switch" aria-checked="true" aria-label="Skip OneDrive and other cloud folders" data-on-click="toggleSimpleSwitch(&#39;toggle-cloud&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
                     <span class="pointer-events-none inline-block h-6 w-6 translate-x-5 rounded-full bg-light-on-primary shadow transition-transform duration-state-change"></span>
                   </button>
                 </div>
@@ -168,7 +168,7 @@
 
               <!-- View Default Exclusions Expandable Section -->
               <div class="border border-light-outline-variant rounded-md bg-light-surface-container-low">
-                <button type="button" onclick="toggleDefaultExclusions()" aria-expanded="false" id="default-exclusions-btn" class="w-full px-gutter-md py-3 flex items-center justify-between text-left font-label text-label-sm text-light-primary hover:bg-light-surface-container transition-colors duration-state-change">
+                <button type="button" data-on-click="toggleDefaultExclusions()" aria-expanded="false" id="default-exclusions-btn" class="w-full px-gutter-md py-3 flex items-center justify-between text-left font-label text-label-sm text-light-primary hover:bg-light-surface-container transition-colors duration-state-change">
                   <span data-design-text-token="label-sm">View Default Exclusions (Built-in Protected Folders)</span>
                   <span id="default-exclusions-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">expand_more</span>
                 </button>
@@ -194,7 +194,7 @@
                       Folders added here will be skipped during every scan.
                     </p>
                   </div>
-                  <button type="button" onclick="addExcludedFolder()" class="h-10 inline-flex items-center gap-1.5 px-gutter-md rounded bg-light-surface border border-light-outline-variant text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
+                  <button type="button" data-on-click="addExcludedFolder()" class="h-10 inline-flex items-center gap-1.5 px-gutter-md rounded bg-light-surface border border-light-outline-variant text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">create_new_folder</span>
                     <span data-design-text-token="label-sm">Add Folder</span>
                   </button>
@@ -216,7 +216,7 @@
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md" role="radiogroup" aria-label="Scan Performance">
-                <button type="button" role="radio" aria-checked="false" data-perf="low" onclick="selectPerformance(&#39;low&#39;)" class="perf-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-1.5 transition-colors duration-state-change">
+                <button type="button" role="radio" aria-checked="false" data-perf="low" data-on-click="selectPerformance(&#39;low&#39;)" class="perf-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-1.5 transition-colors duration-state-change">
                   <div class="flex items-center justify-between">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Low</span>
                     <span class="perf-radio w-5 h-5 rounded-full border-2 border-light-outline flex items-center justify-center"></span>
@@ -226,7 +226,7 @@
                   </p>
                 </button>
 
-                <button type="button" role="radio" aria-checked="true" data-perf="balanced" onclick="selectPerformance(&#39;balanced&#39;)" class="perf-card text-left p-gutter-md rounded-md border-2 border-light-primary bg-light-surface-variant/40 flex flex-col gap-1.5 transition-colors duration-state-change">
+                <button type="button" role="radio" aria-checked="true" data-perf="balanced" data-on-click="selectPerformance(&#39;balanced&#39;)" class="perf-card text-left p-gutter-md rounded-md border-2 border-light-primary bg-light-surface-variant/40 flex flex-col gap-1.5 transition-colors duration-state-change">
                   <div class="flex items-start justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                       <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Balanced</span>
@@ -241,7 +241,7 @@
                   </p>
                 </button>
 
-                <button type="button" role="radio" aria-checked="false" data-perf="high" onclick="selectPerformance(&#39;high&#39;)" class="perf-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-1.5 transition-colors duration-state-change">
+                <button type="button" role="radio" aria-checked="false" data-perf="high" data-on-click="selectPerformance(&#39;high&#39;)" class="perf-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-1.5 transition-colors duration-state-change">
                   <div class="flex items-center justify-between">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">High</span>
                     <span class="perf-radio w-5 h-5 rounded-full border-2 border-light-outline flex items-center justify-center"></span>
@@ -309,7 +309,7 @@
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md" role="radiogroup" aria-label="Theme">
                 <!-- Light Theme Card with Visual Preview -->
-                <button type="button" role="radio" aria-checked="true" data-theme="light" onclick="selectTheme(&#39;light&#39;)" class="theme-card text-left p-gutter-md rounded-md border-2 border-light-primary bg-light-surface-variant/40 flex flex-col gap-gutter-sm transition-colors duration-state-change">
+                <button type="button" role="radio" aria-checked="true" data-theme="light" data-on-click="selectTheme(&#39;light&#39;)" class="theme-card text-left p-gutter-md rounded-md border-2 border-light-primary bg-light-surface-variant/40 flex flex-col gap-gutter-sm transition-colors duration-state-change">
                   <div class="w-full h-20 rounded border border-light-outline-variant bg-light-surface p-2 flex flex-col gap-1.5 overflow-hidden" aria-hidden="true">
                     <div class="h-2.5 w-full rounded-sm bg-light-surface-container flex items-center gap-1 px-1">
                       <span class="w-1.5 h-1.5 rounded-full bg-light-primary"></span>
@@ -332,7 +332,7 @@
                 </button>
 
                 <!-- Dark Theme Card with Visual Preview -->
-                <button type="button" role="radio" aria-checked="false" data-theme="dark" onclick="selectTheme(&#39;dark&#39;)" class="theme-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-gutter-sm transition-colors duration-state-change">
+                <button type="button" role="radio" aria-checked="false" data-theme="dark" data-on-click="selectTheme(&#39;dark&#39;)" class="theme-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-gutter-sm transition-colors duration-state-change">
                   <div class="w-full h-20 rounded border border-dark-outline-variant bg-dark-surface p-2 flex flex-col gap-1.5 overflow-hidden" aria-hidden="true">
                     <div class="h-2.5 w-full rounded-sm bg-dark-surface-container-high flex items-center gap-1 px-1">
                       <span class="w-1.5 h-1.5 rounded-full bg-dark-primary"></span>
@@ -353,7 +353,7 @@
                 </button>
 
                 <!-- System Default Card with Split Visual Preview -->
-                <button type="button" role="radio" aria-checked="false" data-theme="system" onclick="selectTheme(&#39;system&#39;)" class="theme-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-gutter-sm transition-colors duration-state-change">
+                <button type="button" role="radio" aria-checked="false" data-theme="system" data-on-click="selectTheme(&#39;system&#39;)" class="theme-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-gutter-sm transition-colors duration-state-change">
                   <div class="w-full h-20 rounded border border-light-outline-variant flex overflow-hidden" aria-hidden="true">
                     <div class="w-1/2 bg-light-surface p-2 flex flex-col gap-1.5 border-r border-light-outline-variant">
                       <div class="h-2.5 w-full rounded-sm bg-light-surface-container"></div>
@@ -394,7 +394,7 @@
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Enable Diagnostic Logging</span>
                     <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Records detailed activity to help support troubleshoot scan issues.</span>
                   </div>
-                  <button id="toggle-diagnostics" type="button" role="switch" aria-checked="false" aria-label="Enable Diagnostic Logging" onclick="toggleSimpleSwitch(&#39;toggle-diagnostics&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-outline-variant transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                  <button id="toggle-diagnostics" type="button" role="switch" aria-checked="false" aria-label="Enable Diagnostic Logging" data-on-click="toggleSimpleSwitch(&#39;toggle-diagnostics&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-outline-variant transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
                     <span class="pointer-events-none inline-block h-6 w-6 translate-x-0 rounded-full bg-light-surface shadow transition-transform duration-state-change"></span>
                   </button>
                 </div>
@@ -405,12 +405,12 @@
                     <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Open the folder where logs are saved, or export a ZIP file for support.</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-gutter-sm">
-                    <button type="button" onclick="showToast(&#39;Opened logs folder in Windows Explorer&#39;)" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                    <button type="button" data-on-click="showToast(&#39;Opened logs folder in Windows Explorer&#39;)" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
                       <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
                       <span data-design-text-token="label-sm">Open Logs Folder</span>
                     </button>
 
-                    <button type="button" onclick="showToast(&#39;Diagnostic logs exported to ZIP for support&#39;)" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
+                    <button type="button" data-on-click="showToast(&#39;Diagnostic logs exported to ZIP for support&#39;)" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
                       <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_zip</span>
                       <span data-design-text-token="label-sm">Export Diagnostic Logs</span>
                     </button>
@@ -426,7 +426,7 @@
       <!-- Fixed Bottom Actions -->
       <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md relative z-20">
         <div class="max-w-[1080px] w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
-          <button type="button" onclick="openRestoreDialog()" class="h-11 inline-flex items-center justify-center px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change">
+          <button type="button" data-on-click="openRestoreDialog()" class="h-11 inline-flex items-center justify-center px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change">
             <span data-design-text-token="body-md">Restore Defaults</span>
           </button>
 
@@ -435,7 +435,7 @@
               <span data-design-text-token="body-md">Cancel</span>
             </a>
 
-            <button type="button" onclick="saveSettings()" class="h-11 inline-flex items-center justify-center px-gutter-xl rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
+            <button type="button" data-on-click="saveSettings()" class="h-11 inline-flex items-center justify-center px-gutter-xl rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
               <span data-design-text-token="label-lg">Save Changes</span>
             </button>
           </div>
@@ -458,10 +458,10 @@
         </p>
       </div>
       <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-        <button type="button" onclick="cancelProtectedDisable()" class="h-11 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+        <button type="button" data-on-click="cancelProtectedDisable()" class="h-11 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Keep Protection On</span>
         </button>
-        <button type="button" onclick="confirmProtectedDisable()" class="h-11 px-gutter-lg rounded bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 font-label text-label-lg transition-colors duration-state-change">
+        <button type="button" data-on-click="confirmProtectedDisable()" class="h-11 px-gutter-lg rounded bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Authorise &amp; Disable</span>
         </button>
       </div>
@@ -478,10 +478,10 @@
         </p>
       </div>
       <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-        <button type="button" onclick="closeRestoreDialog()" class="h-11 px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change">
+        <button type="button" data-on-click="closeRestoreDialog()" class="h-11 px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Cancel</span>
         </button>
-        <button type="button" onclick="confirmRestoreDefaults()" class="h-11 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+        <button type="button" data-on-click="confirmRestoreDefaults()" class="h-11 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Restore Defaults</span>
         </button>
       </div>

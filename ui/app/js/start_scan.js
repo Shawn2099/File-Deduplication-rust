@@ -95,7 +95,7 @@
         </div>
         <div class="flex items-center gap-gutter-sm shrink-0">
           <span class="overlap-badge hidden px-2.5 py-0.5 rounded bg-light-surface-variant text-light-primary font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Covered by drive</span>
-          <button type="button" onclick="removeCustomFolder(this)" aria-label="Remove ${folder.name}" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error-container hover:text-light-error transition-colors duration-state-change">
+          <button type="button" data-on-click="removeCustomFolder(this)" aria-label="Remove ${folder.name}" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error-container hover:text-light-error transition-colors duration-state-change">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </div>

@@ -30,7 +30,7 @@
           </div>
           <button
             type="button"
-            onclick="removeExcludedFolder(${index})"
+            data-on-click="removeExcludedFolder(${index})"
             class="px-2.5 py-1 rounded text-red-700 hover:bg-red-50 font-label text-label-sm shrink-0 transition-colors duration-state-change"
           >
             Remove

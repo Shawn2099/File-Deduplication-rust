@@ -92,10 +92,10 @@
           <h2 class="font-headline text-headline-md text-light-on-surface">Search Returned No Results</h2>
           <p class="font-body text-body-md text-light-on-surface-variant">No matching files found. Try changing your search or filters.</p>
         </div>
-        <button type="button" onclick="resetFilters()" class="h-10 px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">Clear Filters</button>`)}
+        <button type="button" data-on-click="resetFilters()" class="h-10 px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">Clear Filters</button>`)}
     </div>`;
 
-  const errorCard = (msg) => `
+  const errorCard = (msg, action = "retryResults()") => `
     <div class="p-gutter-xl flex justify-center">
       <div class="w-full max-w-[560px] bg-light-surface border border-red-200 rounded-md p-gutter-lg flex items-start gap-gutter-md">
         <div class="w-10 h-10 rounded-full bg-red-50 border border-red-200 text-red-700 flex items-center justify-center shrink-0">
@@ -104,7 +104,7 @@
         <div class="flex-1 flex flex-col gap-gutter-sm">
           <h2 class="font-headline text-title-md text-light-on-surface">Could not load results</h2>
           <p class="font-body text-body-md text-light-on-surface-variant">${esc(msg)}</p>
-          <div class="pt-1"><button type="button" onclick="retryResults()" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button></div>
+          <div class="pt-1"><button type="button" data-on-click="${action}" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button></div>
         </div>
       </div>
     </div>`;
@@ -327,7 +327,7 @@
       </div>` : "";
     return `
       <div>
-        <button type="button" onclick="toggleGroup('${esc(g.id)}')" aria-expanded="${g.expanded}"
+        <button type="button" data-on-click="toggleGroup('${esc(g.id)}')" aria-expanded="${g.expanded}"
           class="w-full px-gutter-lg py-3.5 bg-light-surface-container hover:bg-light-surface-variant flex flex-wrap items-center justify-between gap-gutter-md text-left transition-colors duration-state-change">
           <div class="flex items-center gap-gutter-sm min-w-0">
             <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant shrink-0" aria-hidden="true">${g.expanded ? "expand_more" : "chevron_right"}</span>
@@ -364,8 +364,8 @@
 
   // The mockup wires these inline; replace with our own listeners.
   [searchEl, typeEl, locEl, modifiedEl, sortEl].forEach((el) => {
-    el.removeAttribute("oninput");
-    el.removeAttribute("onchange");
+    el.removeAttribute("data-on-input");
+    el.removeAttribute("data-on-change");
   });
   searchEl.addEventListener("input", () => {
     clearTimeout(debounce);
@@ -374,6 +374,7 @@
   searchEl.addEventListener("keydown", (e) => { if (e.key === "Enter") queryNow(); });
   [typeEl, locEl, modifiedEl, sortEl].forEach((el) => el.addEventListener("change", queryNow));
   window.applyFilters = queryNow;
+  window.reloadPage = () => location.reload();
 
   // Clear Filters resets search and filters and goes to page 1. The sort order stays (Addendum 2.3).
   window.resetFilters = function () {
@@ -385,8 +386,8 @@
   };
 
   const scrollTop = () => document.querySelector("main").scrollTo({ top: 0 });
-  prevBtn.removeAttribute("onclick");
-  nextBtn.removeAttribute("onclick");
+  prevBtn.removeAttribute("data-on-click");
+  nextBtn.removeAttribute("data-on-click");
   // The page number only moves once the new page has loaded; on failure it goes back so
   // Retry (and the page counter) still refer to the page the user was on.
   async function goToPage(target) {
@@ -609,7 +610,7 @@
     try {
       summary = await cv.invoke("get_result_summary", { source });
     } catch (e) {
-      return showState(errorCard(String(e)).replace('onclick="retryResults()"', 'onclick="location.reload()"'), false);
+      return showState(errorCard(String(e), "reloadPage()"), false);
     }
     if (!summary) return showState(noPreviousCard(), false);
     if (!summary.groups) return showState(noDuplicatesCard(summary), isHistory);

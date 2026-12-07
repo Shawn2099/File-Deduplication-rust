@@ -143,9 +143,9 @@
                   role="button"
                   tabindex="0"
                   title="Double-click to open this file in Windows Explorer"
-                  onclick="selectPathRow('${rowKey}')"
-                  ondblclick="locateInExplorer('${escapedPath}')"
-                  oncontextmenu="openPathContextMenu(event, '${escapedPath}')"
+                  data-on-click="selectPathRow('${rowKey}')"
+                  data-on-dblclick="locateInExplorer('${escapedPath}')"
+                  data-on-contextmenu="openPathContextMenu(event, '${escapedPath}')"
                   class="group pl-12 pr-gutter-lg py-3 flex items-start gap-gutter-sm cursor-pointer select-text transition-colors duration-state-change ${rowBg}"
                 >
                   <span class="material-symbols-outlined text-[18px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">folder</span>
@@ -160,7 +160,7 @@
           <div>
             <button
               type="button"
-              onclick="toggleGroup('${group.id}')"
+              data-on-click="toggleGroup('${group.id}')"
               aria-expanded="${group.expanded}"
               class="w-full px-gutter-lg py-3.5 bg-light-surface-container hover:bg-light-surface-variant flex flex-wrap items-center justify-between gap-gutter-md text-left transition-colors duration-state-change"
             >

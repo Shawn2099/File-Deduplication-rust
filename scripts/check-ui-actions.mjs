@@ -33,7 +33,8 @@ function names(text) {
   return out;
 }
 const decode = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-const handlerValues = (src) => [...src.matchAll(/\sdata-on-(?:click|change|input|dblclick|contextmenu)=(?:"([^"]*)"|'([^']*)')/g)].map((m) => decode(m[1] ?? m[2]));
+const isPlaceholder = (v) => /^\$\{[^}]*\}$/.test(v); // whole value filled in by a template string (checked where it is passed)
+const handlerValues = (src) => [...src.matchAll(/\sdata-on-(?:click|change|input|dblclick|contextmenu)=(?:"([^"]*)"|'([^']*)')/g)].map((m) => decode(m[1] ?? m[2])).filter((v) => !isPlaceholder(v));
 const defines = (src, n) => {
   const e = n.replace(/\$/g, "\\$");
   return new RegExp(String.raw`(?:function\s+${e}\s*\(|window\.${e}\s*=(?!=)|(?:^|[\s;])${e}\s*=\s*(?:function|\(|async|[A-Za-z_$]))`, "m").test(src);

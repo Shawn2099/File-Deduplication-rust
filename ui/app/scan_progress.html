@@ -23,7 +23,7 @@
 
         <div class="flex items-center gap-gutter-sm">
           <div class="relative">
-            <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
               <span data-design-text-token="label-sm">Menu</span>
             </button>
@@ -50,7 +50,7 @@
                 <span data-design-text-token="body-sm">About ClearVault</span>
               </a>
               <div class="my-1 border-t border-light-outline-variant"></div>
-              <button type="button" onclick="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
                 <span data-design-text-token="body-sm">Exit</span>
               </button>
@@ -64,7 +64,7 @@
             <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
             </button>
-            <button type="button" onclick="openCloseScanDialog()" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+            <button type="button" data-on-click="openCloseScanDialog()" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
             </button>
           </div>
@@ -149,7 +149,7 @@
       <!-- Fixed Bottom Footer with Cancel Scan -->
       <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
         <div class="max-w-[960px] w-full mx-auto flex items-center justify-end gap-gutter-md">
-          <button type="button" onclick="openCancelDialog()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 hover:border-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error transition-colors duration-state-change whitespace-nowrap">
+          <button type="button" data-on-click="openCancelDialog()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 hover:border-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error transition-colors duration-state-change whitespace-nowrap">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
             <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel Scan</span>
           </button>
@@ -169,7 +169,7 @@
         </p>
       </div>
       <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-        <button type="button" onclick="closeCancelDialog()" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+        <button type="button" data-on-click="closeCancelDialog()" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Keep Scanning</span>
         </button>
         <a href="start_scan.html" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-error text-light-on-error hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
@@ -195,7 +195,7 @@
       </div>
       <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
         <a href="start_scan.html" class="h-10 inline-flex items-center px-gutter-md rounded border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-label text-label-sm">Close Application</a>
-        <button type="button" onclick="closeCloseScanDialog()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue Scanning</button>
+        <button type="button" data-on-click="closeCloseScanDialog()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue Scanning</button>
       </div>
     </div>
   </div>

@@ -23,7 +23,7 @@
 
         <div class="flex items-center gap-gutter-sm">
           <div class="relative">
-            <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
               <span data-design-text-token="label-sm">Menu</span>
             </button>
@@ -50,7 +50,7 @@
                 <span data-design-text-token="body-sm">About ClearVault</span>
               </a>
               <div class="my-1 border-t border-light-outline-variant"></div>
-              <button type="button" onclick="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
                 <span data-design-text-token="body-sm">Exit</span>
               </button>
@@ -126,7 +126,7 @@
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-gutter-sm">
-              <button type="button" onclick="showToast(&#39;Contact our sales team at licensing@clearvaultca.in&#39;)" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
+              <button type="button" data-on-click="showToast(&#39;Contact our sales team at licensing@clearvaultca.in&#39;)" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
                 <span data-design-text-token="body-md">Contact Us to Purchase</span>
               </button>

@@ -124,7 +124,7 @@
           <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant shrink-0" aria-hidden="true">folder</span>
           <span class="font-body text-body-md text-light-on-surface break-all">${esc(folder)}</span>
         </div>
-        <button type="button" onclick="removeExcludedFolder(${index})"
+        <button type="button" data-on-click="removeExcludedFolder(${index})"
           class="px-2.5 py-1 rounded text-red-700 hover:bg-red-50 font-label text-label-sm shrink-0 transition-colors duration-state-change">Remove</button>
       </div>`).join("");
   };

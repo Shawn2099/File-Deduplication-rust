@@ -23,7 +23,7 @@
 
         <div class="flex items-center gap-gutter-sm">
           <div class="relative">
-            <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
               <span data-design-text-token="label-sm">Menu</span>
             </button>
@@ -50,7 +50,7 @@
                 <span data-design-text-token="body-sm">About ClearVault</span>
               </a>
               <div class="my-1 border-t border-light-outline-variant"></div>
-              <button type="button" onclick="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
                 <span data-design-text-token="body-sm">Exit</span>
               </button>
@@ -105,7 +105,7 @@
             <section class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
               <div class="flex flex-col gap-1.5">
                 <label for="org-name" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Organisation Name <span class="text-red-700" aria-hidden="true">*</span></label>
-                <input id="org-name" type="text" required oninput="document.getElementById(&#39;online-org-error&#39;).classList.add(&#39;hidden&#39;)" placeholder="Enter your firm or organisation name" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <input id="org-name" type="text" required data-on-input="hideOnlineOrgError()" placeholder="Enter your firm or organisation name" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
                 <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">This name will appear on your PDF and Excel reports after activation.</span>
                 <p id="online-org-error" class="hidden font-body text-body-sm text-red-700" data-design-text-token="body-sm">Please enter your organisation name.</p>
               </div>
@@ -138,7 +138,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-gutter-sm pl-7">
-                  <button type="button" onclick="activateLicence()" class="h-9 px-3 rounded border border-red-200 bg-light-surface text-red-700 hover:bg-red-100 font-label text-label-sm">Retry</button>
+                  <button type="button" data-on-click="activateLicence()" class="h-9 px-3 rounded border border-red-200 bg-light-surface text-red-700 hover:bg-red-100 font-label text-label-sm">Retry</button>
                   <a href="offline_activation.html" class="h-9 inline-flex items-center px-3 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Use Offline Activation</a>
                 </div>
               </div>
@@ -177,7 +177,7 @@
 
           <div class="flex flex-wrap items-center gap-gutter-sm">
 
-            <button type="button" onclick="activateLicence()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-xl rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
+            <button type="button" data-on-click="activateLicence()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-xl rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
               <span data-design-text-token="label-lg">Continue</span>
             </button>
           </div>
@@ -197,7 +197,7 @@
           </div>
           <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
         </div>
-        <button type="button" onclick="closeModal()" aria-label="Close dialog" class="w-7 h-7 rounded-sm flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
+        <button type="button" data-on-click="closeModal()" aria-label="Close dialog" class="w-7 h-7 rounded-sm flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
         </button>
       </div>

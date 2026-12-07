@@ -96,7 +96,7 @@
     if (a === "false") return false;
     if (a === "null") return null;
     if (/^-?\d+(\.\d+)?$/.test(a)) return Number(a);
-    const m = /^(['"])([\s\S]*)$/.exec(a);
+    const m = /^(['"])([\s\S]*)\1$/.exec(a);
     if (m) return m[2].replace(/\\(.)/g, "$1");
     throw new Error("unsupported argument: " + a);
   };
@@ -144,8 +144,8 @@
   const close = byLabel("Close window");
   if (min) min.addEventListener("click", () => win.minimize());
   if (max) max.addEventListener("click", () => win.toggleMaximize());
-  // Pages with their own close handling (e.g. the scan page) set onclick themselves.
-  if (close && !close.hasAttribute("onclick")) close.addEventListener("click", () => cv.invoke("exit_app"));
+  // Pages with their own close handling (e.g. the scan page) set data-on-click themselves.
+  if (close && !close.hasAttribute("data-on-click")) close.addEventListener("click", () => cv.invoke("exit_app"));
 
   // Menu "Exit" uses window.close() in the mockups.
   window.close = () => cv.invoke("exit_app");

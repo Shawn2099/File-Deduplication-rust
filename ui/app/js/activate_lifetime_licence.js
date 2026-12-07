@@ -17,6 +17,15 @@
       document.getElementById('activation-modal-backdrop').classList.add('hidden');
     }
 
+    function closeModalAndFocusKey() {
+      closeModal();
+      document.getElementById('licence-key').focus();
+    }
+
+    function hideOnlineOrgError() {
+      document.getElementById('online-org-error').classList.add('hidden');
+    }
+
     function showModal(bodyHtml, footerHtml) {
       document.getElementById('activation-modal-body').innerHTML = bodyHtml;
       document.getElementById('activation-modal-footer').innerHTML = footerHtml;
@@ -48,8 +57,8 @@
                 <p class="font-body text-body-md text-light-on-surface-variant">The licence key you entered could not be verified. Please check the key and try again.</p>
               </div>
             </div>`,
-            `<button type="button" onclick="closeModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
-             <button type="button" onclick="closeModal(); document.getElementById('licence-key').focus();" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>`
+            `<button type="button" data-on-click="closeModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
+             <button type="button" data-on-click="closeModalAndFocusKey()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>`
           );
         } else if (key.toUpperCase() === 'OFFLINE') {
           showModal(
@@ -60,9 +69,9 @@
                 <p class="font-body text-body-md text-light-on-surface-variant">ClearVault could not connect to the activation server. Check your internet connection and try again, or use offline activation.</p>
               </div>
             </div>`,
-            `<button type="button" onclick="closeModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
+            `<button type="button" data-on-click="closeModal()" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
              <a href="offline_activation.html" class="h-10 inline-flex items-center px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">Offline Activation</a>
-             <button type="button" onclick="closeModal(); activateLicence();" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Retry</button>`
+             <button type="button" data-on-click="closeModal(); activateLicence();" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Retry</button>`
           );
         } else if (key.toUpperCase() === 'USED') {
           showModal(
@@ -73,7 +82,7 @@
                 <p class="font-body text-body-md text-light-on-surface-variant">This licence is already associated with another computer. Please contact the ClearVault team for assistance.</p>
               </div>
             </div>`,
-            `<button type="button" onclick="closeModal()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Contact Support</button>`
+            `<button type="button" data-on-click="closeModal()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Contact Support</button>`
           );
         } else {
           showModal(
