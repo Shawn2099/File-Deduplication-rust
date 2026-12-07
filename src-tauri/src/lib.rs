@@ -3,6 +3,7 @@
 //! The UI is the Stitch HTML in ui/app/; pages call commands with `window.__TAURI__.core.invoke`.
 
 pub mod commands;
+pub mod deletion_record;
 pub mod error;
 pub mod events;
 pub mod logging;

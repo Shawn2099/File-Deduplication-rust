@@ -392,7 +392,7 @@ fn recycle_refusal_is_never_switched_to_permanent() {
 fn permanent_mode_needs_confirmation_and_skips_read_only() {
     let (fs, groups) = one_group();
     let d = go(&[1, 2], Mode::Permanent, &[2], &groups, &none(), &fs);
-    assert_eq!(skipped(&d, 1), Reason::NotAttempted);
+    assert_eq!(skipped(&d, 1), Reason::NotConfirmed);
     assert_eq!(result(&d, 2), FileResult::DeletedPermanently);
     assert_eq!(fs.called("perm"), 1);
 
@@ -607,7 +607,12 @@ fn path_requested_in_another_group_is_never_the_kept_copy() {
             .borrow_mut()
             .insert(PathBuf::from(r"C:\D\X.TXT"), e);
         let groups = if flip { vec![g2, g1] } else { vec![g1, g2] };
-        assert_eq!(validate(&[2, 3], &groups, 10), Ok(()));
+        // validate rejects it up front; preview and run still protect it on their own.
+        assert_eq!(
+            validate(&[2, 3], &groups, 10),
+            Err(RequestError::KeepOneCopy { group: 1 })
+        );
+        assert_eq!(validate(&[3], &groups, 10), Ok(()));
 
         let p = preview(&[2, 3], Mode::Recycle, &groups, &none(), &fs);
         assert_eq!(p.blocked, vec![(2, Reason::NoVerifiedCopyLeft)]);

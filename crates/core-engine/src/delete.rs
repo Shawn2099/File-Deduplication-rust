@@ -76,6 +76,8 @@ pub enum Reason {
     DriveUnavailable,
     ReadOnly,
     NotAttempted,
+    /// Permanent delete without the user's confirmation for this file; nothing was touched.
+    NotConfirmed,
     Failed,
 }
 
@@ -98,6 +100,7 @@ impl Reason {
             Reason::DriveUnavailable => "drive_unavailable",
             Reason::ReadOnly => "read_only",
             Reason::NotAttempted => "not_attempted",
+            Reason::NotConfirmed => "not_confirmed",
             Reason::Failed => "failed",
         }
     }
@@ -121,6 +124,7 @@ impl Reason {
             Reason::DriveUnavailable => "Drive not available",
             Reason::ReadOnly => "File is read-only (permanent delete only)",
             Reason::NotAttempted => "Stopped before this file",
+            Reason::NotConfirmed => "Not confirmed for permanent deletion, so it was kept",
             Reason::Failed => "Could not be deleted",
         }
     }
@@ -158,22 +162,23 @@ pub enum RequestError {
 
 /// Rule 1. Order: too many, unknown ids, keep-one. Duplicate ids count once.
 pub fn validate(req: &[u64], groups: &[GroupCopies], max: usize) -> Result<(), RequestError> {
-    let want: HashSet<u64> = req.iter().copied().collect();
-    if want.len() > max {
+    let want = Request::new(req, groups);
+    if want.ids.len() > max {
         return Err(RequestError::TooMany);
     }
     let known: HashSet<u64> = groups
         .iter()
         .flat_map(|g| g.files.iter().map(|f| f.id))
         .collect();
-    let mut unknown: Vec<u64> = want.difference(&known).copied().collect();
+    let mut unknown: Vec<u64> = want.ids.difference(&known).copied().collect();
     if !unknown.is_empty() {
         unknown.sort_unstable();
         return Err(RequestError::UnknownIds(unknown));
     }
+    // Path-aware: a copy whose path is requested in another group is not a copy that stays.
     for g in groups {
-        if g.files.iter().any(|f| want.contains(&f.id))
-            && g.files.iter().all(|f| want.contains(&f.id))
+        if g.files.iter().any(|f| want.ids.contains(&f.id))
+            && g.files.iter().all(|f| want.covers(f))
         {
             return Err(RequestError::KeepOneCopy { group: g.group_id });
         }
@@ -276,24 +281,31 @@ fn ordered(group: &GroupCopies) -> Vec<&FileRef> {
 /// roots) may be deleted later in the run, so it never counts as the copy that stays.
 struct Request {
     ids: HashSet<u64>,
-    paths: HashSet<String>,
+    /// Ids of every copy (in any group) that is requested by id or whose path is requested.
+    covered: HashSet<u64>,
 }
 
 impl Request {
     fn new(req: &[u64], groups: &[GroupCopies]) -> Self {
         let ids: HashSet<u64> = req.iter().copied().collect();
-        let paths = groups
+        let paths: HashSet<String> = groups
             .iter()
             .flat_map(|g| g.files.iter())
             .filter(|f| ids.contains(&f.id))
             .map(|f| path_key(&f.path))
             .collect();
-        Request { ids, paths }
+        let covered = groups
+            .iter()
+            .flat_map(|g| g.files.iter())
+            .filter(|f| ids.contains(&f.id) || paths.contains(&path_key(&f.path)))
+            .map(|f| f.id)
+            .collect();
+        Request { ids, covered }
     }
 
     /// In the request by id, or by path through another group.
     fn covers(&self, f: &FileRef) -> bool {
-        self.ids.contains(&f.id) || self.paths.contains(&path_key(&f.path))
+        self.covered.contains(&f.id)
     }
 }
 
@@ -541,7 +553,7 @@ pub fn run(
                         Mode::Permanent if confirmed_permanent.contains(&f.id) => {
                             permanent(fs, f, &v.identity)
                         }
-                        Mode::Permanent => (FileResult::Skipped(Reason::NotAttempted), None),
+                        Mode::Permanent => (FileResult::Skipped(Reason::NotConfirmed), None),
                     };
                     outcome.result = result;
                     outcome.os_code = code;
