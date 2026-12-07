@@ -11,6 +11,8 @@
   - `trusted_implementations.md` [IMPL]
   - `experiments.md`, Windows 11 [EXP-W11]
   - `server2016_experiments.md`, Server 2016 over SSH [EXP-S16]
+  - `size_rule_results.md`, chunk 0 test 0.1 on a test VHD on Server 2016 [EXP-0.1]
+  - `chunk0_results.md`, chunk 0 tests 0.2–0.5 [EXP-C0]. Its "0.1 NOT RUN" headline and its "(cap − usage) ÷ 2" proposal are superseded by `size_rule_results.md` and by section 3.2 here.
 - the user's final decisions (section 1)
 - the code on `feat/p6-hardening`
 
@@ -142,23 +144,35 @@ New code locations:
    - Anything else → reason `bin_unknown`.
    - Network shares are always "no bin", even where folder redirection gives them a bin (send2trash #2). This is conservative: the user is asked, never surprised.
 2. **Volume GUID.** Map the root to its volume GUID: `GetVolumePathNameW`, then `GetVolumeNameForVolumeMountPointW`. If that fails (for example on a `subst` drive, **UNVERIFIED**) → reason `bin_unknown`.
-3. **Bin enabled.** Read `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{GUID}`.
-   - `NukeOnDelete` must be 0.
-   - The policy `NoRecycleFiles` must not be 1 in either `HKCU` or `HKLM` `\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer`. The policy location is **UNVERIFIED**: sources disagree [DOC §3]. Reading both is cheap, and layer 2 is the real catch for bin-off.
-   - `NukeOnDelete = 1` → reason `bin_off`.
-   - A missing key or value → reason `bin_unknown`.
-4. **Size.** `MaxCapacity` must be present and greater than 0. The file must pass **size ≤ MaxCapacity × 1,048,576 ÷ 2** (half the cap, treating the value as MB).
-   - Otherwise → reason `too_big`.
-   - A missing, zero or unreadable `MaxCapacity` → reason `bin_unknown`.
-   - The cap is per user and per volume (`HKCU`). It is read fresh per file, because the user can change it at any time.
+3. **Bin enabled.** Read `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{GUID}`. The code must tell "key absent" apart from "value absent".
+   - The policy `NoRecycleFiles` must not be 1 in either `HKCU` or `HKLM` `\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer`. If it is 1 → `bin_off`. The policy location is **UNVERIFIED**: sources disagree [DOC §3]. Reading both is cheap, and layer 2 is the real catch for bin-off.
+   - **Key present:** `NukeOnDelete = 1` → `bin_off`. `NukeOnDelete = 0` → go to step 4a. A missing or unreadable `NukeOnDelete` → `bin_unknown`.
+   - **Key absent** (the drive is `DRIVE_FIXED`, step 1) → go to step 4b. [EXP-0.1]: on a volume with no key, the first recycle succeeded, and Windows created the key itself (MaxCapacity 19 on a 200 MB volume, about 10 %, NukeOnDelete 0). So a missing key means "bin on, default cap", not "bin off". [EXP-C0]: on this PC only C: has a key; the two other fixed volumes have none.
+   - Any other registry error → `bin_unknown`.
+4. **Size.** The cap is per user and per volume (`HKCU`). It is read fresh per file, because the user can change it at any time.
+   - **4a. Key present.** `MaxCapacity` is in **MiB** [EXP-0.1]. The file must pass **size ≤ MaxCapacity × 1,048,576 ÷ 2** (half the cap; use u64 arithmetic).
+     - Over that → `too_big`.
+     - `MaxCapacity = 0` → `bin_off`. [EXP-0.1]: a cap of 0 made Windows drop the recycle flag (dwFlags 0x202), and the guard aborted with the file kept.
+     - A missing or unreadable `MaxCapacity` → `bin_unknown`.
+   - **4b. Key absent.** The file must pass **size ≤ volume total size ÷ 100** (1 %). The total is `lpTotalNumberOfBytes` from `GetDiskFreeSpaceExW(volume root)`.
+     - Over that → `bin_unknown`. The real cap is not known, so "too big" would claim too much.
+     - `GetDiskFreeSpaceExW` fails or returns 0 → `bin_unknown`.
+     - Windows creates the key on the first recycle. Later files in the same run are re-checked against that real key (rule 4a). A file shown as recyclable in pop-up 2 that fails the re-check is skipped `recycle_bin_not_available` and is never switched to permanent (chunk 5 rule 8). This is expected, not a bug.
 
-**Why half the cap.**
-- [EXP-S16] E3: with a 1 MB cap, a 5 MB file passed the flag guard and was **deleted permanently, silently** (`psiNewlyCreated` NULL). Layer 2 cannot catch this, and layer 3 only reports it after the file is gone. So layer 1 is the only prevention for "too big".
-- Windows' exact rule is undocumented. Is it the cap itself, the cap minus what is already in the bin, or rounding? Is the value really MB? The single test fits any unit smaller than 5 MB (**UNVERIFIED**).
-- A 50 % margin covers rounding and unit doubt. It costs nothing in practice, because the caps seen are large:
-  - 13,439 MB on this PC's C:, so files up to about 6.5 GB recycle;
-  - 97,406 MB on the server's C:, so files up to about 47 GB recycle.
-- **Chunk 0 must confirm the rule before chunk 3 is built** (test 0.1). If Windows also counts what is already in the bin, the rule becomes "size ≤ (cap − current bin usage for this volume from `SHQueryRecycleBinW`) ÷ 2". If Windows purges older bin items to make room, that is noted as Windows behaviour and does not change the rule.
+**Why half the cap (evidence-based).**
+- [EXP-S16] E3: with a small cap, an oversize file passed the flag guard and was **deleted permanently, silently** (`psiNewlyCreated` NULL). Layer 2 cannot catch this. Layer 3 only reports it after the file is gone. So layer 1 is the only prevention for "too big".
+- [EXP-0.1], cap 10 MiB, empty bin: 10,485,760 bytes (exactly the cap) was recycled. 10,485,761 bytes (+1 byte) was **deleted permanently, silently**, with guard flag 0x80 still set. 10,000,001 bytes was recycled, so the unit is MiB, not MB. **The true threshold is the cap itself.**
+- Half the cap keeps a 50 % margin. It covers rounding, other Windows versions, and the fact that every probe was n=1 on one 200 MB volume. It costs nothing with real caps:
+  - 13,439 MiB on this PC's C:, so files up to about 6.6 GiB recycle;
+  - 97,406 MiB on the server's C:, so files up to about 47.5 GiB recycle.
+- **"(cap − bin usage)" is rejected.** [EXP-0.1] shows Windows does not subtract usage: with 8 MiB already in a 10 MiB bin, a 9.5 MiB file was recycled. With a nearly full bin, a usage rule would push most files into the permanent group, although Windows would have recycled them. That is less safe for users. It would also need a `SHQueryRecycleBinW` call per file.
+- **Windows purges the oldest bin items to make room** [EXP-0.1]: recycling a file into a bin that is partly full deletes that drive's oldest bin items, oldest first. Explorer's Delete does exactly the same, so this is normal Windows behaviour, not ours. It is **not** added to pop-ups 2a/2b: it applies to every recycle the user already does in Explorer, and a line on every confirm is noise next to the permanent-delete warnings that matter. It goes into `docs/INSTALL.md` (chunk 10).
+
+**Why 1 % of the volume when the key is missing.**
+- Without the rule, every file on a data drive where nobody has deleted anything yet would land in the permanent group. That is safe, but it pushes users toward permanent deletes.
+- Windows' default cap seen was about 10 % of the volume. 1 % is a tenfold margin. On a 1 TB drive it still lets files up to 10 GB recycle.
+- If the bin is in fact off for that drive (for example by policy), layer 2 aborts and the file is kept (`recycle_bin_refused`).
+- If the real default cap is below 1 %, layer 3 sees `psiNewlyCreated` NULL, records the file truthfully, and stops the run. At most one file is affected. The default cap on large volumes is **UNVERIFIED** (chunk 10).
 
 **Layer 2 — `PreDeleteItem` guard.**
 - Return **`E_ABORT`** unless `dwFlags & 0x80` (`TSF_DELETE_RECYCLE_IF_POSSIBLE`, "Recycle on file delete, if possible" [DOC]).
@@ -189,7 +203,7 @@ New code locations:
   - **User decision:** skip with reason `read_only`. The attribute is checked before the call, so the reason is exact. **Do not clear the attribute.** The Server note suggested clearing it; the user overrides that.
   - This applies to **permanent mode only**. Recycling read-only files works on both machines ([EXP-W11] T4, [EXP-S16] E6a).
 - **Locked** (another handle without `FILE_SHARE_DELETE`): returns FALSE, error 32, file intact ([EXP-W11], [EXP-S16] E5b). Reason `in_use`.
-- **Held open with `FILE_SHARE_DELETE` elsewhere:** returns TRUE, and the name disappears at once ([EXP-W11] T3b). Count it as `deleted_permanently`. **UNVERIFIED** with a holder in another process (only an in-process holder was tested); chunk 10 tests it.
+- **Held open with `FILE_SHARE_DELETE` elsewhere:** returns TRUE, and the name disappears at once ([EXP-W11] T3b). Count it as `deleted_permanently`. A holder in **another process** gives the same result: TRUE, name gone at once ([EXP-C0] 0.5, PC). The controls without `FILE_SHARE_DELETE` gave error 32, with the file kept.
 - Missing (error 2 or 3) → `missing` ([DOC]).
 - Drive gone (error 21, 53, 67 and similar) → `drive_unavailable` (codes **UNVERIFIED**; chunk 10).
 - **UNVERIFIED** on a network share; chunk 10 tests it.
@@ -200,7 +214,7 @@ New code locations:
 - Taken from `GetFileInformationByHandleEx(FileIdInfo)`: the 128-bit `FileId` plus the 64-bit volume serial ([DOC]: "The file identifier and the volume serial number uniquely identify a file").
 - Open with `FILE_READ_ATTRIBUTES` only, share mode `READ | WRITE | DELETE`, and `FILE_FLAG_OPEN_REPARSE_POINT`.
 - Close the handle **before** any delete call. Never read content.
-- **UNVERIFIED** that attributes-only access is enough ([DOC] does not say); a chunk 3 `--ignored` test settles it. If it is not enough, use `FILE_READ_ATTRIBUTES | SYNCHRONIZE`, still with no data access.
+- Attributes-only access is enough on NTFS: it gave the same `FileIdInfo` as a `GENERIC_READ` open ([EXP-C0] 0.5, PC). A chunk 3 `--ignored` test keeps checking it.
 - **UNVERIFIED** on Server 2016, exFAT and FAT32. [DOC]: FAT file ids "can change over time". If identity cannot be read → skip `cannot_verify`.
 
 **Hard links**
@@ -252,11 +266,20 @@ New code locations:
 
 **Goal.** Close only the items still open after `experiments.md` and `server2016_experiments.md`.
 
-**Fit.** Test 0.1 can change the size rule, so it **must finish before chunk 3**. Everything else fails closed in the design: either the file goes to the "no bin" group, or layer 3 stops the run. Those tests do not block chunk 3, and any that need hardware not on hand move to chunk 10.
+**Status (2026-12-07): done for chunk 3.** Test 0.1 has run and fixed the size rule (section 3.2). Chunk 3 is unblocked. The tests left over need hardware or a desktop session and have moved to chunk 10.
+
+| # | Status | Result |
+|---|---|---|
+| 0.1 | **VERIFIED** (Server 2016, fresh 200 MB test VHD, n=1 per probe; the test-user route failed, the VHD route was used) | `MaxCapacity` is MiB. The threshold is exactly the cap. Bin usage is not subtracted, and Windows purges the oldest items instead. Cap 0 = bin off. A missing key is re-created by Windows on the first recycle. The administrator's C: bin was unchanged throughout. See `size_rule_results.md`. |
+| 0.2 | **VERIFIED** on the PC | Only C: has a key. Two unlettered fixed volumes have none. The server has two extra keys (cap 12287) that are not mapped to volumes. |
+| 0.3 | **Moved to chunk 10** | Needs an interactive RDP session; not possible over SSH. |
+| 0.4 | **Moved to chunk 10** | No USB, exFAT/FAT32, network or `subst` drive on hand. |
+| 0.5 | **VERIFIED** on the PC; server part moved to chunk 10 | Attributes-only identity works on NTFS. A cross-process `FILE_SHARE_DELETE` holder → `DeleteFileW` TRUE. |
+
+**Fit.** Test 0.1 could change the size rule, so it had to finish before chunk 3 (done). Everything else fails closed in the design: either the file goes to the "no bin" group, or layer 3 stops the run.
 
 **Files.**
-- Reuse `server2016_experiments.ps1` and `experiments.ps1` from the research notes folder.
-- Add results to a new file `research_notes/Windows recycle and delete methods/remaining_experiments.md` (test, machine, expected, observed, decision).
+- Results: `research_notes/Windows recycle and delete methods/size_rule_results.md` (0.1) and `chunk0_results.md` (0.2–0.5). Scripts and logs are beside them. The planned `remaining_experiments.md` was not created; chunk 10 writes its results there.
 - Copy the scripts to the `experiments` branch under `rnd/delete/` afterwards.
 
 **Tests** (test files only, named `cvtest_*` / `zz_dedup_exp_*`; record and restore every bin setting):
@@ -386,17 +409,19 @@ New code locations:
 
 **Goal.** The only code in the app that removes a user file. It is small, synchronous, and handles one file per call. It implements section 3 exactly.
 
-**Fit.** Chunk 5 calls it through a trait. **Do not start until chunk 0 test 0.1 has fixed the size rule.**
+**Fit.** Chunk 5 calls it through a trait. **Build-ready:** chunk 0 test 0.1 has fixed the size rule (section 3.2, steps 3–4).
 
 **Files.**
 - New `crates/platform/src/delete.rs`, declared in `crates/platform/src/lib.rs`.
 - `crates/platform/Cargo.toml`: add the `windows` features for:
   - `IFileOperation`, `IFileOperationProgressSink`, `IShellItem`, `SHCreateItemFromParsingName`;
   - `#[implement]`;
-  - `GetFileInformationByHandleEx`, `GetVolumeNameForVolumeMountPointW`.
+  - `GetFileInformationByHandleEx`, `GetVolumeNameForVolumeMountPointW`, `GetDiskFreeSpaceExW`.
 
-  Check the exact feature names in the pinned `windows` crate source in `~/.cargo/registry`. Do not guess.
-- The registry module gains `read_hkcu_dword(subkey, value) -> Result<Option<u32>>`, with the same rules as `read_hklm_dword` (missing = `Ok(None)`).
+  Check the exact feature names in the pinned `windows` crate source in `~/.cargo/registry`. Do not guess. `SHQueryRecycleBinW` is **not** needed.
+- The registry module gains:
+  - `read_hkcu_dword(subkey, value) -> Result<Option<u32>>`, with the same rules as `read_hklm_dword` (missing key or value = `Ok(None)`);
+  - `hkcu_key_exists(subkey) -> Result<bool>` (`Ok(false)` only for "not found"; any other error is `Err`). `read_hkcu_dword` alone cannot tell "key absent" from "value absent", and section 3.2 treats them differently.
 
 **API** (all `Result<_, PlatformError>`; non-Windows stubs return `Unsupported`):
 
@@ -406,7 +431,8 @@ pub fn identity(path: &Path) -> Result<FileIdentity>;   // FILE_READ_ATTRIBUTES,
 pub enum NoBinReason { UsbOrRemovable, Network, BinOff, TooBig, Unknown }
 pub enum BinCheck { Recycle, NoBin(NoBinReason) }
 pub fn bin_check(path: &Path, size: u64) -> BinCheck;    // layer 1 (section 3.2); any error -> NoBin(Unknown)
-pub fn size_fits_bin(size: u64, max_capacity_mb: Option<u32> /*, bin_usage if 0.1 says so */) -> bool; // pure
+pub fn size_fits_bin(size: u64, max_capacity_mib: Option<u32>) -> bool;        // pure, rule 4a: cap > 0 && size <= cap * 1_048_576 / 2 (u64)
+pub fn size_fits_no_key(size: u64, volume_total_bytes: Option<u64>) -> bool;   // pure, rule 4b: total > 0 && size <= total / 100
 pub enum RecycleOutcome { Recycled, DeletedPermanentlyByWindows, GoneUnconfirmed, Refused, Failed { hr: i32 } }
 pub struct RecycleSession { /* STA COM init on this thread; !Send */ }
 impl RecycleSession { pub fn new() -> Result<Self>; pub fn recycle(&self, path: &Path) -> RecycleOutcome; }
@@ -428,16 +454,36 @@ pub fn account_names() -> (String, String);                   // (Windows user, 
   - `PostDeleteItem` stores `hrDelete` and `psiNewlyCreated.is_null()`;
   - every other sink method returns `S_OK`.
 - `RecycleSession::new` calls `CoInitializeEx(None, COINIT_APARTMENTTHREADED)`. `CoUninitialize` runs on drop. The session must stay on its thread.
-- `bin_check` runs the four layer-1 steps. Any failure gives `NoBin(Unknown)`: fail closed.
+- `bin_check` runs the four layer-1 steps exactly as section 3.2. Any failure gives `NoBin(Unknown)`: fail closed. Keep the decision in one pure function that the Windows reads feed, so every branch is unit-tested:
+  ```rust
+  pub struct BinFacts { pub drive_fixed: bool, pub policy_off: bool, pub key: Option<KeyFacts>, pub volume_total_bytes: Option<u64> }
+  pub struct KeyFacts { pub nuke_on_delete: Option<u32>, pub max_capacity_mib: Option<u32> }   // key present
+  pub fn decide_bin(f: &BinFacts, size: u64) -> BinCheck;   // pure
+  ```
+  - `key: None` means the key is absent (`hkcu_key_exists` returned `Ok(false)`). Then rule 4b applies, and `volume_total_bytes` is read with `GetDiskFreeSpaceExW` only in that case.
+  - A registry `Err` never becomes `key: None`. It gives `NoBin(Unknown)` directly.
+  - Order: not fixed → its reason (step 1); policy off → `BinOff`; key present: nuke 1 → `BinOff`, nuke missing → `Unknown`, cap 0 → `BinOff`, cap missing → `Unknown`, then `size_fits_bin` or `TooBig`; key absent: `size_fits_no_key` or `Unknown`.
 - Paths longer than 259 UTF-16 units: `recycle` returns `Failed` and `delete_permanently` returns `Failed`. The planner skips them earlier anyway.
 - No path is written to any log.
 
 **Tests.**
-- Unit: `size_fits_bin`:
+- Unit: `size_fits_bin` (cap 10 MiB, as in [EXP-0.1]):
   - `None` → false;
   - 0 → false;
-  - exactly half the cap → true;
-  - half the cap + 1 byte → false.
+  - exactly half the cap, 5,242,880 bytes → true;
+  - half the cap + 1 byte, 5,242,881 → false;
+  - the full cap, 10,485,760 → false (half-cap rule, not Windows' own limit);
+  - `u32::MAX` cap → no overflow (u64 arithmetic), a 1 GiB file → true.
+- Unit: `size_fits_no_key`:
+  - total 200,000,000: exactly 2,000,000 → true; 2,000,001 → false;
+  - total `None` or 0 → false;
+  - total not divisible by 100 (e.g. 199): rounds down, so 1 → true and 2 → false.
+- Unit: `decide_bin`:
+  - key absent, fixed drive, small file → `Recycle`; large file → `NoBin(Unknown)`; total unknown → `NoBin(Unknown)`;
+  - key present, `NukeOnDelete` missing → `Unknown`; `MaxCapacity` missing → `Unknown`;
+  - `NukeOnDelete` 1 → `BinOff`; `MaxCapacity` 0 → `BinOff`; policy off → `BinOff`;
+  - key present, over half the cap → `TooBig`;
+  - removable → `UsbOrRemovable`, remote → `Network`, even when the key and size would pass.
 - Unit: the flag guard function (0x282 → allow, 0x202 → abort).
 - Unit: the path-length rule.
 - Unit: error-code mapping.
@@ -447,7 +493,7 @@ pub fn account_names() -> (String, String);                   // (Windows user, 
   - file held with `FileShare.None` → recycle `Failed`/`in_use` and permanent `Failed { 32 }`, file intact;
   - read-only → `identity.is_read_only`, and `DeleteFileW` `Failed { 5 }`, file intact;
   - `identity` equal for a hard-link pair and different for a copy;
-  - **`identity` works with attributes-only access** (settles the UNVERIFIED item);
+  - **`identity` works with attributes-only access** (verified in chunk 0.5; this is the regression check);
   - `bin_check` on C: → `Recycle`.
 
 **Verification.**
@@ -881,20 +927,24 @@ pub fn run(req, mode, confirmed_permanent: &HashSet<u64>, groups, protections, f
 | **exFAT and FAT32** | per GetDriveTypeW and the bin key; never a surprise permanent delete |
 | **network share** (mapped and UNC) | 2b "Network drive"; `DeleteFileW` works; locked → in use |
 | bin turned off on a test volume (Server) | 2b "Recycle Bin turned off" |
-| **size rule** at a small cap (Server) | file over half the cap → 2b "Too big"; just under → recycled |
+| **size rule** at a small cap (Server, test VHD or test user only) | file over half the cap → 2b "Too big"; exactly half → recycled |
+| **size boundary on Windows 11** (test VHD if possible; never the real bin) | same as [EXP-0.1]: exactly the cap recycled, +1 byte permanent. Only Server 2016 was tested (**UNVERIFIED** on W11) |
+| **missing BitBucket key** on a fixed volume (new VHD or data disk, both machines) | file ≤ 1 % of the volume → recycled, and Windows creates the key; file > 1 % → 2b "Recycle Bin could not be checked". Note the cap Windows creates on a large volume: the ~10 % default was seen only on 200 MB (**UNVERIFIED**; layer 3 is the backstop) |
+| identity on the Server (NTFS) and on FAT/exFAT | same `FileIdInfo` with attributes-only access; else skipped `cannot_verify` |
 | bin turned off **after** pop-up 2 | skipped "Recycle Bin not available now", offered on the result screen, never permanent |
 | read-only | recycled in recycle mode; skipped "read-only" in permanent mode |
 | locked (Excel, another process) | in use, then Try again |
-| held with `FILE_SHARE_DELETE` by another process | deleted, counted as deleted |
+| held with `FILE_SHARE_DELETE` by another process (verified on the PC in 0.5; repeat on the Server) | deleted, counted as deleted |
 | long path, hard-link pair, changed after scan | skipped with the right reason |
 | file on a Data Deduplication volume or WOF-compressed (Server), if available | not skipped as a link; recycled normally |
 | speed | 1,000 files on the Server: note ms per file |
 | chunk 8 click-path | all pass |
 
 3. Open the CSV in Excel (Unicode names). Export PDF and Excel.
-4. Record the results, and update `remaining_experiments.md`. **Server Core:** documented as untested (not available; out of scope).
-5. **Opus final safety review** of the whole diff against sections 1 and 3.
-6. Update `PRODUCTION_PLAN.md` Phase 8, then push `feat/p8-delete`. Merging to `main` is the user's call.
+4. Record the results in a new `research_notes/Windows recycle and delete methods/remaining_experiments.md`. **Server Core:** documented as untested (not available; out of scope).
+5. **`docs/INSTALL.md`, one short note:** "Moving files to the Recycle Bin works as it does in Explorer. If that drive's Recycle Bin is full, Windows removes its oldest items to make room." This is Windows behaviour [EXP-0.1], so it goes in the user notes, not in the pop-ups.
+6. **Opus final safety review** of the whole diff against sections 1 and 3.
+7. Update `PRODUCTION_PLAN.md` Phase 8, then push `feat/p8-delete`. Merging to `main` is the user's call.
 
 **Do not.**
 - Do not test on client data.
