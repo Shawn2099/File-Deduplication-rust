@@ -62,10 +62,21 @@ pub fn create_activation_request(
     organisation: String,
 ) -> IpcResult<ActivationRequest> {
     check_licence_input(&licence_key, &organisation)?;
-    services
+    let result = services
         .licensing
         .create_request(&licence_key, &organisation)
-        .map_err(licence_error)
+        .map_err(licence_error);
+    log_licence("activation request created", &result);
+    result
+}
+
+/// Logs a licence step as `ok` or the IPC error code (never the key or organisation).
+fn log_licence<T>(what: &str, result: &IpcResult<T>) {
+    let code = match result {
+        Ok(_) => "ok".to_string(),
+        Err(e) => crate::events::snake(&e.code),
+    };
+    crate::events::licence_event(what, &code);
 }
 
 /// Saves the activation request as a `.cvreq` file; returns the saved path or `None` if the
@@ -81,7 +92,9 @@ pub async fn export_activation_request(
         .state::<AppServices>()
         .licensing
         .create_request(&licence_key, &organisation)
-        .map_err(licence_error)?;
+        .map_err(licence_error);
+    log_licence("activation request created", &request);
+    let request = request?;
     let Some(target) = app
         .dialog()
         .file()
@@ -121,6 +134,7 @@ pub async fn import_activation_response(
                 .add_filter("ClearVault activation response", &["cvresp", "json", "txt"])
                 .blocking_pick_file()
             else {
+                crate::events::licence_event("activation response import", "cancelled");
                 return Ok(None);
             };
             let path = picked
@@ -130,7 +144,9 @@ pub async fn import_activation_response(
         }
     };
     let services = app.state::<AppServices>();
-    apply_response_text(services.licensing.as_ref(), &text).map(Some)
+    let result = apply_response_text(services.licensing.as_ref(), &text);
+    log_licence("activation response import", &result);
+    result.map(Some)
 }
 
 fn read_small_file(path: &std::path::Path) -> IpcResult<String> {

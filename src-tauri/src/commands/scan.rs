@@ -253,6 +253,7 @@ struct WorkerGuard {
     app: AppHandle,
     generation: u64,
     data: Option<PathBuf>,
+    started: Instant,
     published: bool,
 }
 
@@ -262,6 +263,15 @@ impl Drop for WorkerGuard {
             return;
         }
         tracing::error!("scan worker exited without a result; reporting a crash");
+        crate::events::scan_end(
+            &ScanEnd::Failed {
+                reason: ScanFailureReason::Crashed,
+                skipped_count: 0,
+            },
+            None,
+            &[],
+            self.started.elapsed().as_millis() as u64,
+        );
         if let Some(dir) = &self.data {
             remove_scan_marker(dir);
         }
@@ -319,6 +329,14 @@ pub fn check_scan_request(roots: &[String]) -> IpcResult<()> {
 
 #[tauri::command]
 pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
+    let result = start_scan_inner(app, roots).await;
+    if let Err(e) = &result {
+        crate::events::scan_not_started(&e.code);
+    }
+    result
+}
+
+async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     check_scan_request(&roots)?;
     // Trial used up (or an unusable licence): no scan, whatever else is wrong with the request.
     let licensing = app.state::<AppServices>().licensing.clone();
@@ -395,6 +413,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
 
     // A cancel (or an app exit) that arrived while preparing wins: nothing is started.
     if cancelled_while_preparing(&app.state::<Shared>(), generation, &cancel) {
+        crate::events::scan_end(&ScanEnd::Cancelled, None, &skipped_locations, 0);
         return Ok(());
     }
 
@@ -407,6 +426,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
         settings.skip_system_folders || settings.skip_app_folders || settings.skip_recycle_bin,
         settings.performance,
     );
+    let performance = settings.performance;
     let display_roots: Vec<PathBuf> = resolved
         .scan_roots
         .iter()
@@ -420,13 +440,26 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     }
 
     std::thread::spawn(move || {
+        let started = Instant::now();
+        let elapsed = move || started.elapsed().as_millis() as u64;
         // Publishes a `crashed` failure if anything below panics before the terminal state.
         let mut guard = WorkerGuard {
             app: app.clone(),
             generation,
             data: data.clone(),
+            started,
             published: false,
         };
+        if crate::logging::is_enabled() {
+            // Only the log needs the drive list; a failure just means folders are not told apart.
+            let drives = scanner.list_drives().unwrap_or_default();
+            crate::events::scan_start(
+                crate::events::classify_roots(&display_roots, &drives),
+                performance,
+                core_engine::scan_pool::threads(),
+            );
+        }
+        let last_step = std::sync::atomic::AtomicU8::new(0);
         // Per-thread; released on every exit path, including a panic unwind.
         let _keep_awake = platform::power::KeepAwake::new();
         let shared = app.state::<Shared>();
@@ -435,6 +468,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             // Held until the slot is written so two threads cannot publish out of order.
             let mut tracker = tracker.lock().unwrap_or_else(|e| e.into_inner());
             let view = tracker.update(&p);
+            crate::events::scan_stage(&last_step, &view, p.stage, elapsed());
             let mut slot = shared.lock();
             if slot.generation != generation {
                 return;
@@ -469,6 +503,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
                 },
             )
         });
+        let mut totals = None;
         let end = match (end, pending.into_inner().unwrap_or_else(|e| e.into_inner())) {
             (
                 ScanEnd::Completed {
@@ -477,9 +512,15 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
                 },
                 Some((stored, skipped, changed)),
             ) => {
+                totals = Some(crate::events::ScanTotals::from(&stored));
+                let save_started = Instant::now();
                 let saved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     persist_snapshot(&store, &stored, skipped, changed, &skipped_locations)
                 }));
+                crate::events::snapshot_saved(
+                    matches!(saved, Ok(Ok(()))),
+                    save_started.elapsed().as_millis() as u64,
+                );
                 match saved {
                     Ok(Ok(())) => ScanEnd::Completed {
                         has_duplicates,
@@ -500,6 +541,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             }
             (end, _) => end,
         };
+        crate::events::scan_end(&end, totals, &skipped_locations, elapsed());
         // Counted only after the result was saved, and before the UI sees "completed".
         if counts_as_trial_scan(&end) {
             licensing.record_completed_scan();
@@ -524,6 +566,7 @@ pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
 pub fn cancel_scan(shared: State<'_, Shared>) {
     if let Some(flag) = &shared.lock().cancel {
         flag.store(true, Ordering::Relaxed);
+        crate::events::cancel_requested();
     }
 }
 

@@ -29,8 +29,16 @@ pub fn get_settings(app: AppHandle) -> AppSettings {
 #[tauri::command(async)]
 pub fn save_settings(app: AppHandle, settings: AppSettings) -> IpcResult<()> {
     let settings = validate_settings(settings)?;
+    let old = load_settings(&app);
     save_settings_atomic(&app, &settings)?;
-    crate::logging::set_enabled(settings.diagnostic_logging_enabled);
+    // The line is written while logging is on: after switching on, before switching off.
+    if settings.diagnostic_logging_enabled {
+        crate::logging::set_enabled(true);
+        crate::events::settings_saved(&old, &settings);
+    } else {
+        crate::events::settings_saved(&old, &settings);
+        crate::logging::set_enabled(false);
+    }
     Ok(())
 }
 

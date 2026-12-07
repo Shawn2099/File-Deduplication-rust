@@ -20,6 +20,11 @@ pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::SeqCst);
 }
 
+/// True while the diagnostic log is on (lets callers skip work only the log needs).
+pub fn is_enabled() -> bool {
+    ENABLED.load(Ordering::SeqCst)
+}
+
 struct SinkInner {
     dir: PathBuf,
     enabled: &'static AtomicBool,
@@ -176,5 +181,85 @@ mod tests {
             "{text}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scan_events_reach_the_log_without_paths() {
+        use crate::events::*;
+        use core_engine::completion::{run_scan, ScanEnd, REAL_CHECKS};
+        use core_engine::CzkawkaEngineAdapter;
+        use domain::{ScanConfig, ScanPerformance};
+
+        static ON: AtomicBool = AtomicBool::new(true);
+        let dir = temp("scan-events");
+        let data = std::env::temp_dir().join(format!("SECRETNAME-scan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        std::fs::create_dir_all(data.join("Client Smith")).unwrap();
+        std::fs::write(data.join("invoice_one.pdf"), b"same bytes for the log test").unwrap();
+        std::fs::write(
+            data.join("Client Smith").join("invoice_two.pdf"),
+            b"same bytes for the log test",
+        )
+        .unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let config = ScanConfig {
+            roots: vec![data.clone()],
+            excluded_folders: vec![],
+            use_built_in_protections: false,
+            performance: ScanPerformance::Balanced,
+        };
+        tracing::subscriber::with_default(subscriber(Sink::new(dir.clone(), &ON)), || {
+            let started = std::time::Instant::now();
+            scan_start(
+                classify_roots(std::slice::from_ref(&data), &[]),
+                ScanPerformance::Balanced,
+                Some(2),
+            );
+            let totals = std::sync::Mutex::new(None);
+            let end = run_scan(
+                &CzkawkaEngineAdapter::new(),
+                &config,
+                std::sync::Arc::new(AtomicBool::new(false)),
+                &|_| {},
+                &REAL_CHECKS,
+                &|r, _| {
+                    *totals.lock().unwrap() = Some(ScanTotals::from(r));
+                    Ok(())
+                },
+            );
+            assert!(matches!(end, ScanEnd::Completed { .. }));
+            let skipped = [domain::SkippedLocation {
+                path: data.clone(),
+                reason: "protected".into(),
+            }];
+            scan_end(
+                &end,
+                totals.into_inner().unwrap(),
+                &skipped,
+                started.elapsed().as_millis() as u64,
+            );
+            // A path passed by mistake is still removed by the sink.
+            tracing::info!("oops {}", data.display());
+        });
+        let files = log_files(&dir);
+        assert_eq!(files.len(), 1);
+        let text = std::fs::read_to_string(&files[0]).unwrap();
+        assert!(
+            text.contains("scan start roots=1 local_drives=0 local_folders=1"),
+            "{text}"
+        );
+        assert!(
+            text.contains("scan end outcome=completed files_scanned="),
+            "{text}"
+        );
+        assert!(text.contains("groups=1 extra_copies=1"), "{text}");
+        assert!(text.contains("skipped_locations=protected=1"), "{text}");
+        assert!(text.contains("<path>"), "{text}");
+        for bad in ["SECRETNAME", ":\\", "invoice", "Smith"] {
+            assert!(!text.contains(bad), "{bad} leaked: {text}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&data);
     }
 }

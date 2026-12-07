@@ -4,6 +4,7 @@
 
 pub mod commands;
 pub mod error;
+pub mod events;
 pub mod logging;
 pub mod panic;
 pub mod state;
@@ -44,6 +45,8 @@ pub fn run_with_services(services: AppServices) {
         .setup(|app| {
             let settings = load_settings(app.handle());
             logging::init(settings.diagnostic_logging_enabled);
+            let services = tauri::Manager::state::<AppServices>(app.handle());
+            events::app_start(&settings, &services.licensing.info());
             state::log_startup_warnings();
             // Scan pool size is fixed for the process; a changed setting applies on next start.
             core_engine::scan_pool::init(settings.performance);

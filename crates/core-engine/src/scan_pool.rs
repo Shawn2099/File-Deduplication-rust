@@ -41,6 +41,11 @@ pub fn init(performance: ScanPerformance) {
     }
 }
 
+/// Threads in the scan pool; `None` when there is no pool (scans run at normal priority).
+pub fn threads() -> Option<usize> {
+    POOL.get().map(|p| p.current_num_threads())
+}
+
 /// Runs `op` inside the scan pool (everything rayon does within uses it), or directly at
 /// normal priority when there is no pool. Never fails a scan.
 pub fn install<R: Send>(op: impl FnOnce() -> R + Send) -> R {

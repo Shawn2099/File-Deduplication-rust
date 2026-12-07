@@ -305,6 +305,7 @@ pub fn shutdown_scan(app: &AppHandle, grace: std::time::Duration) {
         if slot.status.state != "running" {
             return;
         }
+        crate::events::exit_while_scanning();
         if let Some(flag) = &slot.cancel {
             flag.store(true, Ordering::Relaxed);
         }

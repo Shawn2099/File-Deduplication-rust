@@ -7,6 +7,7 @@
 //! matches what the screen shows.
 
 use crate::error::{ErrorCode, IpcError, IpcResult, MSG_EXPORT_FAILED, MSG_NO_SCAN_RESULTS};
+use crate::events::ExportOutcome;
 use crate::state::AppServices;
 use crate::store::with_store;
 use domain::{ReportFormat, ReportMeta, ResultSource};
@@ -47,13 +48,18 @@ fn friendly(error: &str) -> &'static str {
 }
 
 /// Ask where to save, then write the report. Returns the saved path, or None if cancelled.
-async fn export(app: AppHandle, format: ReportFormat) -> IpcResult<Option<String>> {
+async fn export(
+    app: AppHandle,
+    format: ReportFormat,
+    groups: &mut Option<u64>,
+) -> IpcResult<Option<String>> {
     // One closure so the scan, the unreadable count and the skipped locations come from the
     // same snapshot.
     let source = with_store(app.clone(), |s| s.load_report_source()).await?;
     let Some((result, unreadable_count, skipped_locations)) = source else {
         return Err(IpcError::internal(MSG_NO_SCAN_RESULTS));
     };
+    *groups = Some(result.total_groups as u64);
     let (ext, title, filter) = match format {
         ReportFormat::Excel => ("xlsx", "Save Excel report", "Excel workbook"),
         ReportFormat::Pdf => ("pdf", "Save PDF report", "PDF document"),
@@ -124,8 +130,34 @@ pub async fn export_report(
     source: ResultSource,
     format: ReportFormat,
 ) -> IpcResult<Option<String>> {
-    let _ = source;
-    export(app, format).await
+    let started = std::time::Instant::now();
+    let mut groups = None;
+    let result = export(app.clone(), format, &mut groups).await;
+    let outcome = match &result {
+        Ok(Some(_)) => ExportOutcome::Saved,
+        Ok(None) => ExportOutcome::UserCancelled,
+        Err(e) => ExportOutcome::Failed(crate::events::snake(&e.code)),
+    };
+    let pages = if matches!(format, ReportFormat::Pdf) && outcome == ExportOutcome::Saved {
+        with_store(app, |s| s.report_counts())
+            .await
+            .ok()
+            .map(|c| reporting::estimate_pages(c.0, c.1, c.2))
+    } else {
+        None
+    };
+    tracing::info!(
+        "{}",
+        crate::events::format_report_export(
+            &format,
+            source,
+            groups,
+            pages,
+            started.elapsed().as_millis() as u64,
+            &outcome
+        )
+    );
+    result
 }
 
 /// Rough page count of the PDF, from counts in the database only (no groups are loaded).
