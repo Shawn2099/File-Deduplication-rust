@@ -14,6 +14,9 @@ pub enum StorageError {
     /// The database was written by a newer version of the app. It is left untouched.
     #[error("database schema version {found} is newer than supported version {supported}")]
     NewerSchema { found: i64, supported: i64 },
+    /// There is no stored scan to update.
+    #[error("there is no stored scan")]
+    NoSnapshot,
     /// The integrity check failed or the file is not a database.
     #[error("database is corrupt: {0}")]
     Corrupt(String),

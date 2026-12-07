@@ -83,6 +83,13 @@ pub struct AppSettings {
     /// results. On by default, also for older settings files that lack it.
     pub allow_file_deletion: bool,
     pub custom_excluded_folders: Vec<PathBuf>,
+    /// Parent folder for the per-scan report folders; `None` means the default
+    /// (`Documents\ClearVault Reports`).
+    #[serde(default)]
+    pub report_folder: Option<PathBuf>,
+    /// The user kept a reports folder that is inside a cloud-sync folder (warned once).
+    #[serde(default)]
+    pub report_folder_cloud_ok: bool,
 }
 
 impl Default for AppSettings {
@@ -97,6 +104,8 @@ impl Default for AppSettings {
             diagnostic_logging_enabled: false,
             allow_file_deletion: true,
             custom_excluded_folders: Vec::new(),
+            report_folder: None,
+            report_folder_cloud_ok: false,
         }
     }
 }
@@ -117,6 +126,8 @@ struct RawAppSettings {
     diagnostic_logging_enabled: bool,
     allow_file_deletion: bool,
     custom_excluded_folders: Vec<PathBuf>,
+    report_folder: Option<PathBuf>,
+    report_folder_cloud_ok: bool,
 }
 
 impl Default for RawAppSettings {
@@ -133,6 +144,8 @@ impl Default for RawAppSettings {
             diagnostic_logging_enabled: d.diagnostic_logging_enabled,
             allow_file_deletion: d.allow_file_deletion,
             custom_excluded_folders: d.custom_excluded_folders,
+            report_folder: d.report_folder,
+            report_folder_cloud_ok: d.report_folder_cloud_ok,
         }
     }
 }
@@ -150,6 +163,8 @@ impl From<RawAppSettings> for AppSettings {
             diagnostic_logging_enabled: raw.diagnostic_logging_enabled,
             allow_file_deletion: raw.allow_file_deletion,
             custom_excluded_folders: raw.custom_excluded_folders,
+            report_folder: raw.report_folder,
+            report_folder_cloud_ok: raw.report_folder_cloud_ok,
         }
     }
 }
@@ -532,9 +547,9 @@ pub struct ResultSummary {
     pub last_deleted_at_utc: Option<String>,
 }
 
-/// One file that was deleted after the scan and left its location (recycled or permanently
-/// deleted). Skipped files are never recorded here (they go to the run's CSV only).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+/// One row of the deletion log: a file the delete run handled, whether it left its location
+/// or was skipped. Use [`DeletionRecord::is_gone`] to tell them apart.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct DeletionRecord {
     pub at_utc: String,
     pub path: String,
@@ -543,8 +558,68 @@ pub struct DeletionRecord {
     pub kept_path: String,
     /// `recycle` or `permanent`.
     pub method: String,
-    /// `recycled`, `deleted`, `deleted_permanently_by_windows` or `deleted_unconfirmed`.
+    /// `recycled`, `deleted`, `deleted_permanently_by_windows`, `deleted_unconfirmed`,
+    /// `skipped` or `not_attempted`.
     pub result: String,
+    #[serde(default)]
+    pub run_id: String,
+    /// Local time as the CSV shows it: `YYYY-MM-DD HH:MM:SS`.
+    #[serde(default)]
+    pub at_local: String,
+    /// A `Reason::code()` text; empty when there is none.
+    #[serde(default)]
+    pub reason: String,
+    /// `0x...` Windows code, or empty.
+    #[serde(default)]
+    pub os_code: String,
+    #[serde(default)]
+    pub windows_user: String,
+    #[serde(default)]
+    pub pc_name: String,
+}
+
+impl DeletionRecord {
+    /// True when the file left its location (recycled or permanently deleted).
+    pub fn is_gone(&self) -> bool {
+        matches!(
+            self.result.as_str(),
+            "recycled" | "deleted" | "deleted_permanently_by_windows" | "deleted_unconfirmed"
+        )
+    }
+}
+
+/// Facts about the stored scan that are not part of the scan result: its original totals,
+/// where its report folder is and how far the deletion log has been written.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScanFacts {
+    /// Totals at scan time (they do not change when files are deleted).
+    pub found_groups: u64,
+    pub found_extra_copies: u64,
+    pub found_extra_bytes: u64,
+    /// The scan was made before files deleted earlier were tracked: copies and bytes are
+    /// rebuilt exactly, the group count and the deleted files are not.
+    pub found_estimated: bool,
+    pub report_dir: Option<PathBuf>,
+    pub xlsx_sha256: String,
+    pub xlsx_recreated_at: Option<String>,
+    pub log_path: Option<PathBuf>,
+    pub log_last_id: i64,
+    pub log_bytes: u64,
+}
+
+/// Counts over the deletion log of the stored scan.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DeletionCounts {
+    pub recycled: u64,
+    pub permanent: u64,
+    pub by_windows: u64,
+    pub unconfirmed: u64,
+    pub skipped: u64,
+    pub not_attempted: u64,
+    /// Every row, whatever its result.
+    pub rows: u64,
+    /// Bytes of the files that are gone.
+    pub gone_bytes: u64,
 }
 
 /// One entry of the File Type filter: a category present in the snapshot and the number of
@@ -1095,6 +1170,8 @@ mod tests {
             diagnostic_logging_enabled: true,
             allow_file_deletion: false,
             custom_excluded_folders: vec![PathBuf::from(r"D:\Archive")],
+            report_folder: Some(PathBuf::from(r"D:\Reports\ClearVault Reports")),
+            report_folder_cloud_ok: true,
         };
         let text = serde_json::to_string(&s).unwrap();
         assert_eq!(serde_json::from_str::<AppSettings>(&text).unwrap(), s);
@@ -1118,6 +1195,32 @@ mod tests {
 
         let empty: AppSettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, AppSettings::default());
+    }
+
+    #[test]
+    fn old_settings_without_report_fields_load_with_none_and_false() {
+        let old: AppSettings = serde_json::from_str(r#"{"performance":"high"}"#).unwrap();
+        assert_eq!(old.report_folder, None);
+        assert!(!old.report_folder_cloud_ok);
+    }
+
+    #[test]
+    fn is_gone_is_true_only_for_files_that_left() {
+        let rec = |r: &str| DeletionRecord {
+            result: r.into(),
+            ..Default::default()
+        };
+        for gone in [
+            "recycled",
+            "deleted",
+            "deleted_permanently_by_windows",
+            "deleted_unconfirmed",
+        ] {
+            assert!(rec(gone).is_gone(), "{gone}");
+        }
+        for kept in ["skipped", "not_attempted", ""] {
+            assert!(!rec(kept).is_gone(), "{kept}");
+        }
     }
 
     #[test]

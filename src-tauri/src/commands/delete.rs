@@ -643,6 +643,7 @@ fn store_record(o: &FileOutcome, hash: &str) -> Option<DeletionRecord> {
             .unwrap_or_default(),
         method: method.into(),
         result: result.into(),
+        ..Default::default()
     })
 }
 

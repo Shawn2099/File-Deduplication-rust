@@ -287,6 +287,7 @@ fn dels() -> Vec<domain::DeletionRecord> {
             "permanent".into()
         },
         result: result.into(),
+        ..Default::default()
     };
     vec![
         rec("2026-12-06T10:00:00Z", r"E:\Dup\=1+1.pdf", "recycled"),

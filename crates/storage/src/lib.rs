@@ -21,9 +21,9 @@ pub use error::StorageError;
 pub use query::MAX_PAGE;
 
 use domain::{
-    category_of_ext, group_totals, Category, CategoryCount, DeletionRecord, DuplicateFile,
-    DuplicateGroup, FilterOptions, GroupPage, GroupQuery, ResultSummary, ScanResult,
-    SkippedLocation, SkippedSummary, ALL_CATEGORIES,
+    category_of_ext, group_totals, Category, CategoryCount, DeletionCounts, DeletionRecord,
+    DuplicateFile, DuplicateGroup, FilterOptions, GroupPage, GroupQuery, ResultSummary, ScanFacts,
+    ScanResult, SkippedLocation, SkippedSummary, ALL_CATEGORIES,
 };
 use paths::{clamp_i64, drive_of, fold, path_string};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -31,9 +31,40 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// What `load_report_source` returns: the scan, the unreadable-file count, the locations left
-/// out and the deletion record.
-pub type ReportSource = (ScanResult, u64, Vec<SkippedLocation>, Vec<DeletionRecord>);
+/// What `load_report_source` returns: the scan as it was when it finished, the unreadable-file
+/// count, the locations left out, the scan facts and the deletion counts.
+pub type ReportSource = (
+    ScanResult,
+    u64,
+    Vec<SkippedLocation>,
+    ScanFacts,
+    DeletionCounts,
+);
+
+/// SQL condition for a `deletion` row whose file really left its location.
+const GONE_SQL: &str =
+    "result IN ('recycled', 'deleted', 'deleted_permanently_by_windows', 'deleted_unconfirmed')";
+
+/// Columns of `deletion` that make a `DeletionRecord`, in the order `record_from_row` reads.
+const DELETION_COLS: &str = "at_utc, path, size_bytes, hash, kept_path, method, result,      run_id, at_local, reason, os_code, windows_user, pc_name";
+
+fn record_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<DeletionRecord> {
+    Ok(DeletionRecord {
+        at_utc: r.get(0)?,
+        path: r.get(1)?,
+        size_bytes: r.get::<_, i64>(2)?.max(0) as u64,
+        hash: r.get(3)?,
+        kept_path: r.get(4)?,
+        method: r.get(5)?,
+        result: r.get(6)?,
+        run_id: r.get(7)?,
+        at_local: r.get(8)?,
+        reason: r.get(9)?,
+        os_code: r.get(10)?,
+        windows_user: r.get(11)?,
+        pc_name: r.get(12)?,
+    })
+}
 
 /// How [`Store::open`] found the database file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,11 +217,11 @@ impl Store {
         };
         let roots: Vec<String> = serde_json::from_str(&roots)?;
         let skipped: StoredSkipped = serde_json::from_str(&skipped)?;
-        let (deleted, last_deleted): (i64, Option<String>) =
-            self.conn
-                .query_row("SELECT COUNT(*), MAX(at_utc) FROM deletion", [], |r| {
-                    Ok((r.get(0)?, r.get(1)?))
-                })?;
+        let (deleted, last_deleted): (i64, Option<String>) = self.conn.query_row(
+            &format!("SELECT COUNT(*), MAX(at_utc) FROM deletion WHERE {GONE_SQL}"),
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
         Ok(Some(ResultSummary {
             scanned_at_utc: at,
             roots: roots.into_iter().map(PathBuf::from).collect(),
@@ -298,29 +329,45 @@ impl Store {
         query::query_groups(&self.conn, query)
     }
 
-    /// Everything a report needs from the snapshot, in one call: the scan, the number of files
-    /// that could not be read, the locations left out and the files deleted since the scan.
-    /// `None` when there is no snapshot.
+    /// Everything a report needs from the snapshot, in one call: the scan as it was when it
+    /// finished, the number of files that could not be read, the locations left out, the scan
+    /// facts and the deletion counts. `None` when there is no snapshot.
     pub fn load_report_source(&self) -> Result<Option<ReportSource>, StorageError> {
-        let Some(result) = self.load_scan_result()? else {
+        let Some(result) = self.load_scan_result_at_scan()? else {
             return Ok(None);
         };
         let (count, locations): (u64, Vec<SkippedLocation>) = match self.summary()? {
             Some(s) => (s.skipped.count, s.skipped_locations),
             None => (0, Vec::new()),
         };
-        Ok(Some((result, count, locations, self.deletions()?)))
+        let facts = self.scan_facts()?.unwrap_or_default();
+        Ok(Some((
+            result,
+            count,
+            locations,
+            facts,
+            self.deletion_counts()?,
+        )))
     }
 
     /// Rebuilds the stored scan as a `ScanResult` (for reports): groups in stored order with
     /// their files, totals recomputed from the groups exactly as when the snapshot was
-    /// written. `None` when there is no snapshot.
+    /// written. Files deleted since the scan are not in it. `None` when there is no snapshot.
     pub fn load_scan_result(&self) -> Result<Option<ScanResult>, StorageError> {
+        self.load_result(false)
+    }
+
+    /// Like [`Store::load_scan_result`] but with the files and groups that were removed after
+    /// the scan put back, so it equals the result as stored when the scan finished.
+    pub fn load_scan_result_at_scan(&self) -> Result<Option<ScanResult>, StorageError> {
+        self.load_result(true)
+    }
+
+    fn load_result(&self, at_scan: bool) -> Result<Option<ScanResult>, StorageError> {
         let head = self
             .conn
             .query_row(
-                "SELECT scan_id, completed_at_utc, roots_json, total_files_scanned, \
-                 trial_limited FROM scan WHERE id = 1",
+                "SELECT scan_id, completed_at_utc, roots_json, total_files_scanned,                  trial_limited FROM scan WHERE id = 1",
                 [],
                 |r| {
                     Ok((
@@ -338,13 +385,20 @@ impl Store {
         };
         let roots: Vec<String> = serde_json::from_str(&roots)?;
 
+        let (group_sql, file_sql) = if at_scan {
+            (
+                "SELECT id, group_id, size_bytes, hash FROM grp                  UNION ALL SELECT id, group_id, size_bytes, hash FROM grp_removed ORDER BY id",
+                "SELECT group_id, file_name, path, modified, id FROM file                  UNION ALL SELECT group_id, file_name, path, modified, id FROM file_removed                  ORDER BY group_id, id",
+            )
+        } else {
+            (
+                "SELECT id, group_id, size_bytes, hash FROM grp ORDER BY id",
+                "SELECT group_id, file_name, path, modified FROM file ORDER BY group_id, id",
+            )
+        };
         let mut groups: Vec<DuplicateGroup> = Vec::new();
-        let mut group_stmt = self
-            .conn
-            .prepare("SELECT id, group_id, size_bytes, hash FROM grp ORDER BY id")?;
-        let mut file_stmt = self.conn.prepare(
-            "SELECT group_id, file_name, path, modified FROM file ORDER BY group_id, id",
-        )?;
+        let mut group_stmt = self.conn.prepare(group_sql)?;
+        let mut file_stmt = self.conn.prepare(file_sql)?;
         let mut index: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
         let rows = group_stmt.query_map([], |r| {
             Ok((
@@ -453,12 +507,14 @@ impl Store {
             .collect();
         let tx = self.conn.transaction()?;
         tx.execute_batch(
-            "DELETE FROM file; DELETE FROM grp; DELETE FROM scan; DELETE FROM deletion;",
+            "DELETE FROM file; DELETE FROM grp; DELETE FROM scan; DELETE FROM deletion; \
+             DELETE FROM file_removed; DELETE FROM grp_removed;",
         )?;
         tx.execute(
             "INSERT INTO scan (id, scan_id, completed_at_utc, roots_json, total_files_scanned, \
              skipped_json, changed_during_scan, trial_limited, total_groups, extra_copies, \
-             extra_bytes) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             extra_bytes, found_groups, found_extra_copies, found_extra_bytes, \
+             found_estimated) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?8, ?9, ?10, 0)",
             params![
                 result.scan_id,
                 result.completed_at_utc,
@@ -561,11 +617,9 @@ impl Store {
         Ok(out)
     }
 
-    /// Takes deleted files out of the snapshot and records them, in ONE transaction: the file
-    /// rows go, the records are added, every touched group is recomputed (copies, extra bytes,
-    /// newest modified, display name; a group left with fewer than 2 files is dropped) and
-    /// the scan totals follow. Group and file ids stay as they were. Unknown ids are ignored.
-    /// `run_id` ties the records to the delete run that produced them.
+    /// Takes deleted files out of the live results and records them, in ONE transaction. A thin
+    /// wrapper over [`Store::append_deletion`] and [`Store::remove_rows`]; `run_id` fills any
+    /// record that has none. Unknown ids are ignored.
     pub fn remove_files(
         &mut self,
         run_id: &str,
@@ -573,42 +627,47 @@ impl Store {
         records: &[DeletionRecord],
     ) -> Result<(), StorageError> {
         let tx = self.conn.transaction()?;
+        for rec in records {
+            let mut rec = rec.clone();
+            if rec.run_id.is_empty() {
+                rec.run_id = run_id.to_owned();
+            }
+            Self::insert_deletion(&tx, &rec)?;
+        }
+        Self::remove_rows_tx(&tx, ids)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Takes files out of the live results in ONE transaction. Each file row is copied to
+    /// `file_removed` first; every touched group is recomputed (copies, extra bytes, newest
+    /// modified, display name) and a group left with fewer than 2 files is dropped (its last
+    /// file goes to `file_removed`, its row to `grp_removed`). The live totals follow; the
+    /// scan's original totals (`found_*`) never change. Ids stay as they were. Unknown ids
+    /// are ignored.
+    pub fn remove_rows(&mut self, ids: &[u64]) -> Result<(), StorageError> {
+        let tx = self.conn.transaction()?;
+        Self::remove_rows_tx(&tx, ids)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn remove_rows_tx(tx: &rusqlite::Transaction<'_>, ids: &[u64]) -> Result<(), StorageError> {
         let mut touched: Vec<i64> = Vec::new();
         {
             let mut group_of = tx.prepare("SELECT group_id FROM file WHERE id = ?1")?;
+            let mut keep = tx.prepare(
+                "INSERT INTO file_removed (id, group_id, file_name, path, modified) \
+                 SELECT id, group_id, file_name, path, modified FROM file WHERE id = ?1",
+            )?;
             let mut del = tx.prepare("DELETE FROM file WHERE id = ?1")?;
-            let mut name_of = tx.prepare(
-                "SELECT g.file_name FROM file f JOIN grp g ON g.id = f.group_id \
-                 WHERE f.path_lower = ?1 LIMIT 1",
-            )?;
-            let mut ins = tx.prepare(
-                "INSERT INTO deletion (run_id, at_utc, path, size_bytes, hash, group_name, \
-                 kept_path, method, result) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            )?;
-            // Group names are read first: the rows they come from are about to go.
-            for rec in records {
-                let name: String = name_of
-                    .query_row([fold(&rec.path)], |r| r.get(0))
-                    .optional()?
-                    .unwrap_or_default();
-                ins.execute(params![
-                    run_id,
-                    rec.at_utc,
-                    rec.path,
-                    clamp_i64(rec.size_bytes),
-                    rec.hash,
-                    name,
-                    rec.kept_path,
-                    rec.method,
-                    rec.result,
-                ])?;
-            }
             for id in ids {
                 let id = clamp_i64(*id);
                 if let Some(g) = group_of
                     .query_row([id], |r| r.get::<_, i64>(0))
                     .optional()?
                 {
+                    keep.execute([id])?;
                     del.execute([id])?;
                     if !touched.contains(&g) {
                         touched.push(g);
@@ -617,7 +676,7 @@ impl Store {
             }
         }
         for gid in touched {
-            Self::refresh_group(&tx, gid)?;
+            Self::refresh_group(tx, gid)?;
         }
         tx.execute_batch(
             "UPDATE scan SET \
@@ -626,8 +685,53 @@ impl Store {
                extra_bytes = (SELECT COALESCE(SUM(extra_bytes), 0) FROM grp) \
              WHERE id = 1",
         )?;
-        tx.commit()?;
         Ok(())
+    }
+
+    /// Adds one row to the deletion log (skipped and failed files too) and returns its id, in
+    /// one transaction. `group_name` is looked up from the file row, which must still exist.
+    pub fn append_deletion(&mut self, rec: &DeletionRecord) -> Result<i64, StorageError> {
+        let tx = self.conn.transaction()?;
+        let id = Self::insert_deletion(&tx, rec)?;
+        tx.commit()?;
+        Ok(id)
+    }
+
+    fn insert_deletion(
+        tx: &rusqlite::Transaction<'_>,
+        rec: &DeletionRecord,
+    ) -> Result<i64, StorageError> {
+        let name: String = tx
+            .query_row(
+                "SELECT g.file_name FROM file f JOIN grp g ON g.id = f.group_id \
+                 WHERE f.path_lower = ?1 LIMIT 1",
+                [fold(&rec.path)],
+                |r| r.get(0),
+            )
+            .optional()?
+            .unwrap_or_default();
+        tx.execute(
+            "INSERT INTO deletion (run_id, at_utc, path, size_bytes, hash, group_name, \
+             kept_path, method, result, at_local, reason, os_code, windows_user, pc_name) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            params![
+                rec.run_id,
+                rec.at_utc,
+                rec.path,
+                clamp_i64(rec.size_bytes),
+                rec.hash,
+                name,
+                rec.kept_path,
+                rec.method,
+                rec.result,
+                rec.at_local,
+                rec.reason,
+                rec.os_code,
+                rec.windows_user,
+                rec.pc_name,
+            ],
+        )?;
+        Ok(tx.last_insert_rowid())
     }
 
     /// Recomputes one group from its remaining files with the engine's own rule
@@ -653,7 +757,17 @@ impl Store {
             .collect::<Result<_, _>>()?;
         drop(stmt);
         if files.len() < 2 {
+            tx.execute(
+                "INSERT INTO file_removed (id, group_id, file_name, path, modified) \
+                 SELECT id, group_id, file_name, path, modified FROM file WHERE group_id = ?1",
+                [gid],
+            )?;
             tx.execute("DELETE FROM file WHERE group_id = ?1", [gid])?;
+            tx.execute(
+                "INSERT INTO grp_removed (id, group_id, size_bytes, hash) \
+                 SELECT id, group_id, size_bytes, hash FROM grp WHERE id = ?1",
+                [gid],
+            )?;
             tx.execute("DELETE FROM grp WHERE id = ?1", [gid])?;
             return Ok(());
         }
@@ -675,24 +789,120 @@ impl Store {
         Ok(())
     }
 
-    /// Every file deleted since the scan, oldest first (for the reports).
+    /// Every file that left its location since the scan, oldest first (skipped and failed rows
+    /// are not included).
     pub fn deletions(&self) -> Result<Vec<DeletionRecord>, StorageError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT at_utc, path, size_bytes, hash, kept_path, method, result \
-             FROM deletion ORDER BY id",
-        )?;
-        let rows = stmt.query_map([], |r| {
-            Ok(DeletionRecord {
-                at_utc: r.get(0)?,
-                path: r.get(1)?,
-                size_bytes: r.get::<_, i64>(2)?.max(0) as u64,
-                hash: r.get(3)?,
-                kept_path: r.get(4)?,
-                method: r.get(5)?,
-                result: r.get(6)?,
-            })
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {DELETION_COLS} FROM deletion WHERE {GONE_SQL} ORDER BY id"
+        ))?;
+        let rows = stmt.query_map([], record_from_row)?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Counts over the deletion log of the stored scan.
+    pub fn deletion_counts(&self) -> Result<DeletionCounts, StorageError> {
+        let n = |v: i64| v.max(0) as u64;
+        Ok(self.conn.query_row(
+            &format!(
+                "SELECT COUNT(*), \
+                 COALESCE(SUM(result = 'recycled'), 0), \
+                 COALESCE(SUM(result = 'deleted'), 0), \
+                 COALESCE(SUM(result = 'deleted_permanently_by_windows'), 0), \
+                 COALESCE(SUM(result = 'deleted_unconfirmed'), 0), \
+                 COALESCE(SUM(result = 'skipped'), 0), \
+                 COALESCE(SUM(result = 'not_attempted'), 0), \
+                 COALESCE(SUM(CASE WHEN {GONE_SQL} THEN size_bytes ELSE 0 END), 0) \
+                 FROM deletion"
+            ),
+            [],
+            |r| {
+                Ok(DeletionCounts {
+                    rows: n(r.get(0)?),
+                    recycled: n(r.get(1)?),
+                    permanent: n(r.get(2)?),
+                    by_windows: n(r.get(3)?),
+                    unconfirmed: n(r.get(4)?),
+                    skipped: n(r.get(5)?),
+                    not_attempted: n(r.get(6)?),
+                    gone_bytes: n(r.get(7)?),
+                })
+            },
+        )?)
+    }
+
+    /// Up to `limit` log rows with an id above `after_id`, in id order (for the CSV).
+    pub fn deletion_rows_after(
+        &self,
+        after_id: i64,
+        limit: usize,
+    ) -> Result<Vec<(i64, DeletionRecord)>, StorageError> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {DELETION_COLS}, id FROM deletion WHERE id > ?1 ORDER BY id LIMIT ?2"
+        ))?;
+        let rows = stmt.query_map(params![after_id, limit as i64], |r| {
+            Ok((r.get(13)?, record_from_row(r)?))
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// The scan's original totals, its report folder and its deletion-log progress. `None`
+    /// when there is no snapshot.
+    pub fn scan_facts(&self) -> Result<Option<ScanFacts>, StorageError> {
+        let some = |t: String| if t.is_empty() { None } else { Some(t) };
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT found_groups, found_extra_copies, found_extra_bytes, found_estimated, \
+                 report_dir, xlsx_sha256, xlsx_recreated_at, log_path, log_last_id, log_bytes \
+                 FROM scan WHERE id = 1",
+                [],
+                |r| {
+                    Ok(ScanFacts {
+                        found_groups: r.get::<_, i64>(0)?.max(0) as u64,
+                        found_extra_copies: r.get::<_, i64>(1)?.max(0) as u64,
+                        found_extra_bytes: r.get::<_, i64>(2)?.max(0) as u64,
+                        found_estimated: r.get(3)?,
+                        report_dir: some(r.get(4)?).map(PathBuf::from),
+                        xlsx_sha256: r.get(5)?,
+                        xlsx_recreated_at: some(r.get(6)?),
+                        log_path: some(r.get(7)?).map(PathBuf::from),
+                        log_last_id: r.get(8)?,
+                        log_bytes: r.get::<_, i64>(9)?.max(0) as u64,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Remembers the scan's report folder, the hash of its `Scan result.xlsx` and, when the
+    /// file was re-created, when. Errors when there is no snapshot.
+    pub fn set_scan_report(
+        &mut self,
+        dir: &Path,
+        sha256: &str,
+        recreated_at: Option<&str>,
+    ) -> Result<(), StorageError> {
+        let n = self.conn.execute(
+            "UPDATE scan SET report_dir = ?1, xlsx_sha256 = ?2, xlsx_recreated_at = ?3 \
+             WHERE id = 1",
+            params![path_string(dir), sha256, recreated_at.unwrap_or("")],
+        )?;
+        no_snapshot_if(n == 0)
+    }
+
+    /// Remembers where `Deletion log.csv` is and how far it has been written (last log row id
+    /// and file length). Errors when there is no snapshot.
+    pub fn set_log_sync(
+        &mut self,
+        path: &Path,
+        last_id: i64,
+        bytes: u64,
+    ) -> Result<(), StorageError> {
+        let n = self.conn.execute(
+            "UPDATE scan SET log_path = ?1, log_last_id = ?2, log_bytes = ?3 WHERE id = 1",
+            params![path_string(path), last_id, clamp_i64(bytes)],
+        )?;
+        no_snapshot_if(n == 0)
     }
 
     /// One-time import of the prototype's `last_scan.json` into an empty store. See
@@ -720,6 +930,14 @@ impl Store {
                 Ok(LegacyImport::Unreadable)
             }
         }
+    }
+}
+
+fn no_snapshot_if(missing: bool) -> Result<(), StorageError> {
+    if missing {
+        Err(StorageError::NoSnapshot)
+    } else {
+        Ok(())
     }
 }
 

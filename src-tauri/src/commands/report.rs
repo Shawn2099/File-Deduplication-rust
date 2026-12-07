@@ -55,7 +55,18 @@ async fn export(
 ) -> IpcResult<Option<String>> {
     // One closure so the scan, the unreadable count and the skipped locations come from the
     // same snapshot.
-    let source = with_store(app.clone(), |s| s.load_report_source()).await?;
+    // (Until the report rewrite this still reports the live results plus the files that left.)
+    let source = with_store(app.clone(), |s| {
+        let Some(result) = s.load_scan_result()? else {
+            return Ok(None);
+        };
+        let (count, locations) = match s.summary()? {
+            Some(sum) => (sum.skipped.count, sum.skipped_locations),
+            None => (0, Vec::new()),
+        };
+        Ok(Some((result, count, locations, s.deletions()?)))
+    })
+    .await?;
     let Some((result, unreadable_count, skipped_locations, deletions)) = source else {
         return Err(IpcError::internal(MSG_NO_SCAN_RESULTS));
     };

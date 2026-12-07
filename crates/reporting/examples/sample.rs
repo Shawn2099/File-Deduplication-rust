@@ -138,6 +138,7 @@ fn sample_deletions() -> Vec<DeletionRecord> {
         kept_path: r"D:\Clients\Sharma\Statement.pdf".into(),
         method: method.into(),
         result: result.into(),
+        ..Default::default()
     };
     vec![
         rec(
