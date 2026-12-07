@@ -4,6 +4,7 @@
 //! and "Page x of y" footer once the page count is known.
 
 use super::text::{Run, TextEngine};
+use crate::dates::parse_rfc3339;
 use crate::model::{group_extra_bytes, ReportModel, Segment};
 use domain::{display_path, human_size, indian, size_parts};
 
@@ -452,6 +453,26 @@ impl<'e, 'm, 'a> Layout<'e, 'm, 'a> {
         self.rect(ML, self.y, 3.0, h, BRAND);
         self.rich(ML + 15.0, self.y, CW - 15.0, 20.8, 13.0, &runs, INK2, INK);
         self.y += h;
+
+        // Deletions since the scan, and what that means for the figures above.
+        if let Some(line) = m.deleted_line() {
+            self.y += 14.0;
+            for l in self.plain_lines(&line, 11.5, true, CW) {
+                self.text(ML, self.y, 17.0, &l, 11.5, true, INK2, 0.0);
+                self.y += 17.0;
+            }
+            self.text(
+                ML,
+                self.y,
+                17.0,
+                "Figures describe the results after these deletions.",
+                11.5,
+                false,
+                MUTED,
+                0.0,
+            );
+            self.y += 17.0;
+        }
     }
 
     fn location_runs(&self) -> Vec<Run> {
@@ -1220,11 +1241,142 @@ impl<'e, 'm, 'a> Layout<'e, 'm, 'a> {
         }
     }
 
+    // ---- files deleted after the scan ----------------------------------------------------
+
+    fn deleted_head(&mut self) {
+        let t = self.y;
+        self.text(ML + 6.0, t, 14.5, "Date", 9.5, true, MUTED, 0.0);
+        self.text(
+            ML + 94.0,
+            t,
+            14.5,
+            "File, then the copy that was kept",
+            9.5,
+            true,
+            MUTED,
+            0.0,
+        );
+        self.text_right(ML + CW - 112.0, t, 14.5, "Size", 9.5, true, MUTED);
+        self.text(ML + CW - 100.0, t, 14.5, "How", 9.5, true, MUTED, 0.0);
+        self.th_rule(t);
+        self.y += 14.5 + 5.0 + 1.0;
+    }
+
+    /// The deletion record, oldest first, between the list and the sign-off box.
+    fn deleted_section(&mut self) {
+        let m = self.m;
+        let path_w = CW - 94.0 - 124.0;
+        let how_w = 98.0;
+        // Heading, one-line description and column head must not be left alone at a page end.
+        if self.y + 110.0 > BOTTOM {
+            self.new_page();
+        }
+        self.y += 6.0;
+        self.text(
+            ML,
+            self.y,
+            21.75,
+            "Files deleted after the scan",
+            15.0,
+            true,
+            INK,
+            0.0,
+        );
+        self.y += 21.75 + 4.0;
+        let sub = "Deleted at the user's request, oldest first, each with the copy that was kept. Figures in this report describe the results after these deletions.";
+        for l in self.plain_lines(sub, 10.5, false, CW) {
+            self.text(ML, self.y, 16.0, &l, 10.5, false, INK2, 0.0);
+            self.y += 16.0;
+        }
+        self.y += 10.0;
+        self.deleted_head();
+
+        for d in &m.deletions {
+            let date = parse_rfc3339(&d.at_utc)
+                .map(|t| m.clock.date(t))
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "Not recorded".to_string());
+            let path = display_path(&d.path);
+            let kept = format!("Kept: {}", display_path(&d.kept_path));
+            let path_lines = self.eng.wrap(&path, 9.5, false, path_w);
+            let kept_lines = self.eng.wrap(&kept, 9.0, false, path_w);
+            let how = match d.result.as_str() {
+                "recycled" => "Recycle Bin",
+                "deleted" => "Permanent",
+                "deleted_permanently_by_windows" => "Permanent, by Windows",
+                "deleted_unconfirmed" => "Gone, not confirmed",
+                _ => "Deleted",
+            };
+            let how_lines = self.eng.wrap(how, 9.5, false, how_w);
+            let h = (path_lines.len() as f32 * 13.8 + kept_lines.len() as f32 * 13.0)
+                .max(how_lines.len() as f32 * 13.8)
+                + 8.0;
+            if self.y + h > BOTTOM {
+                self.new_page();
+                self.y += 10.0;
+                let title = "Files deleted after the scan";
+                self.text(ML, self.y, 21.75, title, 15.0, true, INK, 0.0);
+                let w = self.eng.width(title, 15.0, true);
+                self.text(
+                    ML + w + 5.0,
+                    self.y,
+                    21.75,
+                    "(continued)",
+                    15.0,
+                    false,
+                    MUTED,
+                    0.0,
+                );
+                self.y += 21.75 + 10.0;
+                self.deleted_head();
+            }
+            let ty = self.y + 3.0;
+            self.text(ML + 6.0, ty, 13.8, &date, 9.5, false, MUTED, 0.0);
+            let mut ly = ty;
+            for l in &path_lines {
+                self.text(ML + 94.0, ly, 13.8, l, 9.5, false, INK2, 0.0);
+                ly += 13.8;
+            }
+            for l in &kept_lines {
+                self.text(ML + 94.0, ly, 13.0, l, 9.0, false, MUTED, 0.0);
+                ly += 13.0;
+            }
+            self.text_right(
+                ML + CW - 112.0,
+                ty,
+                13.8,
+                &human_size(d.size_bytes),
+                9.5,
+                false,
+                INK2,
+            );
+            for (k, l) in how_lines.iter().enumerate() {
+                self.text(
+                    ML + CW - 100.0,
+                    ty + k as f32 * 13.8,
+                    13.8,
+                    l,
+                    9.5,
+                    false,
+                    INK2,
+                    0.0,
+                );
+            }
+            self.y += h;
+            self.rect(ML, self.y - 1.0, CW, 1.0, FILL);
+        }
+        self.y += 22.0;
+    }
+
     // ---- end matter ----------------------------------------------------------------------
 
     fn end_matter(&mut self) {
         let m = self.m;
-        let text = "ClearVault CA only reads files; it did not change, move or delete anything. Files are listed as duplicates only when their contents are identical. This report supports the firm's review of stored data. It does not identify personal data and is not a certificate of compliance.";
+        let text = if m.deletions.is_empty() {
+            "ClearVault CA only reads files; it did not change, move or delete anything. Files are listed as duplicates only when their contents are identical. This report supports the firm's review of stored data. It does not identify personal data and is not a certificate of compliance."
+        } else {
+            "ClearVault CA read files to find duplicates. At the user's request it then deleted only the files listed under 'Files deleted after the scan', keeping at least one copy of each. This report supports the firm's review and record-keeping. It does not identify personal data and is not a certificate of compliance."
+        };
         let lines = self.plain_lines(text, 10.5, false, CW - 28.0);
         let note_h = lines.len() as f32 * 16.8 + 22.0;
         let need = 6.0 + 7.0 + 14.5 + 22.0 + 19.6 + 8.0 + 54.8 + 96.0 + 20.0 + note_h;
@@ -1252,6 +1404,13 @@ impl<'e, 'm, 'a> Layout<'e, 'm, 'a> {
             self.y += 14.5 + 22.0;
         } else {
             self.y += 40.0;
+        }
+        if !m.deletions.is_empty() {
+            self.deleted_section();
+            // The sign-off box and the closing note stay together on one page.
+            if self.y + 19.6 + 8.0 + 54.8 + 96.0 + 20.0 + note_h > BOTTOM {
+                self.new_page();
+            }
         }
         self.text(ML, self.y, 19.6, "Review", 13.5, true, INK, 0.0);
         self.y += 19.6 + 8.0;

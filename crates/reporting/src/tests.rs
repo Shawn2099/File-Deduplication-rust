@@ -9,6 +9,7 @@ fn meta(label: &str) -> ReportMeta {
         organisation_label: label.into(),
         unreadable_count: 4,
         skipped_locations: vec![],
+        deletions: vec![],
     }
 }
 
@@ -271,4 +272,167 @@ fn pdf_builds_with_only_bundled_fonts() {
     let bytes = pdf::render(&m, &files, 1_765_000_000, "test").unwrap();
     assert!(bytes.starts_with(b"%PDF"));
     assert!(bytes.len() > 5_000);
+}
+
+fn dels() -> Vec<domain::DeletionRecord> {
+    let rec = |at: &str, path: &str, result: &str| domain::DeletionRecord {
+        at_utc: at.into(),
+        path: path.into(),
+        size_bytes: 1500,
+        hash: "abc123".into(),
+        kept_path: r"D:\Keep\a.pdf".into(),
+        method: if result == "recycled" {
+            "recycle".into()
+        } else {
+            "permanent".into()
+        },
+        result: result.into(),
+    };
+    vec![
+        rec("2026-12-06T10:00:00Z", r"E:\Dup\=1+1.pdf", "recycled"),
+        rec("2026-12-06T10:00:01Z", r"E:\Dup\+SUM(A1).pdf", "deleted"),
+        rec(
+            "2026-12-06T10:00:02Z",
+            r"E:\Dup\@cmd.pdf",
+            "deleted_permanently_by_windows",
+        ),
+        rec("2026-12-06T10:00:03Z", r"E:\Dup\b.pdf", "recycled"),
+    ]
+}
+
+fn meta_with_deletions() -> ReportMeta {
+    ReportMeta {
+        deletions: dels(),
+        ..meta("Acme & Co")
+    }
+}
+
+#[test]
+fn deletion_counts_and_summary_line() {
+    let r = sample();
+    let m = ReportModel::build(&r, &meta_with_deletions(), Clock::UTC);
+    assert_eq!(m.deletions, dels());
+    assert_eq!(m.deleted_recycled, 2);
+    assert_eq!(m.deleted_permanent, 2);
+    assert_eq!(m.deleted_by_windows, 1);
+    assert_eq!(
+        m.deleted_line().unwrap(),
+        "Files deleted after the scan: 4 (Recycle Bin: 2, permanent: 2)"
+    );
+    // The group figures are untouched by the record.
+    let plain = ReportModel::build(&r, &meta("Acme & Co"), Clock::UTC);
+    assert_eq!(plain.deleted_line(), None);
+    assert_eq!((plain.groups, plain.extra_bytes), (m.groups, m.extra_bytes));
+}
+
+#[test]
+fn excel_without_deletions_has_no_deleted_sheet() {
+    let r = sample();
+    let m = ReportModel::build(&r, &meta("T"), Clock::UTC);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("n.xlsx");
+    write_excel(&m, &path).unwrap();
+    let mut wb: Xlsx<_> = open_workbook(&path).unwrap();
+    assert!(!wb.sheet_names().contains(&"Deleted Files".to_string()));
+    let summary = wb.worksheet_range("Summary").unwrap();
+    assert!(!summary
+        .rows()
+        .any(|r| r[0].to_string().contains("deleted after the scan")));
+}
+
+#[test]
+fn excel_deleted_sheet_matches_the_records_as_text() {
+    let r = sample();
+    let m = ReportModel::build(&r, &meta_with_deletions(), Clock::UTC);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("d.xlsx");
+    write_excel(&m, &path).unwrap();
+    let mut wb: Xlsx<_> = open_workbook(&path).unwrap();
+    assert_eq!(wb.sheet_names().last().unwrap(), "Deleted Files");
+    let sheet = wb.worksheet_range("Deleted Files").unwrap();
+    let rows: Vec<_> = sheet.rows().collect();
+    assert_eq!(rows.len(), 1 + dels().len());
+    let heads: Vec<String> = rows[0].iter().map(|c| c.to_string()).collect();
+    assert_eq!(
+        heads,
+        [
+            "Date",
+            "Full path",
+            "Size (bytes)",
+            "Method",
+            "Result",
+            "Kept copy",
+            "Hash"
+        ]
+    );
+    for (row, d) in rows.iter().skip(1).zip(dels()) {
+        assert_eq!(row[1], Data::String(d.path.clone()));
+        assert_eq!(num(&row[2]) as u64, d.size_bytes);
+        assert_eq!(row[5], Data::String(d.kept_path.clone()));
+        assert_eq!(row[6], Data::String(d.hash.clone()));
+        for c in [0, 1, 3, 4, 5, 6] {
+            assert!(matches!(row[c], Data::String(_)), "column {c} not text");
+        }
+    }
+    assert_eq!(rows[1][0], Data::String("2026-12-06 10:00:00".into()));
+    assert_eq!(rows[3][3], Data::String("Permanent".into()));
+    assert_eq!(rows[1][3], Data::String("Recycle Bin".into()));
+    // The formula-like names are plain text and nothing is a formula.
+    let formulas = wb.worksheet_formula("Deleted Files").unwrap();
+    assert!(formulas.rows().all(|r| r.iter().all(|c| c.is_empty())));
+    // Summary line.
+    let summary = wb.worksheet_range("Summary").unwrap();
+    let line = summary
+        .rows()
+        .find(|r| r[0] == Data::String("Files deleted after the scan".into()))
+        .expect("summary line");
+    assert_eq!(
+        line[1],
+        Data::String("4 (Recycle Bin: 2, permanent: 2)".into())
+    );
+}
+
+fn pdf_text(bytes: &[u8]) -> String {
+    let doc = lopdf::Document::load_mem(bytes).unwrap();
+    let pages: Vec<u32> = doc.get_pages().keys().copied().collect();
+    doc.extract_text(&pages).unwrap()
+}
+
+fn render_bundled(m: &ReportModel) -> Vec<u8> {
+    let dir = tempfile::tempdir().unwrap();
+    let files = FontFiles::load_from(dir.path()).unwrap();
+    pdf::render(m, &files, 1_765_000_000, "test").unwrap()
+}
+
+#[test]
+fn pdf_without_deletions_keeps_the_old_closing_note() {
+    let r = sample();
+    let m = ReportModel::build(&r, &meta("Acme & Co"), Clock::UTC);
+    let text = pdf_text(&render_bundled(&m));
+    assert!(
+        text.contains("did not change, move or delete anything"),
+        "{text}"
+    );
+    assert!(!text.contains("Files deleted after the scan"));
+}
+
+#[test]
+fn pdf_with_deletions_has_the_section_and_a_truthful_note() {
+    let r = sample();
+    let m = ReportModel::build(&r, &meta_with_deletions(), Clock::UTC);
+    let text = pdf_text(&render_bundled(&m));
+    assert!(text.contains("Files deleted after the scan"), "{text}");
+    assert!(text.contains("Recycle Bin: 2, permanent: 2"));
+    assert!(text.contains("Figures describe the results after these deletions."));
+    assert!(text.contains("supports"));
+    assert!(!text.contains("did not change, move or delete anything"));
+    for bad in ["certifies", "guarantee", "freed", "reclaim"] {
+        assert!(!text.to_lowercase().contains(bad), "found {bad}");
+    }
+    // "certif" appears only in "not a certificate".
+    let lower = text.to_lowercase();
+    assert_eq!(
+        lower.matches("certif").count(),
+        lower.matches("not a certificate").count()
+    );
 }

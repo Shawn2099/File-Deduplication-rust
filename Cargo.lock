@@ -5245,6 +5245,7 @@ dependencies = [
  "calamine",
  "domain",
  "krilla",
+ "lopdf",
  "rust_xlsxwriter",
  "rustybuzz",
  "tempfile",

@@ -4,8 +4,8 @@
 
 use crate::dates::{parse_rfc3339, Clock};
 use domain::{
-    category_of_name, display_path, drive_of, human_size, indian, Category, DuplicateGroup,
-    ReportMeta, ScanResult, ALL_CATEGORIES,
+    category_of_name, display_path, drive_of, human_size, indian, Category, DeletionRecord,
+    DuplicateGroup, ReportMeta, ScanResult, ALL_CATEGORIES,
 };
 use std::collections::HashMap;
 
@@ -109,6 +109,17 @@ pub struct ReportModel<'a> {
     pub older_files: u64,
     pub older_than_year: i32,
     pub sentence: Vec<Segment>,
+
+    /// Files deleted after the scan, oldest first. The group figures above already describe
+    /// the results after these deletions.
+    pub deletions: Vec<DeletionRecord>,
+    /// Moved to the Recycle Bin.
+    pub deleted_recycled: u64,
+    /// Not in the Recycle Bin: permanent deletes, including those Windows made itself.
+    pub deleted_permanent: u64,
+    /// The part of `deleted_permanent` that Windows deleted although the Recycle Bin was
+    /// asked to keep the file.
+    pub deleted_by_windows: u64,
 }
 
 /// Space used by extra copies of one group: size x (copies - 1).
@@ -121,6 +132,28 @@ pub fn group_extra_bytes(g: &DuplicateGroup) -> u64 {
 /// looser: a mixed group such as `a.jpg` + `b.mp4` appears under both categories.)
 pub fn group_category(g: &DuplicateGroup) -> Category {
     category_of_name(&g.file_name)
+}
+
+/// How a deleted file left its folder, in plain words (PDF column and Excel "Method").
+pub fn deletion_method_label(d: &DeletionRecord) -> &'static str {
+    if d.result == "recycled" {
+        "Recycle Bin"
+    } else {
+        "Permanent"
+    }
+}
+
+/// What happened, in plain words (Excel "Result"; the PDF shortens it).
+pub fn deletion_result_label(d: &DeletionRecord) -> &'static str {
+    match d.result.as_str() {
+        "recycled" => "Moved to the Recycle Bin",
+        "deleted" => "Deleted permanently",
+        "deleted_permanently_by_windows" => {
+            "Deleted permanently by Windows (Recycle Bin did not keep it)"
+        }
+        "deleted_unconfirmed" => "Gone, not confirmed in the Recycle Bin",
+        _ => "Deleted",
+    }
 }
 
 fn why_skipped(reason: &str) -> &'static str {
@@ -390,9 +423,39 @@ impl<'a> ReportModel<'a> {
             older_files,
             older_than_year,
             sentence: Vec::new(),
+            deleted_recycled: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result == "recycled")
+                .count() as u64,
+            deleted_permanent: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result != "recycled")
+                .count() as u64,
+            deleted_by_windows: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result == "deleted_permanently_by_windows")
+                .count() as u64,
+            deletions: meta.deletions.clone(),
         };
         model.sentence = model.build_sentence();
         model
+    }
+
+    /// "Files deleted after the scan: N (Recycle Bin: a, permanent: b)"; `None` when nothing
+    /// was deleted.
+    pub fn deleted_line(&self) -> Option<String> {
+        if self.deletions.is_empty() {
+            return None;
+        }
+        Some(format!(
+            "Files deleted after the scan: {} (Recycle Bin: {}, permanent: {})",
+            indian(self.deletions.len() as u64),
+            indian(self.deleted_recycled),
+            indian(self.deleted_permanent)
+        ))
     }
 
     fn build_sentence(&self) -> Vec<Segment> {
@@ -551,6 +614,7 @@ pub(crate) mod tests {
                 path: PathBuf::from(r"F:\"),
                 reason: "unavailable".into(),
             }],
+            deletions: Vec::new(),
         }
     }
 

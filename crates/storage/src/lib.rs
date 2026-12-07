@@ -31,6 +31,10 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// What `load_report_source` returns: the scan, the unreadable-file count, the locations left
+/// out and the deletion record.
+pub type ReportSource = (ScanResult, u64, Vec<SkippedLocation>, Vec<DeletionRecord>);
+
 /// How [`Store::open`] found the database file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenOutcome {
@@ -295,10 +299,9 @@ impl Store {
     }
 
     /// Everything a report needs from the snapshot, in one call: the scan, the number of files
-    /// that could not be read and the locations left out. `None` when there is no snapshot.
-    pub fn load_report_source(
-        &self,
-    ) -> Result<Option<(ScanResult, u64, Vec<SkippedLocation>)>, StorageError> {
+    /// that could not be read, the locations left out and the files deleted since the scan.
+    /// `None` when there is no snapshot.
+    pub fn load_report_source(&self) -> Result<Option<ReportSource>, StorageError> {
         let Some(result) = self.load_scan_result()? else {
             return Ok(None);
         };
@@ -306,7 +309,7 @@ impl Store {
             Some(s) => (s.skipped.count, s.skipped_locations),
             None => (0, Vec::new()),
         };
-        Ok(Some((result, count, locations)))
+        Ok(Some((result, count, locations, self.deletions()?)))
     }
 
     /// Rebuilds the stored scan as a `ScanResult` (for reports): groups in stored order with

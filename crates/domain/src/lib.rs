@@ -830,6 +830,8 @@ pub struct ReportMeta {
     pub unreadable_count: u64,
     /// Selected locations left out of the scan.
     pub skipped_locations: Vec<SkippedLocation>,
+    /// Files deleted since the scan, oldest first (empty when none were).
+    pub deletions: Vec<DeletionRecord>,
 }
 
 impl ReportMeta {

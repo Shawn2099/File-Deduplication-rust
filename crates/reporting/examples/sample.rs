@@ -3,7 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)] // test/dev code only
 
 use domain::{
-    DuplicateFile, DuplicateGroup, ReportFormat, ReportMeta, ScanResult, SkippedLocation,
+    DeletionRecord, DuplicateFile, DuplicateGroup, ReportFormat, ReportMeta, ScanResult,
+    SkippedLocation,
 };
 use reporting::{export_model, Clock, ReportModel};
 use std::path::PathBuf;
@@ -95,6 +96,7 @@ fn main() {
             path: PathBuf::from(r"F:\"),
             reason: "drive not available".into(),
         }],
+        deletions: sample_deletions(),
     };
     for (tag, label, trial) in [
         (
@@ -125,4 +127,39 @@ fn main() {
             );
         }
     }
+}
+
+fn sample_deletions() -> Vec<DeletionRecord> {
+    let rec = |at: &str, path: &str, size: u64, method: &str, result: &str| DeletionRecord {
+        at_utc: at.into(),
+        path: path.into(),
+        size_bytes: size,
+        hash: "a3f1c9d2e7b84a0f5c6e1d3b9a2f4c8e7d6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f".into(),
+        kept_path: r"D:\Clients\Sharma\Statement.pdf".into(),
+        method: method.into(),
+        result: result.into(),
+    };
+    vec![
+        rec(
+            "2026-12-06T10:15:30Z",
+            r"E:\Backup\Sharma\Statement.pdf",
+            2_400_000,
+            "recycle",
+            "recycled",
+        ),
+        rec(
+            "2026-12-06T10:15:31Z",
+            r"E:\Backup\=cmd()|calc.pdf",
+            48_000,
+            "permanent",
+            "deleted",
+        ),
+        rec(
+            "2026-12-06T10:15:32Z",
+            r"E:\Backup\Old\Return 2019.xlsx",
+            910_000,
+            "recycle",
+            "deleted_permanently_by_windows",
+        ),
+    ]
 }

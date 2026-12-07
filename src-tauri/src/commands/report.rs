@@ -56,7 +56,7 @@ async fn export(
     // One closure so the scan, the unreadable count and the skipped locations come from the
     // same snapshot.
     let source = with_store(app.clone(), |s| s.load_report_source()).await?;
-    let Some((result, unreadable_count, skipped_locations)) = source else {
+    let Some((result, unreadable_count, skipped_locations, deletions)) = source else {
         return Err(IpcError::internal(MSG_NO_SCAN_RESULTS));
     };
     *groups = Some(result.total_groups as u64);
@@ -102,6 +102,7 @@ async fn export(
         organisation_label: services.licensing.info().report_label(),
         unreadable_count,
         skipped_locations,
+        deletions,
     };
     let out = path.clone();
     tauri::async_runtime::spawn_blocking(move || {

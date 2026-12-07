@@ -1,11 +1,15 @@
 //! Excel export: Summary, Duplicate Groups (one row per file, split into "(2)", "(3)" ... sheets
-//! without ever splitting a group), By Type and By Location.
+//! without ever splitting a group), By Type, By Location and, only when files were deleted
+//! after the scan, Deleted Files.
 //!
 //! Every text cell is written with `write_string` (never `write`), so a file called
 //! `=cmd()` or `+1+1` is stored as plain text and can never become a formula. There are no
 //! formulas anywhere. The big sheets use constant-memory mode.
 
-use crate::model::{group_category, group_extra_bytes, ReportModel};
+use crate::dates::parse_rfc3339;
+use crate::model::{
+    deletion_method_label, deletion_result_label, group_category, group_extra_bytes, ReportModel,
+};
 use domain::{display_path, drive_of, human_size};
 use rust_xlsxwriter::{Color, Format, FormatAlign, Workbook, Worksheet, XlsxError};
 use std::path::Path;
@@ -100,6 +104,9 @@ pub(crate) fn write_excel_with_limit(
 
     type_sheet(wb.add_worksheet(), model, &st).map_err(err)?;
     location_sheet(wb.add_worksheet(), model, &st).map_err(err)?;
+    if !model.deletions.is_empty() {
+        deleted_sheet(wb.add_worksheet(), model, &st).map_err(err)?;
+    }
 
     wb.save(path).map_err(err)?;
     Ok(stats)
@@ -160,7 +167,22 @@ fn summary_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(),
     num(ws, "Space Used by Extra Copies (bytes)", m.extra_bytes)?;
     ws.write_string_with_format(row, 0, "Space Used by Extra Copies", &st.label)?;
     ws.write_string(row, 1, human_size(m.extra_bytes))?;
-    row += 2;
+    row += 1;
+    if let Some(line) = m.deleted_line() {
+        let (label, value) = line.split_once(": ").unwrap_or(("", &line));
+        ws.write_string_with_format(row, 0, label, &st.label)?;
+        ws.write_string_with_format(row, 1, value, &st.wrap)?;
+        row += 1;
+        ws.write_string_with_format(row, 0, "Note", &st.label)?;
+        ws.write_string_with_format(
+            row,
+            1,
+            "Figures describe the results after these deletions.",
+            &st.wrap,
+        )?;
+        row += 1;
+    }
+    row += 1;
     ws.write_string_with_format(row, 0, "In short", &st.label)?;
     ws.write_string_with_format(row, 1, clean(&m.sentence_text()), &st.wrap)?;
     Ok(())
@@ -313,5 +335,42 @@ fn location_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<()
         ws.write_number(row, 4, pct(f.bytes, m.total_bytes))?;
         row += 1;
     }
+    Ok(())
+}
+
+/// One row per file deleted after the scan (strings and numbers only), oldest first.
+fn deleted_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(), XlsxError> {
+    ws.set_name("Deleted Files")?;
+    let heads = [
+        "Date",
+        "Full path",
+        "Size (bytes)",
+        "Method",
+        "Result",
+        "Kept copy",
+        "Hash",
+    ];
+    let widths = [20.0, 90.0, 16.0, 14.0, 52.0, 90.0, 66.0];
+    for (c, (h, w)) in heads.iter().zip(widths).enumerate() {
+        ws.set_column_width(c as u16, w)?;
+        ws.write_string_with_format(0, c as u16, *h, &st.head)?;
+    }
+    ws.set_freeze_panes(1, 0)?;
+    let mut row = 1u32;
+    for d in &m.deletions {
+        let when = parse_rfc3339(&d.at_utc)
+            .map(|t| m.clock.iso(t))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| d.at_utc.clone());
+        ws.write_string(row, 0, clean(&when))?;
+        ws.write_string(row, 1, clean(&display_path(&d.path)))?;
+        ws.write_number_with_format(row, 2, d.size_bytes as f64, &st.count)?;
+        ws.write_string(row, 3, deletion_method_label(d))?;
+        ws.write_string(row, 4, deletion_result_label(d))?;
+        ws.write_string(row, 5, clean(&display_path(&d.kept_path)))?;
+        ws.write_string(row, 6, clean(&d.hash))?;
+        row += 1;
+    }
+    ws.autofilter(0, 0, row.saturating_sub(1).max(1), 6)?;
     Ok(())
 }
