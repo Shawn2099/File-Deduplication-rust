@@ -88,10 +88,6 @@
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
             <span data-design-text-token="body-sm">Report Preferences</span>
           </a>
-          <a href="settings_appearance.html" class="settings-nav-item w-full text-left flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">palette</span>
-            <span data-design-text-token="body-sm">Appearance</span>
-          </a>
           <a href="settings_diagnostics.html" class="settings-nav-item w-full text-left flex items-center gap-gutter-sm px-3.5 py-2.5 rounded bg-light-surface-variant text-light-primary font-label text-label-sm">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">build</span>
             <span data-design-text-token="label-sm">Diagnostics</span>
@@ -299,87 +295,6 @@
               </p>
             </section>
 
-            <!-- 4. Appearance -->
-            <section id="section-appearance" class="settings-panel hidden flex flex-col gap-gutter-md">
-              <div class="flex flex-col gap-1">
-                <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Appearance</h2>
-                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                  Customise how ClearVault looks on your computer.
-                </p>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md" role="radiogroup" aria-label="Theme">
-                <!-- Light Theme Card with Visual Preview -->
-                <button type="button" role="radio" aria-checked="true" data-theme="light" data-on-click="selectTheme(&#39;light&#39;)" class="theme-card text-left p-gutter-md rounded-md border-2 border-light-primary bg-light-surface-variant/40 flex flex-col gap-gutter-sm transition-colors duration-state-change">
-                  <div class="w-full h-20 rounded border border-light-outline-variant bg-light-surface p-2 flex flex-col gap-1.5 overflow-hidden" aria-hidden="true">
-                    <div class="h-2.5 w-full rounded-sm bg-light-surface-container flex items-center gap-1 px-1">
-                      <span class="w-1.5 h-1.5 rounded-full bg-light-primary"></span>
-                      <span class="h-1 w-8 rounded-full bg-light-outline-variant"></span>
-                    </div>
-                    <div class="flex-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant p-1.5 flex flex-col gap-1">
-                      <span class="h-1.5 w-16 rounded-full bg-light-on-surface/70"></span>
-                      <span class="h-1.5 w-10 rounded-full bg-light-primary"></span>
-                    </div>
-                  </div>
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex flex-col">
-                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Light</span>
-                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Default</span>
-                    </div>
-                    <span class="theme-radio w-5 h-5 shrink-0 rounded-full border-2 border-light-primary flex items-center justify-center">
-                      <span class="w-2.5 h-2.5 rounded-full bg-light-primary"></span>
-                    </span>
-                  </div>
-                </button>
-
-                <!-- Dark Theme Card with Visual Preview -->
-                <button type="button" role="radio" aria-checked="false" data-theme="dark" data-on-click="selectTheme(&#39;dark&#39;)" class="theme-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-gutter-sm transition-colors duration-state-change">
-                  <div class="w-full h-20 rounded border border-dark-outline-variant bg-dark-surface p-2 flex flex-col gap-1.5 overflow-hidden" aria-hidden="true">
-                    <div class="h-2.5 w-full rounded-sm bg-dark-surface-container-high flex items-center gap-1 px-1">
-                      <span class="w-1.5 h-1.5 rounded-full bg-dark-primary"></span>
-                      <span class="h-1 w-8 rounded-full bg-dark-outline"></span>
-                    </div>
-                    <div class="flex-1 rounded-sm bg-dark-surface-container border border-dark-outline-variant p-1.5 flex flex-col gap-1">
-                      <span class="h-1.5 w-16 rounded-full bg-dark-on-surface/80"></span>
-                      <span class="h-1.5 w-10 rounded-full bg-dark-primary"></span>
-                    </div>
-                  </div>
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex flex-col">
-                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Dark</span>
-                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Low-light mode</span>
-                    </div>
-                    <span class="theme-radio w-5 h-5 shrink-0 rounded-full border-2 border-light-outline flex items-center justify-center"></span>
-                  </div>
-                </button>
-
-                <!-- System Default Card with Split Visual Preview -->
-                <button type="button" role="radio" aria-checked="false" data-theme="system" data-on-click="selectTheme(&#39;system&#39;)" class="theme-card text-left p-gutter-md rounded-md border border-light-outline-variant bg-light-surface hover:bg-light-surface-container-low flex flex-col gap-gutter-sm transition-colors duration-state-change">
-                  <div class="w-full h-20 rounded border border-light-outline-variant flex overflow-hidden" aria-hidden="true">
-                    <div class="w-1/2 bg-light-surface p-2 flex flex-col gap-1.5 border-r border-light-outline-variant">
-                      <div class="h-2.5 w-full rounded-sm bg-light-surface-container"></div>
-                      <div class="flex-1 rounded-sm bg-light-surface-container-low border border-light-outline-variant p-1">
-                        <span class="block h-1.5 w-8 rounded-full bg-light-primary"></span>
-                      </div>
-                    </div>
-                    <div class="w-1/2 bg-dark-surface p-2 flex flex-col gap-1.5">
-                      <div class="h-2.5 w-full rounded-sm bg-dark-surface-container-high"></div>
-                      <div class="flex-1 rounded-sm bg-dark-surface-container border border-dark-outline-variant p-1">
-                        <span class="block h-1.5 w-8 rounded-full bg-dark-primary"></span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex flex-col">
-                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">System Default</span>
-                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Follows Windows</span>
-                    </div>
-                    <span class="theme-radio w-5 h-5 shrink-0 rounded-full border-2 border-light-outline flex items-center justify-center"></span>
-                  </div>
-                </button>
-              </div>
-            </section>
-
             <!-- 5. Diagnostics -->
             <section id="section-diagnostics" class="settings-panel flex flex-col gap-gutter-md">
               <div class="flex flex-col gap-1">
@@ -475,7 +390,7 @@
       <div class="flex flex-col gap-gutter-sm">
         <h2 id="restore-dialog-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Restore default settings?</h2>
         <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-          Scan protections, performance, appearance and diagnostic logging return to their defaults, and custom excluded folders are removed. Your licence and saved scan results are not affected.
+          Scan protections, performance and diagnostic logging return to their defaults, and custom excluded folders are removed. Your licence and saved scan results are not affected.
         </p>
       </div>
       <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">

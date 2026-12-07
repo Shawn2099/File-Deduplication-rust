@@ -252,3 +252,5 @@ Run a licence check (`cargo deny check licenses`) after each addition.
 - MSI only at phase ends; copy it out and delete `target\release\bundle`.
 - Fixtures in the system temp folder, deleted by each test; the 200,000-file corpus uses tiny files or a synthetic snapshot.
 - One Rust-compiling agent at a time.
+
+**Later app version, not V1: dark mode / Appearance setting (user decision 2026-12-07).** No dark styles were ever built, so the Appearance page and sidebar entry were removed for V1; the saved setting stays "light" (`wire/settings.js` falls back to it). Restore the page from git history (`ui/app/settings_appearance.html` and the "Appearance" sections/nav items in the other `settings*.html`) once dark styles exist.
