@@ -1104,11 +1104,7 @@ mod tests {
             modified_timestamp: Some(mtime(p)),
             modified_nanos: None,
         };
-        let h = store_with(vec![DuplicateGroup::new(
-            "hh".into(),
-            4,
-            vec![mk(&a), mk(&b)],
-        )]);
+        let h = store_with(vec![DuplicateGroup::new("hh", 4, vec![mk(&a), mk(&b)])]);
         let files = all_ids(&h);
         let victim = files.iter().find(|f| f.2 == a).unwrap().0;
         let loaded = load_groups(&h.lock(), &[victim]).unwrap();
