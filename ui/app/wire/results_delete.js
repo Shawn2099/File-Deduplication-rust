@@ -480,12 +480,20 @@
     wire(card, { cancel: closeModal, confirm: () => { if (ok) start(ids, ids); } });
   }
 
+  // A second click on Confirm (or Skip) while start_delete is in flight must not send a second
+  // request: it would come back "busy" and show "Nothing was deleted" over a running delete.
+  let starting = false;
   async function startRun(fileIds, mode, confirmed) {
+    if (starting || running) return;
+    starting = true;
+    if (modal) modal.querySelectorAll("button[data-act]").forEach((b) => { b.disabled = true; });
     let started;
     try {
       started = await callDelete("start_delete", { fileIds, mode, confirmedPermanentIds: confirmed });
     } catch (e) {
       return failModal(e); // record_unavailable / no Recycle Bin session: the backend's message
+    } finally {
+      starting = false;
     }
     runId = started && started.run_id ? String(started.run_id) : "";
     setRunning(true);
