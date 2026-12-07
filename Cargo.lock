@@ -880,6 +880,7 @@ dependencies = [
 name = "clearvault-ca"
 version = "0.9.3"
 dependencies = [
+ "calamine",
  "core-engine",
  "csv",
  "domain",
@@ -888,11 +889,13 @@ dependencies = [
  "reporting",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "storage",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "tempfile",
  "testkit",
  "time",
  "tracing",

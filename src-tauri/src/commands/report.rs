@@ -205,3 +205,116 @@ async fn reveal(path: &Path) -> IpcResult<()> {
             IpcError::from_code(ErrorCode::Missing)
         })
 }
+
+// ---------------------------------------------------------------------------
+// The scan folder (reports plan chunk 3)
+// ---------------------------------------------------------------------------
+
+use crate::reports::{self, ReportLock, ReportProblem, ReportState};
+use serde::Serialize;
+
+/// The scan folder a command used, and whether it had to be created again (B2).
+#[derive(Serialize)]
+pub struct FolderView {
+    pub folder: String,
+    pub recreated: bool,
+}
+
+/// True while a scan or a delete runs: nothing may write into the scan folder then.
+fn scan_or_delete_running(app: &AppHandle) -> bool {
+    let s = app.state::<crate::state::Shared>();
+    let s = s.lock();
+    s.status.state == "running" || s.delete_running
+}
+
+fn problem_error(p: &ReportProblem) -> IpcError {
+    IpcError::new(ErrorCode::ReportsFolderUnavailable, p.to_string())
+}
+
+/// Where the scan's reports are: the folder, whether `Scan result.xlsx` is in it, and so on.
+/// Reads only; creates nothing.
+#[tauri::command]
+pub async fn get_report_state(app: AppHandle) -> IpcResult<ReportState> {
+    tauri::async_runtime::spawn_blocking(move || {
+        reports::with_app_ctx(&app, reports::report_state).map_err(|e| problem_error(&e))
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}
+
+/// Opens the scan folder (`scan` true and the folder exists) or otherwise the reports parent
+/// folder, which is created if it is missing.
+#[tauri::command]
+pub async fn open_reports_folder(app: AppHandle, scan: bool) -> IpcResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let fail = || IpcError::internal("Could not open the reports folder.");
+        let settings = crate::state::load_settings(&app);
+        let store = app.state::<crate::store::StoreHandle>();
+        let scan_dir = if scan {
+            store
+                .lock()
+                .scan_facts()
+                .ok()
+                .flatten()
+                .and_then(|f| f.report_dir)
+                .filter(|d| d.is_dir())
+        } else {
+            None
+        };
+        let dir = match scan_dir {
+            Some(d) => d,
+            None => {
+                let parent = reports::report_parent(&settings);
+                std::fs::create_dir_all(&parent).map_err(|_| fail())?;
+                parent
+            }
+        };
+        shell::open(&dir).map_err(|_| fail())
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}
+
+/// Tries the scan folder again (after the user picked another reports folder in Settings).
+#[tauri::command]
+pub async fn retry_scan_report(app: AppHandle) -> IpcResult<FolderView> {
+    if scan_or_delete_running(&app) {
+        return Err(ErrorCode::Busy.into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let lock = app.state::<ReportLock>();
+        let guard = lock.lock();
+        reports::ensure_scan_folder_app(&app, &guard)
+            .map(|ok| FolderView {
+                folder: ok.dir.to_string_lossy().into_owned(),
+                recreated: ok.recreated,
+            })
+            .map_err(|e| problem_error(&e))
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}
+
+/// Saves the scan's reports straight into a folder the user chose (the "Choose folder"
+/// answer when the old folder cannot be reached).
+#[tauri::command]
+pub async fn save_scan_report_to(app: AppHandle, folder: String) -> IpcResult<FolderView> {
+    if scan_or_delete_running(&app) {
+        return Err(ErrorCode::Busy.into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let lock = app.state::<ReportLock>();
+        let guard = lock.lock();
+        let folder = PathBuf::from(folder);
+        reports::with_app_ctx(&app, |ctx| {
+            reports::save_scan_report_to(ctx, &guard, &folder)
+        })
+        .map(|ok| FolderView {
+            folder: ok.dir.to_string_lossy().into_owned(),
+            recreated: ok.recreated,
+        })
+        .map_err(|e| problem_error(&e))
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}

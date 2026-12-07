@@ -32,6 +32,7 @@ pub enum ErrorCode {
     Busy,
     RecordUnavailable,
     TooManyFiles,
+    ReportsFolderUnavailable,
 }
 
 pub const MSG_INTERNAL: &str = "Something went wrong. Please try again.";
@@ -68,6 +69,8 @@ pub const MSG_BUSY: &str = "A scan or a delete is already running. Please wait f
 pub const MSG_RECORD_UNAVAILABLE: &str =
     "The deletion record could not be created, so nothing was deleted.";
 pub const MSG_TOO_MANY_FILES: &str = "At most 100,000 files per delete. Untick some files.";
+pub const MSG_REPORTS_FOLDER_UNAVAILABLE: &str =
+    "The reports folder could not be used. Choose another folder and try again.";
 pub const MSG_INVALID_ORGANISATION: &str =
     "Please enter your organisation name (up to 120 characters, without the | character).";
 pub const MSG_LICENCE_NOT_SAVED: &str =
@@ -116,6 +119,7 @@ impl ErrorCode {
             Self::Busy => MSG_BUSY,
             Self::RecordUnavailable => MSG_RECORD_UNAVAILABLE,
             Self::TooManyFiles => MSG_TOO_MANY_FILES,
+            Self::ReportsFolderUnavailable => MSG_REPORTS_FOLDER_UNAVAILABLE,
         }
     }
 }
@@ -170,7 +174,7 @@ impl std::error::Error for IpcError {}
 mod tests {
     use super::*;
 
-    const ALL: [(ErrorCode, &str); 23] = [
+    const ALL: [(ErrorCode, &str); 24] = [
         (ErrorCode::Internal, "internal"),
         (ErrorCode::NotImplemented, "not_implemented"),
         (ErrorCode::InvalidInput, "invalid_input"),
@@ -197,6 +201,10 @@ mod tests {
         (ErrorCode::Busy, "busy"),
         (ErrorCode::RecordUnavailable, "record_unavailable"),
         (ErrorCode::TooManyFiles, "too_many_files"),
+        (
+            ErrorCode::ReportsFolderUnavailable,
+            "reports_folder_unavailable",
+        ),
     ];
 
     #[test]

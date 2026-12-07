@@ -214,7 +214,8 @@ fn volumes_of<'a>(paths: impl Iterator<Item = &'a Path>) -> Vec<PathBuf> {
 /// Protections that never follow the user's skip switches (`Skips::ALL`), plus the own data
 /// folder and the custom exclusions.
 fn resolve(app: &AppHandle, volumes: &[PathBuf]) -> IpcResult<ProtectionSet> {
-    let settings = load_settings_strict(app)?;
+    // D4: the reports folder is protected like the own data folder (more protection only).
+    let settings = crate::reports::with_reports_excluded(&load_settings_strict(app)?);
     let own = data_dir(app).map_err(|_| IpcError::internal(MSG_PROTECTIONS_UNCONFIRMED))?;
     resolve_protections_with(volumes, &settings, &own, Skips::ALL).map_err(|e| {
         tracing::warn!("delete protections could not be resolved: {e}");

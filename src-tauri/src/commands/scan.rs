@@ -372,7 +372,8 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
     // Protections and roots are resolved together (a typed root can be an alias of another
     // volume), and every scan root must be readable, before anything starts. Listing a
     // network share can be slow, so this runs off the UI thread.
-    let resolve_settings = settings.clone();
+    // D4: the reports folder is protected like ClearVault's own data folder (not saved).
+    let resolve_settings = crate::reports::with_reports_excluded(&settings);
     let prepared = tauri::async_runtime::spawn_blocking(move || {
         let prepared = prepare_scan(&roots, &resolve_settings, &own_data).map_err(|e| match e {
             PrepareError::Roots(RootsError::NoUsableRoots) => {
@@ -556,15 +557,48 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
         if let Some(dir) = &data {
             remove_scan_marker(dir);
         }
-        let mut slot = shared.lock();
-        guard.published = true;
-        if slot.generation != generation {
-            return; // a newer scan owns the slot now
+        let completed = matches!(end, ScanEnd::Completed { .. });
+        {
+            let mut slot = shared.lock();
+            guard.published = true;
+            if slot.generation != generation {
+                return; // a newer scan owns the slot now
+            }
+            slot.cancel = None;
+            apply_end(&mut slot.status, end);
         }
-        slot.cancel = None;
-        apply_end(&mut slot.status, end);
+        // The results are already showing; the folder and the workbook follow without
+        // delaying or failing the scan.
+        if completed {
+            spawn_report_thread(app.clone(), generation);
+        }
     });
     Ok(())
+}
+
+/// Writes the scan folder and `Scan result.xlsx` on a normal-priority thread of its own (never
+/// the scan pool). A problem is stored in the scan status, once, if this scan still owns it.
+fn spawn_report_thread(app: AppHandle, generation: u64) {
+    let spawned = std::thread::Builder::new()
+        .name("clearvault-report".into())
+        .spawn(move || {
+            let outcome = {
+                let lock = app.state::<crate::reports::ReportLock>();
+                let guard = lock.lock();
+                crate::reports::ensure_scan_folder_app(&app, &guard)
+            };
+            if let Err(problem) = outcome {
+                tracing::warn!("scan report could not be saved");
+                let shared = app.state::<Shared>();
+                let mut slot = shared.lock();
+                if slot.generation == generation {
+                    slot.status.report_problem = Some(problem.to_string());
+                }
+            }
+        });
+    if spawned.is_err() {
+        tracing::warn!("report thread could not be started");
+    }
 }
 
 #[tauri::command(async)]

@@ -27,11 +27,14 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 csv = "1"
-time = { version = "0.3", features = ["local-offset"] }
+time = { version = "0.3", features = ["local-offset", "parsing"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 testkit = { path = "../crates/testkit" }
+calamine = "0.32"
+sha2 = "0.10"
+tempfile = "3"
 
 [lints]
 workspace = true

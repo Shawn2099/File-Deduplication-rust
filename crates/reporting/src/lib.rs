@@ -108,16 +108,27 @@ fn sha256_file(path: &Path) -> std::io::Result<String> {
 /// `Scan result.xlsx` is an error (`ERR_EXISTS`) and is never overwritten. Afterwards the
 /// file's read-only attribute is set. No temporary file is left behind on failure.
 pub fn write_scan_result(model: &ReportModel, dir: &Path) -> Result<ScanResultFile, String> {
-    write_scan_file(dir, |tmp| {
+    write_scan_result_named(model, dir, SCAN_RESULT_NAME)
+}
+
+/// As [`write_scan_result`] with another file name (`Scan result (2).xlsx`, chosen by the
+/// caller with `folder::unique_file` when a user-chosen folder already has one).
+pub fn write_scan_result_named(
+    model: &ReportModel,
+    dir: &Path,
+    file_name: &str,
+) -> Result<ScanResultFile, String> {
+    write_scan_file(dir, file_name, |tmp| {
         excel::write_scan_workbook(model, tmp).map(|_| ())
     })
 }
 
 fn write_scan_file(
     dir: &Path,
+    file_name: &str,
     write: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<ScanResultFile, String> {
-    let target = dir.join(SCAN_RESULT_NAME);
+    let target = dir.join(file_name);
     if target.exists() {
         return Err(ERR_EXISTS.to_string());
     }

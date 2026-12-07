@@ -8,6 +8,7 @@ pub mod error;
 pub mod events;
 pub mod logging;
 pub mod panic;
+pub mod reports;
 pub mod state;
 pub mod store;
 
@@ -45,6 +46,7 @@ pub fn run_with_services(services: AppServices) {
         .manage(state::DeleteSlot::default())
         .manage(state::ProtectionCache::default())
         .manage(commands::report::LastReport::default())
+        .manage(reports::ReportLock::default())
         .setup(|app| {
             let settings = load_settings(app.handle());
             logging::init(settings.diagnostic_logging_enabled);
@@ -77,9 +79,14 @@ pub fn run_with_services(services: AppServices) {
             commands::settings::get_default_exclusions,
             commands::settings::get_protection_state,
             commands::settings::set_protection_switch,
+            commands::settings::check_report_folder,
             commands::report::export_report,
             commands::report::estimate_pdf_pages,
             commands::report::reveal_last_report,
+            commands::report::get_report_state,
+            commands::report::open_reports_folder,
+            commands::report::retry_scan_report,
+            commands::report::save_scan_report_to,
             commands::licence::get_licence_info,
             commands::licence::create_activation_request,
             commands::licence::export_activation_request,

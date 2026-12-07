@@ -42,6 +42,9 @@ pub struct ScanStatus {
     pub reason_code: Option<ScanFailureReason>,
     /// Files or folders the engine could not read during the scan.
     pub skipped_count: u64,
+    /// Set after a completed scan when its report folder or `Scan result.xlsx` could not be
+    /// saved, in plain words. The Results page shows it once; the next scan clears it.
+    pub report_problem: Option<String>,
 }
 
 #[derive(Default)]

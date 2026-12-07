@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-report-folder"
+description = "Enables the check_report_folder command without any pre-configured scope."
+commands.allow = ["check_report_folder"]
+
+[[permission]]
+identifier = "deny-check-report-folder"
+description = "Denies the check_report_folder command without any pre-configured scope."
+commands.deny = ["check_report_folder"]
