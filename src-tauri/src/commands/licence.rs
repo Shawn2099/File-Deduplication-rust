@@ -14,6 +14,25 @@ use tauri_plugin_dialog::DialogExt;
 /// Largest response file the app will read.
 const MAX_RESPONSE_BYTES: u64 = 64 * 1024;
 
+/// Longest licence key text accepted (a real key is 24 characters; room for pasted spaces).
+const MAX_KEY_INPUT_CHARS: usize = 64;
+/// Longest organisation name text accepted (the licensing crate allows 120 once trimmed).
+const MAX_ORG_INPUT_CHARS: usize = 200;
+
+/// Refuses an oversized licence key or organisation name before it reaches the licensing code.
+pub fn check_licence_input(licence_key: &str, organisation: &str) -> IpcResult<()> {
+    if licence_key.chars().count() > MAX_KEY_INPUT_CHARS {
+        return Err(ErrorCode::InvalidLicenceKey.into());
+    }
+    if organisation.chars().count() > MAX_ORG_INPUT_CHARS {
+        return Err(IpcError::new(
+            ErrorCode::InvalidInput,
+            MSG_INVALID_ORGANISATION,
+        ));
+    }
+    Ok(())
+}
+
 /// Maps a licence failure to the code the UI turns into the matching dialog.
 pub fn licence_error(e: LicenceError) -> IpcError {
     match e {
@@ -42,6 +61,7 @@ pub fn create_activation_request(
     licence_key: String,
     organisation: String,
 ) -> IpcResult<ActivationRequest> {
+    check_licence_input(&licence_key, &organisation)?;
     services
         .licensing
         .create_request(&licence_key, &organisation)
@@ -56,6 +76,7 @@ pub async fn export_activation_request(
     licence_key: String,
     organisation: String,
 ) -> IpcResult<Option<String>> {
+    check_licence_input(&licence_key, &organisation)?;
     let request = app
         .state::<AppServices>()
         .licensing
@@ -148,6 +169,24 @@ mod tests {
             Box::new(|| 1_800_000_000),
         );
         (mgr, dir)
+    }
+
+    #[test]
+    fn licence_input_limits() {
+        assert!(check_licence_input(&"K".repeat(MAX_KEY_INPUT_CHARS), "Rao & Co").is_ok());
+        assert!(check_licence_input("CVCA-X", &"o".repeat(MAX_ORG_INPUT_CHARS)).is_ok());
+        assert_eq!(
+            check_licence_input(&"K".repeat(MAX_KEY_INPUT_CHARS + 1), "Rao")
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidLicenceKey
+        );
+        assert_eq!(
+            check_licence_input("CVCA-X", &"o".repeat(MAX_ORG_INPUT_CHARS + 1))
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidInput
+        );
     }
 
     #[test]

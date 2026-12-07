@@ -13,6 +13,7 @@ use crate::store::StoreHandle;
 use core_engine::completion::{
     inaccessible_roots, is_accessible, run_scan_checked, ScanEnd, REAL_CHECKS,
 };
+use core_engine::roots::MAX_PATH_CHARS;
 use core_engine::{
     prepare_scan, scan_config, PrepareError, ProtectionReason, RootsError, SkipReason, SkippedRoot,
 };
@@ -296,8 +297,29 @@ pub fn split_selection(raw: Vec<String>) -> (Vec<PathBuf>, Vec<SkippedLocation>)
     (valid, invalid)
 }
 
+/// Most locations one scan may start with (the same cap as `check_locations`).
+const MAX_SCAN_ROOTS: usize = 64;
+
+/// Refuses a request with too many roots or a root longer than any Windows path.
+pub fn check_scan_request(roots: &[String]) -> IpcResult<()> {
+    if roots.len() > MAX_SCAN_ROOTS {
+        return Err(IpcError::new(
+            ErrorCode::InvalidInput,
+            format!("You can scan up to {MAX_SCAN_ROOTS} locations at a time."),
+        ));
+    }
+    if roots.iter().any(|r| r.chars().count() > MAX_PATH_CHARS) {
+        return Err(IpcError::new(
+            ErrorCode::InvalidInput,
+            format!("A selected location is longer than {MAX_PATH_CHARS} characters."),
+        ));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
+    check_scan_request(&roots)?;
     // Trial used up (or an unusable licence): no scan, whatever else is wrong with the request.
     let licensing = app.state::<AppServices>().licensing.clone();
     let licence = licensing.info();
@@ -655,6 +677,25 @@ mod tests {
         assert!(invalid.iter().all(|s| s.reason == "unreadable"));
         // Nothing valid: the caller refuses with "no locations".
         assert!(split_selection(vec!["x".into()]).0.is_empty());
+    }
+
+    #[test]
+    fn scan_request_limits() {
+        let ok: Vec<String> = (0..MAX_SCAN_ROOTS).map(|i| format!(r"D:\f{i}")).collect();
+        assert!(check_scan_request(&ok).is_ok());
+        let mut many = ok.clone();
+        many.push(r"D:\extra".into());
+        assert_eq!(
+            check_scan_request(&many).unwrap_err().code,
+            ErrorCode::InvalidInput
+        );
+        let at_limit = format!(r"D:\{}", "a".repeat(MAX_PATH_CHARS - 3));
+        assert!(check_scan_request(&[at_limit]).is_ok());
+        let long = format!(r"D:\{}", "a".repeat(MAX_PATH_CHARS));
+        assert_eq!(
+            check_scan_request(&[long]).unwrap_err().code,
+            ErrorCode::InvalidInput
+        );
     }
 
     #[test]
