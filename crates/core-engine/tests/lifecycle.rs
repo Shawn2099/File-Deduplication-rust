@@ -1,4 +1,5 @@
 //! Scan lifecycle rules (WP1.B) against the real engine and temp-dir fixtures.
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test/dev code only
 
 use core_engine::completion::{run_scan, Checks, ScanEnd, REAL_CHECKS};
 use core_engine::CzkawkaEngineAdapter;

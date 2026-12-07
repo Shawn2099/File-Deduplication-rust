@@ -1,4 +1,5 @@
 //! WP2.B: aliases and junctions against the real engine and real folders (Windows only).
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test/dev code only
 #![cfg(windows)]
 
 use core_engine::protections::{ProtectionReason, ProtectionSet};

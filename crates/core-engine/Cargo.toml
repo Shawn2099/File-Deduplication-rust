@@ -20,3 +20,6 @@ time = { version = "0.3", features = ["formatting"] }
 [dev-dependencies]
 testkit = { path = "../testkit" }
 tempfile = "3"
+
+[lints]
+workspace = true

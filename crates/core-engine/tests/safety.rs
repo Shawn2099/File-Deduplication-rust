@@ -2,6 +2,7 @@
 //! temp-dir fixtures: protected locations give no results, files changed during the scan are
 //! dropped and counted, results match an independent SHA-256 manifest, cancel is quick and
 //! the fixture is never modified.
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test/dev code only
 
 use core_engine::completion::{post_check, run_scan_checked, ScanEnd, REAL_CHECKS};
 use core_engine::{
