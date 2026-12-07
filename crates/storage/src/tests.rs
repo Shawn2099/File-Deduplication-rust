@@ -855,7 +855,10 @@ fn twenty_thousand_groups_first_page_is_fast() {
         println!("first page {sort:?}: {e:?}");
         assert_eq!(page.groups.len(), 100);
         assert_eq!(page.total_matching, 20_000);
-        assert!(e.as_millis() < 200, "{sort:?} took {e:?}");
+        // Timing limits only apply to optimised builds.
+        if !cfg!(debug_assertions) {
+            assert!(e.as_millis() < 200, "{sort:?} took {e:?}");
+        }
     }
     q.sort = SortBy::FileNameAsc;
     q.search = "project42".into();
@@ -870,7 +873,10 @@ fn twenty_thousand_groups_first_page_is_fast() {
         "search+filters page: {e:?} ({} matching)",
         page.total_matching
     );
-    assert!(e.as_millis() < 200);
+    // Timing limits only apply to optimised builds.
+    if !cfg!(debug_assertions) {
+        assert!(e.as_millis() < 200);
+    }
     q = query();
     q.search = "file_19999".into();
     let t = Instant::now();
@@ -878,7 +884,10 @@ fn twenty_thousand_groups_first_page_is_fast() {
     let e = t.elapsed();
     println!("search-only page: {e:?} ({} matching)", page.total_matching);
     assert_eq!(page.total_matching, 1);
-    assert!(e.as_millis() < 200);
+    // Timing limits only apply to optimised builds.
+    if !cfg!(debug_assertions) {
+        assert!(e.as_millis() < 200);
+    }
 }
 
 #[test]
@@ -939,7 +948,10 @@ fn two_hundred_thousand_files_queries_are_fast() {
         println!("200k first page {sort:?}: {e:?}");
         assert_eq!(page.groups.len(), 100);
         assert_eq!(page.total_matching as usize, total_groups);
-        assert!(e.as_millis() < 1000, "{sort:?} took {e:?}");
+        // Timing limits only apply to optimised builds.
+        if !cfg!(debug_assertions) {
+            assert!(e.as_millis() < 1000, "{sort:?} took {e:?}");
+        }
     }
     q.sort = SortBy::FileNameAsc;
     q.search = "project42".into();
@@ -953,7 +965,10 @@ fn two_hundred_thousand_files_queries_are_fast() {
         "200k search+filters page: {e:?} ({} matching)",
         page.total_matching
     );
-    assert!(e.as_millis() < 1000, "search+filters took {e:?}");
+    // Timing limits only apply to optimised builds.
+    if !cfg!(debug_assertions) {
+        assert!(e.as_millis() < 1000, "search+filters took {e:?}");
+    }
     q = query();
     q.search = "file_005000".into();
     let t = Instant::now();
@@ -964,7 +979,10 @@ fn two_hundred_thousand_files_queries_are_fast() {
         page.total_matching
     );
     assert_eq!(page.total_matching, 1);
-    assert!(e.as_millis() < 1000, "search-only took {e:?}");
+    // Timing limits only apply to optimised builds.
+    if !cfg!(debug_assertions) {
+        assert!(e.as_millis() < 1000, "search-only took {e:?}");
+    }
 }
 
 #[test]
