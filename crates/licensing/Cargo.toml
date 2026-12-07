@@ -22,3 +22,6 @@ time = { version = "0.3", features = ["formatting"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
+
+[lints]
+workspace = true

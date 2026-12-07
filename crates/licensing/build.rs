@@ -9,7 +9,7 @@ use std::{env, fs, path::Path};
 const TEST_KEY_HEX: &str = "6cfd89f46ed68ab67f544f74a066138f52d5c13d7e547e663cdf59e4fc7f19d0";
 
 fn main() {
-    let manifest = env::var("CARGO_MANIFEST_DIR").unwrap();
+    let manifest = env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|e| panic!("CARGO_MANIFEST_DIR not set: {e}"));
     let key_file = Path::new(&manifest).join("keys/production_public_key.hex");
     println!("cargo:rerun-if-changed=keys/production_public_key.hex");
     println!("cargo:rerun-if-env-changed=CLEARVAULT_ALLOW_TEST_KEY");
@@ -46,7 +46,10 @@ fn main() {
         }
     };
 
-    let out = Path::new(&env::var("OUT_DIR").unwrap()).join("public_key_hex.txt");
-    fs::write(out, hex).unwrap();
+    let out_dir = env::var("OUT_DIR").unwrap_or_else(|e| panic!("OUT_DIR not set: {e}"));
+    let out = Path::new(&out_dir).join("public_key_hex.txt");
+    if let Err(e) = fs::write(&out, hex) {
+        panic!("cannot write {}: {e}", out.display());
+    }
     println!("cargo:rustc-env=CLEARVAULT_KEY_IS_TEST={is_test}");
 }
