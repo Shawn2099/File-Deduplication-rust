@@ -26,7 +26,7 @@ fn fit_small_screen(app: &tauri::AppHandle) {
 }
 
 pub fn run_with_services(services: AppServices) {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // Must be the first plugin: a second launch focuses the existing window and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
@@ -76,9 +76,18 @@ pub fn run_with_services(services: AppServices) {
             commands::diagnostics::open_logs_folder,
             commands::diagnostics::export_diagnostic_logs,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building ClearVault CA")
-        .run(|app, event| {
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(_) => {
+            platform::fatal::show(
+                "ClearVault CA",
+                "ClearVault CA could not start. Please restart your computer and try again.                  If the problem continues, reinstall the app or contact support.",
+            );
+            std::process::exit(1);
+        }
+    };
+    app.run(|app, event| {
             // Every path that ends the process (window close, exit_app, OS shutdown) passes
             // here; a scan still running must not leave its marker behind.
             if let tauri::RunEvent::Exit = event {
