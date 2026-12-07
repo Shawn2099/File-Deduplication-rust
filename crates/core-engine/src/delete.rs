@@ -259,11 +259,42 @@ struct Verified {
     kept_path: PathBuf,
 }
 
+/// The case-insensitive form of a path, for ordering and for comparing paths across groups.
+fn path_key(p: &Path) -> String {
+    p.to_string_lossy().replace('/', "\\").to_lowercase()
+}
+
 /// Copies in path order (case-insensitive, then id), so results never depend on input order.
 fn ordered(group: &GroupCopies) -> Vec<&FileRef> {
     let mut v: Vec<&FileRef> = group.files.iter().collect();
-    v.sort_by_cached_key(|f| (f.path.to_string_lossy().to_lowercase(), f.id));
+    v.sort_by_cached_key(|f| (path_key(&f.path), f.id));
     v
+}
+
+/// What is in the request: the ids, and the paths they name in any group. A copy whose path
+/// is requested in another group (the same path stored twice, e.g. from overlapping scan
+/// roots) may be deleted later in the run, so it never counts as the copy that stays.
+struct Request {
+    ids: HashSet<u64>,
+    paths: HashSet<String>,
+}
+
+impl Request {
+    fn new(req: &[u64], groups: &[GroupCopies]) -> Self {
+        let ids: HashSet<u64> = req.iter().copied().collect();
+        let paths = groups
+            .iter()
+            .flat_map(|g| g.files.iter())
+            .filter(|f| ids.contains(&f.id))
+            .map(|f| path_key(&f.path))
+            .collect();
+        Request { ids, paths }
+    }
+
+    /// In the request by id, or by path through another group.
+    fn covers(&self, f: &FileRef) -> bool {
+        self.ids.contains(&f.id) || self.paths.contains(&path_key(&f.path))
+    }
 }
 
 /// Win32 strips trailing dots and spaces from a name, so such a path would reach a different
@@ -306,7 +337,7 @@ fn unchanged(fs: &dyn DeleteFs, f: &FileRef) -> Result<bool, Missing> {
 fn verify(
     file: &FileRef,
     group: &[&FileRef],
-    req: &HashSet<u64>,
+    req: &Request,
     protections: &ProtectionSet,
     fs: &dyn DeleteFs,
     cache: &mut IdentityCache,
@@ -341,8 +372,8 @@ fn verify(
             }
         }
     }
-    // Rule 7: a verified copy that is not in the request at all.
-    for other in group.iter().filter(|o| !req.contains(&o.id)) {
+    // Rule 7: a verified copy that is not in the request at all (by id or by path).
+    for other in group.iter().filter(|o| !req.covers(o)) {
         if !path_is_plain(&other.path) || !matches!(unchanged(fs, other), Ok(true)) {
             continue;
         }
@@ -359,10 +390,6 @@ fn verify(
     Err(Reason::NoVerifiedCopyLeft)
 }
 
-fn want_set(req: &[u64]) -> HashSet<u64> {
-    req.iter().copied().collect()
-}
-
 /// Rules 2 to 8 without touching anything: where each requested file would go. In
 /// `Mode::Permanent`, `blocked` also holds read-only files and everything else is in
 /// `no_bin`. Unknown ids are ignored (use [`validate`] first).
@@ -373,12 +400,12 @@ pub fn preview(
     protections: &ProtectionSet,
     fs: &dyn DeleteFs,
 ) -> Preview {
-    let want = want_set(req);
+    let want = Request::new(req, groups);
     let mut out = Preview::default();
     for g in groups {
         let order = ordered(g);
         let mut cache = IdentityCache::new();
-        for f in order.iter().filter(|f| want.contains(&f.id)) {
+        for f in order.iter().filter(|f| want.ids.contains(&f.id)) {
             let v = match verify(f, &order, &want, protections, fs, &mut cache) {
                 Ok(v) => v,
                 Err(r) => {
@@ -473,12 +500,12 @@ pub fn run(
     cancel: &AtomicBool,
     on_file: &mut dyn FnMut(FileOutcome),
 ) -> RunEnd {
-    let want = want_set(req);
+    let want = Request::new(req, groups);
     let mut end = RunEnd::Finished;
     for g in groups {
         let order = ordered(g);
         let mut cache = IdentityCache::new();
-        for f in order.iter().filter(|f| want.contains(&f.id)) {
+        for f in order.iter().filter(|f| want.ids.contains(&f.id)) {
             let mut outcome = FileOutcome {
                 id: f.id,
                 group_id: g.group_id,

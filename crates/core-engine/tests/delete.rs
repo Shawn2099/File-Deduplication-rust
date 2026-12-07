@@ -585,3 +585,47 @@ fn groups_run_in_group_then_path_order() {
     let ids: Vec<u64> = d.out.iter().map(|o| o.id).collect();
     assert_eq!(ids, vec![1, 2, 21, 20]);
 }
+
+/// The same path stored in two groups (overlapping scan roots): group 1 = {x, y}, group 2 =
+/// {x, z}. Ticking y in group 1 and x in group 2 must not leave group 1 with no copy, in
+/// either group order and whatever the case of the path.
+#[test]
+fn path_requested_in_another_group_is_never_the_kept_copy() {
+    for flip in [false, true] {
+        let fs = Fake::new();
+        fs.add(r"C:\d\x.txt", 1);
+        fs.add(r"C:\d\y.txt", 2);
+        fs.add(r"C:\d\z.txt", 4);
+        *fs.on_act.borrow_mut() = Some(Box::new(|fs, p| {
+            fs.edit(&p.to_string_lossy(), |e| e.exists = false)
+        }));
+        let g1 = group(1, vec![file(1, r"C:\D\X.TXT"), file(2, r"C:\d\y.txt")]);
+        let g2 = group(2, vec![file(3, r"C:\d\x.txt"), file(4, r"C:\d\z.txt")]);
+        // Fake paths are exact: let the upper-case copy reach the same entry.
+        let e = fs.files.borrow()[Path::new(r"C:\d\x.txt")].clone();
+        fs.files
+            .borrow_mut()
+            .insert(PathBuf::from(r"C:\D\X.TXT"), e);
+        let groups = if flip { vec![g2, g1] } else { vec![g1, g2] };
+        assert_eq!(validate(&[2, 3], &groups, 10), Ok(()));
+
+        let p = preview(&[2, 3], Mode::Recycle, &groups, &none(), &fs);
+        assert_eq!(p.blocked, vec![(2, Reason::NoVerifiedCopyLeft)]);
+        assert_eq!(p.recyclable.ids, vec![3]);
+
+        let d = go(&[2, 3], Mode::Recycle, &[], &groups, &none(), &fs);
+        assert_eq!(skipped(&d, 2), Reason::NoVerifiedCopyLeft);
+        assert_eq!(result(&d, 3), FileResult::Recycled);
+        assert_eq!(
+            d.out
+                .iter()
+                .find(|o| o.id == 3)
+                .unwrap()
+                .kept_path
+                .as_deref(),
+            Some(Path::new(r"C:\d\z.txt"))
+        );
+        assert!(fs.files.borrow()[Path::new(r"C:\d\y.txt")].exists);
+        assert_eq!(fs.called("recycle"), 1);
+    }
+}
