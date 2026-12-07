@@ -1,7 +1,7 @@
 use crate::model::tests::{group, result, sample};
 use crate::*;
 use calamine::{open_workbook, Data, Reader, Xlsx};
-use domain::{DuplicateGroup, ReportFormat, ReportMeta};
+use domain::{DuplicateGroup, ReportMeta};
 use std::time::Instant;
 
 fn meta(label: &str) -> ReportMeta {
@@ -44,7 +44,7 @@ fn excel_totals_match_the_model() {
     let m = ReportModel::build(&r, &meta("Acme & Co"), Clock::UTC);
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("r.xlsx");
-    export_model(&m, ReportFormat::Excel, &path, 1).unwrap();
+    export_excel(&m, &path).unwrap();
 
     let mut wb: Xlsx<_> = open_workbook(&path).unwrap();
     assert_eq!(
@@ -167,7 +167,7 @@ fn read_only_target_gives_a_clear_error_and_keeps_the_file() {
     let mut perm = std::fs::metadata(&path).unwrap().permissions();
     perm.set_readonly(true);
     std::fs::set_permissions(&path, perm.clone()).unwrap();
-    let err = export_model(&m, ReportFormat::Excel, &path, 1).unwrap_err();
+    let err = export_excel(&m, &path).unwrap_err();
     assert_eq!(err, ERR_READ_ONLY);
     assert_eq!(std::fs::read(&path).unwrap(), b"old");
     #[allow(clippy::permissions_set_readonly_false)]
@@ -176,33 +176,6 @@ fn read_only_target_gives_a_clear_error_and_keeps_the_file() {
     // No temp file is left behind.
     let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().collect();
     assert_eq!(left.len(), 1);
-}
-
-#[test]
-fn pdf_is_written_for_licensed_and_trial() {
-    if FontFiles::load_system().is_err() {
-        eprintln!("skipped: Windows fonts not present");
-        return;
-    }
-    let mut r = sample();
-    r.trial_limited = true;
-    for label in ["Sri Lakshmi & Associates", "TRIAL VERSION"] {
-        let m = ReportModel::build(&r, &meta(label), Clock::UTC);
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("r.pdf");
-        export_model(&m, ReportFormat::Pdf, &path, 1_765_000_000).unwrap();
-        let bytes = std::fs::read(&path).unwrap();
-        assert!(bytes.starts_with(b"%PDF"));
-        assert!(bytes.len() > 5_000);
-    }
-}
-
-#[test]
-fn page_estimate_is_in_the_right_range() {
-    // 3 copies each, ~60-character paths.
-    let est = estimate_pages(1000, 3000, 3000 * 60);
-    assert!((60..=110).contains(&est), "{est}");
-    assert_eq!(estimate_pages(0, 0, 0), 2);
 }
 
 #[test]
@@ -238,40 +211,6 @@ fn excel_million_row_split() {
     assert_eq!(stats.group_sheet_rows.len(), 2);
     assert_eq!(stats.group_sheet_rows.iter().sum::<u32>(), 1_001_000);
     assert!(stats.group_sheet_rows[0] <= 1_000_000);
-}
-
-#[test]
-fn pdf_builds_with_only_bundled_fonts() {
-    let dir = tempfile::tempdir().unwrap();
-    let files = FontFiles::load_from(dir.path()).unwrap();
-    let names = [
-        "Report.pdf",
-        "\u{0939}\u{093f}\u{0928}\u{094d}\u{0926}\u{0940}.docx",
-        "\u{09ac}\u{09be}\u{0982}\u{09b2}\u{09be}.txt",
-        "\u{0ba4}\u{0bae}\u{0bbf}\u{0bb4}\u{0bcd}.txt",
-        "\u{0c24}\u{0c46}\u{0c32}\u{0c41}\u{0c17}\u{0c41}.txt",
-        "\u{0c95}\u{0ca8}\u{0ccd}\u{0ca8}\u{0ca1}.txt",
-        "\u{0d2e}\u{0d32}\u{0d2f}\u{0d3e}\u{0d33}\u{0d02}.txt",
-        "\u{0a97}\u{0ac1}\u{0a9c}\u{0ab0}\u{0abe}\u{0aa4}\u{0ac0}.txt",
-        "\u{0a2a}\u{0a70}\u{0a1c}\u{0a3e}\u{0a2c}\u{0a40}.txt",
-        "\u{0b13}\u{0b21}\u{0b3c}\u{0b3f}\u{0b06}.txt",
-        "\u{0627}\u{0644}\u{0639}\u{0631}\u{0628}\u{064a}\u{0629}.txt",
-        "\u{05e2}\u{05d1}\u{05e8}\u{05d9}\u{05ea}.txt",
-    ];
-    let groups: Vec<DuplicateGroup> = names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| {
-            let a = format!(r"D:\A\{n}");
-            let b = format!(r"E:\B\{n}");
-            group(&format!("g{i}"), 1000 + i as u64, &[a.as_str(), b.as_str()])
-        })
-        .collect();
-    let r = result(groups);
-    let m = ReportModel::build(&r, &meta("Noto Test"), Clock::UTC);
-    let bytes = pdf::render(&m, &files, 1_765_000_000, "test").unwrap();
-    assert!(bytes.starts_with(b"%PDF"));
-    assert!(bytes.len() > 5_000);
 }
 
 fn dels() -> Vec<domain::DeletionRecord> {
@@ -414,50 +353,5 @@ fn excel_deleted_sheet_matches_the_records_as_text() {
     assert_eq!(
         line[1],
         Data::String("4 (Recycle Bin: 2, permanent: 2)".into())
-    );
-}
-
-fn pdf_text(bytes: &[u8]) -> String {
-    let doc = lopdf::Document::load_mem(bytes).unwrap();
-    let pages: Vec<u32> = doc.get_pages().keys().copied().collect();
-    doc.extract_text(&pages).unwrap()
-}
-
-fn render_bundled(m: &ReportModel) -> Vec<u8> {
-    let dir = tempfile::tempdir().unwrap();
-    let files = FontFiles::load_from(dir.path()).unwrap();
-    pdf::render(m, &files, 1_765_000_000, "test").unwrap()
-}
-
-#[test]
-fn pdf_without_deletions_keeps_the_old_closing_note() {
-    let r = sample();
-    let m = ReportModel::build(&r, &meta("Acme & Co"), Clock::UTC);
-    let text = pdf_text(&render_bundled(&m));
-    assert!(
-        text.contains("did not change, move or delete anything"),
-        "{text}"
-    );
-    assert!(!text.contains("Files deleted after the scan"));
-}
-
-#[test]
-fn pdf_with_deletions_has_the_section_and_a_truthful_note() {
-    let r = sample();
-    let m = ReportModel::build(&r, &meta_with_deletions(), Clock::UTC);
-    let text = pdf_text(&render_bundled(&m));
-    assert!(text.contains("Files deleted after the scan"), "{text}");
-    assert!(text.contains("Recycle Bin: 2, permanent: 2"));
-    assert!(text.contains("Figures describe the results after these deletions."));
-    assert!(text.contains("supports"));
-    assert!(!text.contains("did not change, move or delete anything"));
-    for bad in ["certifies", "guarantee", "freed", "reclaim"] {
-        assert!(!text.to_lowercase().contains(bad), "found {bad}");
-    }
-    // "certif" appears only in "not a certificate".
-    let lower = text.to_lowercase();
-    assert_eq!(
-        lower.matches("certif").count(),
-        lower.matches("not a certificate").count()
     );
 }

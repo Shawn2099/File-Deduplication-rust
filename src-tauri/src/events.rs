@@ -5,7 +5,7 @@
 
 use core_engine::completion::ScanEnd;
 use domain::{
-    AppSettings, DriveInfo, DriveKind, LicenceInfo, LicenceStatus, ResultSource, ScanFailureReason,
+    AppSettings, DriveInfo, DriveKind, LicenceInfo, LicenceStatus, ScanFailureReason,
     ScanPerformance, ScanResult, ScanStage, SkippedLocation,
 };
 use serde::Serialize;
@@ -291,39 +291,17 @@ pub fn exit_while_scanning() {
     tracing::info!("app exit while a scan is running; stopping the scan");
 }
 
-/// How a report export ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ExportOutcome {
-    Saved,
-    UserCancelled,
-    Failed(String),
-}
-
-pub fn format_report_export(
-    format: &impl Serialize,
-    source: ResultSource,
-    groups: Option<u64>,
-    pdf_pages: Option<u32>,
-    elapsed_ms: u64,
-    outcome: &ExportOutcome,
-) -> String {
-    let mut line = format!(
-        "report export format={} source={}",
-        snake(format),
-        snake(&source)
-    );
+/// One line for a Create Report click: no paths. `failed` is the error code on a refusal.
+pub fn format_report_created(groups: Option<u64>, elapsed_ms: u64, failed: Option<&str>) -> String {
+    let mut line = "report created format=pdf".to_string();
     if let Some(g) = groups {
         line.push_str(&format!(" groups={g}"));
     }
-    if let Some(p) = pdf_pages {
-        line.push_str(&format!(" pdf_pages={p}"));
+    match failed {
+        None => line.push_str(" outcome=saved"),
+        Some(code) => line.push_str(&format!(" outcome=failed code={code}")),
     }
-    line.push_str(&match outcome {
-        ExportOutcome::Saved => " outcome=saved".to_string(),
-        ExportOutcome::UserCancelled => " outcome=user_cancelled".to_string(),
-        ExportOutcome::Failed(code) => format!(" outcome=failed code={code}"),
-    });
-    line.push_str(&format!(" elapsed_ms={elapsed_ms}"));
+    line.push_str(&format!(" ms={elapsed_ms}"));
     line
 }
 

@@ -14,7 +14,7 @@ use crate::state::AppServices;
 use crate::store::StoreHandle;
 use domain::{AppSettings, ReportMeta};
 use reporting::folder::{self, FolderState, Fs, RealFs, WriteProblem};
-use reporting::{Clock, ReportModel, SCAN_RESULT_NAME};
+use reporting::{Clock, ReportModel, SummaryModel, SCAN_RESULT_NAME};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, TryLockError};
@@ -401,6 +401,90 @@ pub fn save_scan_report_to(
     Ok(FolderOk {
         dir: folder.to_path_buf(),
         recreated: false,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Summary report.pdf (Create Report)
+// ---------------------------------------------------------------------------
+
+/// A summary PDF that was written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SummaryOutcome {
+    pub path: PathBuf,
+    pub folder: PathBuf,
+    /// B2: "The report folder was missing, so it was created again: <path>."
+    pub message: Option<String>,
+    /// Duplicate groups found at scan time (for the log line).
+    pub groups: u64,
+}
+
+/// Why no summary was written. Nothing is written in any of these cases.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SummaryError {
+    /// No scan, or the folder cannot be reached or used (B3).
+    Problem(ReportProblem),
+    /// `Deletion log.csv` is open in another program (D6): the PDF prints its row count.
+    LogLocked,
+    /// `reporting` could not write the file (its `ERR_*` text or a plain message).
+    Write(String),
+}
+
+/// Makes `Summary report.pdf` in the scan folder (`Summary report (2).pdf` and so on when the
+/// name is taken). The caller holds the [`ReportLock`]. In order: the scan folder is made sure
+/// of (B2 creates it again, B3 refuses), the deletion log is brought up to date (a locked
+/// file refuses), then the PDF is written from the stored scan-time totals and the stored
+/// workbook hash (the workbook is not read or hashed again).
+pub fn create_summary_report(ctx: &Ctx, g: &ReportGuard) -> Result<SummaryOutcome, SummaryError> {
+    use crate::deletion_log::LogStatus;
+    let ok = ensure_scan_folder(ctx, g).map_err(SummaryError::Problem)?;
+    let mut recreated = ok.recreated;
+    match crate::deletion_log::sync_deletion_log(ctx, g) {
+        LogStatus::NothingToDo => {}
+        LogStatus::Synced { recreated: r } => recreated |= r,
+        LogStatus::Locked(_) => return Err(SummaryError::LogLocked),
+        LogStatus::Unavailable(path, reason) => {
+            return Err(SummaryError::Problem(ReportProblem::Unavailable {
+                path,
+                reason,
+            }))
+        }
+    }
+    let source = ctx
+        .store
+        .lock()
+        .load_report_source()
+        .map_err(|e| SummaryError::Problem(store_failed(e)))?;
+    let Some((result, unreadable, locations, facts, counts)) = source else {
+        return Err(SummaryError::Problem(ReportProblem::NoScan));
+    };
+    let meta = ReportMeta {
+        organisation_label: ctx.org_label.to_owned(),
+        unreadable_count: unreadable,
+        skipped_locations: locations,
+        deletions: Vec::new(),
+    };
+    let xlsx_present = ok.dir.join(SCAN_RESULT_NAME).exists();
+    let model = SummaryModel::build(
+        &result,
+        &meta,
+        &facts,
+        &counts,
+        xlsx_present,
+        Clock::local(),
+    );
+    drop(result);
+    let path = reporting::write_summary_pdf(&model, &ok.dir).map_err(SummaryError::Write)?;
+    Ok(SummaryOutcome {
+        path,
+        message: recreated.then(|| {
+            format!(
+                "The report folder was missing, so it was created again: {}.",
+                ok.dir.display()
+            )
+        }),
+        folder: ok.dir,
+        groups: model.found_groups,
     })
 }
 

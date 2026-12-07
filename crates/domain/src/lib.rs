@@ -829,13 +829,6 @@ pub struct ActivationResponse {
     pub signature_hex: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum ReportFormat {
-    Pdf,
-    Excel,
-}
-
 // ---------------------------------------------------------------------------
 // Service traits
 // ---------------------------------------------------------------------------
@@ -918,17 +911,6 @@ impl ReportMeta {
 
 /// Decoupled report & diagnostic export contract.
 pub trait ReportExporter: Send + Sync {
-    fn export_report(
-        &self,
-        result: &ScanResult,
-        meta: &ReportMeta,
-        format: ReportFormat,
-        output_path: &std::path::Path,
-    ) -> DomainResult<()>;
-
-    /// Rough number of pages the PDF will have, without building it.
-    fn estimate_pdf_pages(&self, result: &ScanResult) -> u32;
-
     fn export_diagnostic_logs(
         &self,
         log_dir: &std::path::Path,
@@ -1153,9 +1135,6 @@ mod tests {
 
         assert_eq!(json(SortBy::FileNameAsc), r#""file_name_asc""#);
         assert_eq!(json(SortBy::CopiesAsc), r#""copies_asc""#);
-
-        assert_eq!(json(ReportFormat::Excel), r#""excel""#);
-        assert_eq!(json(ReportFormat::Pdf), r#""pdf""#);
     }
 
     #[test]

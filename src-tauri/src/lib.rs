@@ -45,7 +45,6 @@ pub fn run_with_services(services: AppServices) {
         .manage(Shared::default())
         .manage(state::DeleteSlot::default())
         .manage(state::ProtectionCache::default())
-        .manage(commands::report::LastReport::default())
         .manage(reports::ReportLock::default())
         .setup(|app| {
             let settings = load_settings(app.handle());
@@ -80,9 +79,7 @@ pub fn run_with_services(services: AppServices) {
             commands::settings::get_protection_state,
             commands::settings::set_protection_switch,
             commands::settings::check_report_folder,
-            commands::report::export_report,
-            commands::report::estimate_pdf_pages,
-            commands::report::reveal_last_report,
+            commands::report::create_summary_report,
             commands::report::get_report_state,
             commands::report::open_reports_folder,
             commands::report::retry_scan_report,

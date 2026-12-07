@@ -4,8 +4,8 @@
 
 use crate::dates::{parse_rfc3339, Clock};
 use domain::{
-    category_of_name, display_path, drive_of, human_size, indian, Category, DeletionRecord,
-    DuplicateGroup, ReportMeta, ScanFacts, ScanResult, ALL_CATEGORIES,
+    category_of_name, display_path, drive_of, human_size, indian, Category, DeletionCounts,
+    DeletionRecord, DuplicateGroup, ReportMeta, ScanFacts, ScanResult, ALL_CATEGORIES,
 };
 use std::collections::HashMap;
 
@@ -567,6 +567,81 @@ impl<'a> ReportModel<'a> {
     /// Display file name of group `i` and the group's id.
     pub fn group(&self, i: usize) -> &DuplicateGroup {
         &self.result.groups[i]
+    }
+}
+
+/// Everything the short `Summary report.pdf` shows, as plain values: no groups, no file
+/// paths and no per-file rows. Built from the stored scan facts and the deletion counts.
+#[derive(Debug, Clone)]
+pub struct SummaryModel {
+    pub clock: Clock,
+    pub organisation: String,
+    pub is_trial: bool,
+    pub scan_unix: Option<i64>,
+    /// The stored finish time as text, for when it cannot be read as a date.
+    pub scan_fallback: String,
+    pub locations: Vec<String>,
+    pub not_scanned: NotScanned,
+    pub files_scanned: u64,
+    /// The scan's original totals (never changed by deletions).
+    pub found_groups: u64,
+    pub found_extra_copies: u64,
+    pub found_extra_bytes: u64,
+    pub found_estimated: bool,
+    pub counts: DeletionCounts,
+    pub xlsx_name: String,
+    pub xlsx_present: bool,
+    /// The hash stored when `Scan result.xlsx` was written (never re-computed here).
+    pub xlsx_sha256: String,
+    pub xlsx_recreated_at: Option<String>,
+    pub csv_name: String,
+}
+
+impl SummaryModel {
+    pub fn build(
+        result: &ScanResult,
+        meta: &ReportMeta,
+        facts: &ScanFacts,
+        counts: &DeletionCounts,
+        xlsx_present: bool,
+        clock: Clock,
+    ) -> SummaryModel {
+        SummaryModel {
+            clock,
+            organisation: meta.organisation_label.trim().to_string(),
+            is_trial: meta.is_trial(),
+            scan_unix: parse_rfc3339(&result.completed_at_utc),
+            scan_fallback: result.completed_at_utc.clone(),
+            locations: result
+                .scanned_roots
+                .iter()
+                .map(|p| display_path(&p.to_string_lossy()))
+                .collect(),
+            not_scanned: NotScanned {
+                locations: meta
+                    .skipped_locations
+                    .iter()
+                    .map(|l| {
+                        (
+                            display_path(&l.path.to_string_lossy()),
+                            why_skipped(&l.reason).to_string(),
+                        )
+                    })
+                    .collect(),
+                unreadable: meta.unreadable_count,
+            },
+            files_scanned: result.total_files_scanned,
+            found_groups: facts.found_groups,
+            found_extra_copies: facts.found_extra_copies,
+            found_extra_bytes: facts.found_extra_bytes,
+            found_estimated: facts.found_estimated,
+            counts: counts.clone(),
+            xlsx_name: crate::SCAN_RESULT_NAME.to_string(),
+            xlsx_present,
+            xlsx_sha256: facts.xlsx_sha256.clone(),
+            xlsx_recreated_at: facts.xlsx_recreated_at.clone(),
+            csv_name: "Deletion log.csv".to_string(),
+        }
     }
 }
 

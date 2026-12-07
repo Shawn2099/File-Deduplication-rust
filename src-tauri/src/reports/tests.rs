@@ -384,3 +384,169 @@ fn a_stale_temp_file_is_replaced_and_the_state_is_readable() {
     assert!(after.xlsx_present);
     assert!(!dir.join(".Scan result.xlsx.clearvault-tmp").exists());
 }
+
+// ---------------------------------------------------------------------------
+// Create Report (Summary report.pdf)
+// ---------------------------------------------------------------------------
+
+fn fonts_missing() -> bool {
+    let missing = reporting::FontFiles::load_system().is_err();
+    if missing {
+        eprintln!("skipped: Windows fonts not present");
+    }
+    missing
+}
+
+fn log_row(path: &str, result: &str) -> domain::DeletionRecord {
+    domain::DeletionRecord {
+        at_utc: AT.into(),
+        at_local: "2026-12-08 15:45:00".into(),
+        path: path.into(),
+        size_bytes: 10,
+        hash: "ab".into(),
+        kept_path: r"C:\d\a.txt".into(),
+        method: "recycle".into(),
+        result: result.into(),
+        run_id: "run1".into(),
+        windows_user: "me".into(),
+        pc_name: "pc".into(),
+        ..Default::default()
+    }
+}
+
+fn pdfs_in(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".pdf"))
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn create_report_writes_the_pdf_and_a_second_click_a_numbered_copy() {
+    if fonts_missing() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let parent = tmp.path().join(DEFAULT_FOLDER_NAME);
+    let h = store(AT);
+    h.lock()
+        .append_deletion(&log_row(r"C:\d\b.txt", "recycled"))
+        .unwrap();
+    let lock = ReportLock::default();
+    let g = lock.lock();
+    let c = ctx(&h, &RealFs, &parent);
+
+    let one = create_summary_report(&c, &g).unwrap();
+    assert_eq!(one.path, one.folder.join("Summary report.pdf"));
+    assert_eq!(one.message, None);
+    let bytes = std::fs::read(&one.path).unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+    // The CSV the PDF counts is complete and sits beside it.
+    assert!(one.folder.join("Deletion log.csv").is_file());
+    assert!(one.folder.join(SCAN_RESULT_NAME).is_file());
+
+    let two = create_summary_report(&c, &g).unwrap();
+    assert_eq!(two.path, one.folder.join("Summary report (2).pdf"));
+    assert_eq!(std::fs::read(&one.path).unwrap(), bytes);
+    assert_eq!(
+        pdfs_in(&one.folder),
+        vec!["Summary report (2).pdf", "Summary report.pdf"]
+    );
+}
+
+#[test]
+fn create_report_refuses_while_the_csv_is_open_and_writes_no_pdf() {
+    use std::os::windows::fs::OpenOptionsExt;
+    if fonts_missing() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let parent = tmp.path().join(DEFAULT_FOLDER_NAME);
+    let h = store(AT);
+    h.lock()
+        .append_deletion(&log_row(r"C:\d\b.txt", "recycled"))
+        .unwrap();
+    let lock = ReportLock::default();
+    let g = lock.lock();
+    let c = ctx(&h, &RealFs, &parent);
+    let first = create_summary_report(&c, &g).unwrap();
+    let csv = first.folder.join("Deletion log.csv");
+
+    // Excel has the log open, and a newer row is waiting in the database.
+    let excel = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&csv)
+        .unwrap();
+    h.lock()
+        .append_deletion(&log_row(r"C:\e\y.txt", "recycled"))
+        .unwrap();
+    assert_eq!(create_summary_report(&c, &g), Err(SummaryError::LogLocked));
+    assert_eq!(pdfs_in(&first.folder), vec!["Summary report.pdf"]);
+
+    drop(excel);
+    let again = create_summary_report(&c, &g).unwrap();
+    assert_eq!(again.path, first.folder.join("Summary report (2).pdf"));
+}
+
+#[test]
+fn create_report_b2_writes_into_the_recreated_folder_with_the_message() {
+    if fonts_missing() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let parent = tmp.path().join(DEFAULT_FOLDER_NAME);
+    let h = store(AT);
+    h.lock()
+        .append_deletion(&log_row(r"C:\d\b.txt", "recycled"))
+        .unwrap();
+    let lock = ReportLock::default();
+    let g = lock.lock();
+    let c = ctx(&h, &RealFs, &parent);
+    let first = create_summary_report(&c, &g).unwrap();
+    remove_all(&first.folder);
+
+    let again = create_summary_report(&c, &g).unwrap();
+    assert_eq!(again.folder, first.folder);
+    assert_eq!(again.path, first.folder.join("Summary report.pdf"));
+    let message = again.message.unwrap();
+    assert!(
+        message.starts_with("The report folder was missing, so it was created again: "),
+        "{message}"
+    );
+    assert!(message.contains(&first.folder.to_string_lossy().into_owned()));
+    assert!(again.folder.join("Deletion log.csv").is_file());
+    assert!(again.folder.join(SCAN_RESULT_NAME).is_file());
+}
+
+#[test]
+fn create_report_b3_is_refused_with_the_path_and_writes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let parent = tmp.path().join(DEFAULT_FOLDER_NAME);
+    let h = store(AT);
+    let lock = ReportLock::default();
+    let g = lock.lock();
+    let first = ensure_scan_folder(&ctx(&h, &RealFs, &parent), &g).unwrap();
+    remove_all(&first.dir);
+
+    let gone = FakeFs {
+        dirs: vec![],
+        write: Err(WriteProblem::Missing),
+    };
+    match create_summary_report(&ctx(&h, &gone, &parent), &g) {
+        Err(SummaryError::Problem(ReportProblem::Unavailable { path, .. })) => {
+            assert_eq!(path, first.dir)
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(!first.dir.exists());
+    assert_eq!(
+        std::fs::read_dir(&parent).unwrap().count(),
+        0,
+        "nothing was written"
+    );
+}

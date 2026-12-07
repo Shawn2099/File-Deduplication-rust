@@ -1,5 +1,5 @@
-//! Report export: Excel (rust_xlsxwriter) and PDF (krilla), both built from one `ReportModel`
-//! so the numbers always agree. Files are written to a temporary file next to the target and
+//! Reports: `Scan result.xlsx` (rust_xlsxwriter, from `ReportModel`) and the short
+//! `Summary report.pdf` (krilla, from `SummaryModel`). Files are written to a temporary file next to the target and
 //! renamed into place, so a failure never leaves a half-written report.
 
 mod dates;
@@ -10,10 +10,10 @@ mod pdf;
 
 pub use dates::Clock;
 pub use excel::{write_excel, write_scan_workbook, ExcelStats};
-pub use model::ReportModel;
-pub use pdf::{estimate_pages, FontFiles};
+pub use model::{ReportModel, SummaryModel};
+pub use pdf::FontFiles;
 
-use domain::{DomainError, DomainResult, ReportExporter, ReportFormat, ReportMeta, ScanResult};
+use domain::{DomainError, DomainResult, ReportExporter};
 use std::path::{Path, PathBuf};
 
 /// Messages the command layer matches on to pick a friendly explanation.
@@ -162,50 +162,38 @@ fn write_scan_file(
     })
 }
 
-/// Writes one report from a prepared model; the exporter and the tests share this.
-pub fn export_model(
-    model: &ReportModel,
-    format: ReportFormat,
-    output_path: &Path,
-    generated_unix: i64,
-) -> Result<(), String> {
-    match format {
-        ReportFormat::Excel => {
-            write_atomically(output_path, |tmp| write_excel(model, tmp).map(|_| ()))
-        }
-        ReportFormat::Pdf => {
-            let fonts = FontFiles::load_system().map_err(|_| ERR_FONTS.to_string())?;
-            let bytes = pdf::render(model, &fonts, generated_unix, env!("CARGO_PKG_VERSION"))?;
-            write_atomically(output_path, |tmp| {
-                std::fs::write(tmp, &bytes).map_err(|e| io_error(&e))
-            })
-        }
-    }
+/// Writes the Excel workbook for `model` to `output_path` (atomically).
+pub fn export_excel(model: &ReportModel, output_path: &Path) -> Result<(), String> {
+    write_atomically(output_path, |tmp| write_excel(model, tmp).map(|_| ()))
+}
+
+/// File name stem of the summary PDF.
+pub const SUMMARY_STEM: &str = "Summary report";
+
+/// Renders the summary PDF to bytes with the Windows system fonts.
+pub fn render_summary(model: &SummaryModel, generated_unix: i64) -> Result<Vec<u8>, String> {
+    let fonts = FontFiles::load_system().map_err(|_| ERR_FONTS.to_string())?;
+    pdf::render(model, &fonts, generated_unix, env!("CARGO_PKG_VERSION"))
+}
+
+/// Writes the summary PDF into `dir` as `Summary report.pdf`, or `Summary report (2).pdf`
+/// and so on when the name is taken (an earlier report is never overwritten). The file is
+/// written to a temporary file first and renamed. Returns the path written.
+pub fn write_summary_pdf(model: &SummaryModel, dir: &Path) -> Result<PathBuf, String> {
+    let bytes = render_summary(model, dates::now_unix())?;
+    write_summary_bytes(&bytes, dir)
+}
+
+/// The writing half of [`write_summary_pdf`], for callers that already hold the bytes.
+pub fn write_summary_bytes(bytes: &[u8], dir: &Path) -> Result<PathBuf, String> {
+    let target = folder::unique_file(dir, SUMMARY_STEM, "pdf");
+    write_atomically(&target, |tmp| {
+        std::fs::write(tmp, bytes).map_err(|e| io_error(&e))
+    })?;
+    Ok(target)
 }
 
 impl ReportExporter for ClearVaultReportExporter {
-    fn export_report(
-        &self,
-        result: &ScanResult,
-        meta: &ReportMeta,
-        format: ReportFormat,
-        output_path: &Path,
-    ) -> DomainResult<()> {
-        let model = ReportModel::build(result, meta, Clock::local());
-        export_model(&model, format, output_path, dates::now_unix()).map_err(DomainError::Report)
-    }
-
-    fn estimate_pdf_pages(&self, result: &ScanResult) -> u32 {
-        let files: u64 = result.groups.iter().map(|g| g.files.len() as u64).sum();
-        let chars: u64 = result
-            .groups
-            .iter()
-            .flat_map(|g| g.files.iter())
-            .map(|f| f.path.as_os_str().len() as u64)
-            .sum();
-        estimate_pages(result.groups.len() as u64, files, chars)
-    }
-
     fn export_diagnostic_logs(&self, _log_dir: &Path, _output_zip: &Path) -> DomainResult<()> {
         Err(DomainError::Report(
             "Diagnostic log ZIP export pending logging setup.".into(),
@@ -215,5 +203,7 @@ impl ReportExporter for ClearVaultReportExporter {
 
 #[cfg(test)]
 mod scan_tests;
+#[cfg(test)]
+mod summary_tests;
 #[cfg(test)]
 mod tests;
