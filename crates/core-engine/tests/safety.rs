@@ -644,11 +644,7 @@ fn five_thousand_file_scan_progress_never_goes_backwards() {
         }
     }
     for step in [3u8, 4] {
-        let total = raw
-            .iter()
-            .filter(|p| p.step == step)
-            .map(|p| p.total)
-            .max();
+        let total = raw.iter().filter(|p| p.step == step).map(|p| p.total).max();
         assert!(total.is_some_and(|t| t > 0), "step {step} total: {total:?}");
     }
     // The post-check reports every 512 files, so several distinct percents appear.

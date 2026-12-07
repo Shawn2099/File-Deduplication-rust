@@ -171,9 +171,15 @@ mod tests {
         let files = log_files(&dir);
         assert_eq!(files.len(), 1);
         let text = std::fs::read_to_string(&files[0]).unwrap();
-        assert!(text.contains("scan finished") && text.contains("<path>"), "{text}");
+        assert!(
+            text.contains("scan finished") && text.contains("<path>"),
+            "{text}"
+        );
         assert!(text.starts_with("20"), "{text}");
-        assert!(!text.contains(":\\") && !text.contains("secret.pdf"), "{text}");
+        assert!(
+            !text.contains(":\\") && !text.contains("secret.pdf"),
+            "{text}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

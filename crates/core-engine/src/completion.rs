@@ -355,7 +355,10 @@ pub fn run_scan_checked(
     };
 
     if !output.skipped_messages.is_empty() {
-        tracing::info!("{} items were skipped during the scan", output.skipped_count);
+        tracing::info!(
+            "{} items were skipped during the scan",
+            output.skipped_count
+        );
     }
     let skipped = output.skipped_count;
 
