@@ -1,5 +1,6 @@
-//! Fonts for the PDF: Windows system fonts only (nothing is shipped). A font is used only when
-//! its `fsType` allows embedding with subsetting.
+//! Fonts for the PDF: Windows system fonts first, then bundled Noto fonts (SIL OFL, see
+//! `crates/reporting/fonts`) as fallback. A system font is used only when its `fsType` allows
+//! embedding with subsetting.
 
 use krilla::text::Font;
 use std::path::{Path, PathBuf};
@@ -7,14 +8,42 @@ use std::sync::Arc;
 
 /// Script slots, in fallback order. Slot 0 is the primary (Latin, Greek, Cyrillic, Arabic,
 /// Hebrew, digits and punctuation).
-pub const SLOT_COUNT: usize = 5;
+const SYSTEM_SLOTS: usize = 5;
+
+/// Bundled fonts (Regular only). They fill the slots after the system ones, so they are used
+/// only for characters no system font has, and as slot 0 when Segoe UI is missing.
+const BUNDLED: [&[u8]; 12] = [
+    include_bytes!("../../fonts/NotoSans-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansArabic-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansHebrew-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansDevanagari-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansBengali-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansGujarati-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansGurmukhi-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansOriya-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansTamil-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansTelugu-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansKannada-Regular.ttf"),
+    include_bytes!("../../fonts/NotoSansMalayalam-Regular.ttf"),
+];
+
+pub const SLOT_COUNT: usize = SYSTEM_SLOTS + BUNDLED.len();
+
+fn bundled(i: usize) -> Option<FontFile> {
+    let data = BUNDLED[i].to_vec();
+    ttf_parser::Face::parse(&data, 0).ok()?;
+    Some(FontFile {
+        data: Arc::new(data),
+        index: 0,
+    })
+}
 
 struct SlotDef {
     regular: (&'static str, u32),
     bold: (&'static str, u32),
 }
 
-const SLOTS: [SlotDef; SLOT_COUNT] = [
+const SLOTS: [SlotDef; SYSTEM_SLOTS] = [
     SlotDef {
         regular: ("segoeui.ttf", 0),
         bold: ("seguisb.ttf", 0),
@@ -91,16 +120,23 @@ impl FontFiles {
     }
 
     pub fn load_from(dir: &Path) -> Result<FontFiles, String> {
-        let regular: Vec<_> = SLOTS
+        let mut regular: Vec<_> = SLOTS
             .iter()
             .map(|s| read_font(dir, s.regular.0, s.regular.1))
             .collect();
-        let bold: Vec<_> = SLOTS
+        let mut bold: Vec<_> = SLOTS
             .iter()
             .map(|s| read_font(dir, s.bold.0, s.bold.1))
             .collect();
+        // Bundled fallbacks (Regular only; bold text uses them in regular weight).
+        regular.extend((0..BUNDLED.len()).map(bundled));
+        bold.extend((0..BUNDLED.len()).map(|_| None));
         if regular[0].is_none() {
-            return Err("The report fonts (Segoe UI) were not found on this PC.".into());
+            // No Segoe UI: Noto Sans is the primary font.
+            regular[0] = regular[SYSTEM_SLOTS].clone();
+        }
+        if regular[0].is_none() {
+            return Err("The report fonts were not found.".into());
         }
         Ok(FontFiles { regular, bold })
     }
@@ -160,6 +196,35 @@ impl<'a> FontSet<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(crate) const SAMPLES: [&str; 12] = [
+        "Latin Report 123",
+        "\u{0939}\u{093f}\u{0928}\u{094d}\u{0926}\u{0940}",
+        "\u{09ac}\u{09be}\u{0982}\u{09b2}\u{09be}",
+        "\u{0ba4}\u{0bae}\u{0bbf}\u{0bb4}\u{0bcd}",
+        "\u{0c24}\u{0c46}\u{0c32}\u{0c41}\u{0c17}\u{0c41}",
+        "\u{0c95}\u{0ca8}\u{0ccd}\u{0ca8}\u{0ca1}",
+        "\u{0d2e}\u{0d32}\u{0d2f}\u{0d3e}\u{0d33}\u{0d02}",
+        "\u{0a97}\u{0ac1}\u{0a9c}\u{0ab0}\u{0abe}\u{0aa4}\u{0ac0}",
+        "\u{0a2a}\u{0a70}\u{0a1c}\u{0a3e}\u{0a2c}\u{0a40}",
+        "\u{0b13}\u{0b21}\u{0b3c}\u{0b3f}\u{0b06}",
+        "\u{0627}\u{0644}\u{0639}\u{0631}\u{0628}\u{064a}\u{0629}",
+        "\u{05e2}\u{05d1}\u{05e8}\u{05d9}\u{05ea}",
+    ];
+
+    #[test]
+    fn bundled_fonts_cover_the_scripts_without_system_fonts() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = FontFiles::load_from(dir.path()).unwrap();
+        let set = FontSet::new(&files);
+        assert!(set.get(0, false).is_some());
+        for text in SAMPLES {
+            for c in text.chars() {
+                let found = (0..SLOT_COUNT).any(|s| set.get(s, false).is_some_and(|f| f.has(c)));
+                assert!(found, "no bundled font has {c:?}");
+            }
+        }
+    }
 
     #[test]
     fn fs_type_gate() {

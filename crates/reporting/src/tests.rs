@@ -238,3 +238,37 @@ fn excel_million_row_split() {
     assert_eq!(stats.group_sheet_rows.iter().sum::<u32>(), 1_001_000);
     assert!(stats.group_sheet_rows[0] <= 1_000_000);
 }
+
+#[test]
+fn pdf_builds_with_only_bundled_fonts() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = FontFiles::load_from(dir.path()).unwrap();
+    let names = [
+        "Report.pdf",
+        "\u{0939}\u{093f}\u{0928}\u{094d}\u{0926}\u{0940}.docx",
+        "\u{09ac}\u{09be}\u{0982}\u{09b2}\u{09be}.txt",
+        "\u{0ba4}\u{0bae}\u{0bbf}\u{0bb4}\u{0bcd}.txt",
+        "\u{0c24}\u{0c46}\u{0c32}\u{0c41}\u{0c17}\u{0c41}.txt",
+        "\u{0c95}\u{0ca8}\u{0ccd}\u{0ca8}\u{0ca1}.txt",
+        "\u{0d2e}\u{0d32}\u{0d2f}\u{0d3e}\u{0d33}\u{0d02}.txt",
+        "\u{0a97}\u{0ac1}\u{0a9c}\u{0ab0}\u{0abe}\u{0aa4}\u{0ac0}.txt",
+        "\u{0a2a}\u{0a70}\u{0a1c}\u{0a3e}\u{0a2c}\u{0a40}.txt",
+        "\u{0b13}\u{0b21}\u{0b3c}\u{0b3f}\u{0b06}.txt",
+        "\u{0627}\u{0644}\u{0639}\u{0631}\u{0628}\u{064a}\u{0629}.txt",
+        "\u{05e2}\u{05d1}\u{05e8}\u{05d9}\u{05ea}.txt",
+    ];
+    let groups: Vec<DuplicateGroup> = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            let a = format!(r"D:\A\{n}");
+            let b = format!(r"E:\B\{n}");
+            group(&format!("g{i}"), 1000 + i as u64, &[a.as_str(), b.as_str()])
+        })
+        .collect();
+    let r = result(groups);
+    let m = ReportModel::build(&r, &meta("Noto Test"), Clock::UTC);
+    let bytes = pdf::render(&m, &files, 1_765_000_000, "test").unwrap();
+    assert!(bytes.starts_with(b"%PDF"));
+    assert!(bytes.len() > 5_000);
+}
