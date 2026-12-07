@@ -2,6 +2,7 @@
 //! (production plan section 1). Each later work package adds the `windows` crate features it
 //! uses; unsafe code stays inside this crate behind safe functions.
 
+pub mod delete;
 pub mod drives;
 pub mod elevation;
 pub mod fatal;
