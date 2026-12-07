@@ -608,3 +608,61 @@ fn real_scan_reports_steps_in_order_and_never_backwards() {
         "raw order: {steps:?}"
     );
 }
+
+#[test]
+fn five_thousand_file_scan_progress_never_goes_backwards() {
+    let mut fx = Fixture::new().unwrap();
+    for i in 0..5000 {
+        // Duplicate pairs, all the same size, so every file goes through hashing.
+        let body = format!("ClearVault progress payload {:05}", i / 2);
+        fx.write(format!("a/d{}/f{i}.dat", i % 50), body.as_bytes())
+            .unwrap();
+    }
+    let seen = Mutex::new(Vec::<ScanProgress>::new());
+    let saved = Saved::default();
+    let end = run(
+        &config_for(fx.root(), &[]),
+        Arc::new(AtomicBool::new(false)),
+        &|p| seen.lock().unwrap().push(p),
+        &saved,
+    );
+    assert!(matches!(end, ScanEnd::Completed { .. }));
+    let raw = seen.lock().unwrap();
+    let mut tracker = core_engine::progress::StepTracker::new();
+    let views: Vec<_> = raw.iter().map(|p| tracker.update(p)).collect();
+    assert!(views.len() > 1);
+    for w in views.windows(2) {
+        assert!(w[1].step >= w[0].step, "step went backwards");
+        if w[1].step == w[0].step {
+            assert!(
+                w[1].step_percent >= w[0].step_percent,
+                "percent went backwards in step {}: {:?} -> {:?}",
+                w[1].step,
+                w[0].step_percent,
+                w[1].step_percent
+            );
+        }
+    }
+    for step in [3u8, 4] {
+        let total = raw
+            .iter()
+            .filter(|p| p.step == step)
+            .map(|p| p.total)
+            .max();
+        assert!(total.is_some_and(|t| t > 0), "step {step} total: {total:?}");
+    }
+    // The post-check reports every 512 files, so several distinct percents appear.
+    let mut step5: Vec<u8> = views
+        .iter()
+        .filter(|v| v.step == 5)
+        .filter_map(|v| v.step_percent)
+        .filter(|p| (1..=99).contains(p))
+        .collect();
+    step5.sort_unstable();
+    step5.dedup();
+    assert!(step5.len() >= 3, "step 5 percents: {step5:?}");
+    assert!(
+        views.iter().all(|v| v.step_percent.is_none_or(|p| p <= 99)),
+        "a percent above 99 before completion"
+    );
+}
