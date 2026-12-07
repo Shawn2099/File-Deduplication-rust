@@ -823,7 +823,7 @@ pub fn run(req, mode, confirmed_permanent: &HashSet<u64>, groups, protections, f
     - 2a → `confirmedPermanentIds = []`;
     - 2b Confirm → `no_bin.ids`;
     - 2b Skip these N → the request without `no_bin.ids`, and `[]`;
-    - 2c → all ids.
+    - 2c → `no_bin.ids` as both `fileIds` and `confirmedPermanentIds` (exactly the files pop-up 2c listed; files shown as "left alone" are not sent, so they cannot turn deletable between the pop-up and the click).
 - **Progress pop-up:** "Deleting files… 1,234 of 5,000", a bar, and **Stop** ("Stops after the current file"). Poll `delete_status` every 300 ms. While it runs:
   - the menu is locked as during a scan;
   - close, Alt+F4 and Exit ask "Stop deleting and close? The file being deleted now will finish first.";

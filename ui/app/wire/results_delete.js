@@ -477,7 +477,10 @@
       buttons: [{ act: "cancel", label: "Cancel" }, { act: "confirm", label: "Confirm", kind: "danger", disabled: true }],
       escape: closeModal,
     });
-    wire(card, { cancel: closeModal, confirm: () => { if (ok) start(ids, ids); } });
+    // Only the files this pop-up listed (and the box confirmed) are sent. A file shown as "left
+    // alone" is not in the request, so it cannot become deletable between here and the click.
+    const shown = p.no_bin.ids.slice();
+    wire(card, { cancel: closeModal, confirm: () => { if (ok) start(shown, shown); } });
   }
 
   // A second click on Confirm (or Skip) while start_delete is in flight must not send a second
@@ -678,18 +681,24 @@
     });
     wire(card, {
       record: async () => { try { await cv.invoke("open_deletion_records"); } catch (e) { showToast(String(e)); } },
-      again: () => { flowToken++; preview(again, lastMode); },
-      perm: () => { flowToken++; preview(refused, "permanent"); },
+      again: async () => { flowToken++; await refreshPage(); preview(again, lastMode); },
+      perm: async () => { flowToken++; await refreshPage(); preview(refused, "permanent"); },
       done: finish,
     });
   }
 
-  async function finish() {
-    closeModal();
+  // The page behind the pop-ups shows the results after the run (also before a retry, so a
+  // cancelled retry does not leave deleted rows, old totals and old ticks on screen).
+  async function refreshPage() {
     clearAll();
     blocks.clear();
     if (window.cvResultsApi) await window.cvResultsApi.refreshAfterDelete();
     updateBar();
+  }
+
+  async function finish() {
+    closeModal();
+    await refreshPage();
   }
 
   // ---- API for results.js --------------------------------------------------------------------
