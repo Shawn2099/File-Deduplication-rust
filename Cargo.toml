@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/domain",
+    "crates/core-engine",
+    "crates/licensing",
+    "crates/reporting",
+    "crates/keygen-cli",
+    "crates/keygen-web",
+    "crates/testkit",
+    "crates/platform",
+    "crates/storage",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.9.2"
+edition = "2021"
+authors = ["Innovizta Technologies"]
+license = "PROPRIETARY"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+domain = { path = "crates/domain" }
+core-engine = { path = "crates/core-engine" }
+licensing = { path = "crates/licensing" }
+reporting = { path = "crates/reporting" }
+storage = { path = "crates/storage" }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

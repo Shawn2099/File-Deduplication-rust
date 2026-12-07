@@ -1,0 +1,27 @@
+[package]
+name = "licensing"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Enabled by the app: release builds then require a production public key (see build.rs).
+release-guard = []
+
+[dependencies]
+tracing.workspace = true
+domain.workspace = true
+ed25519-dalek = "3"
+hex = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+time = { version = "0.3", features = ["formatting"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[lints]
+workspace = true

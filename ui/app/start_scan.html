@@ -1,0 +1,245 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Select Location — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window (Fixed Header & Footer, Scrollable Content) -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 bg-light-surface-variant text-light-primary font-label text-label-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="label-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="body-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Fixed Three-Step Progress Indicator -->
+      <div class="border-b border-light-outline-variant bg-light-surface px-gutter-xl py-3.5 flex items-center justify-center gap-gutter-lg shrink-0">
+        <div class="flex items-center gap-gutter-sm text-light-primary">
+          <span class="w-6 h-6 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-sm tabular-nums">1</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Select Location</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-on-surface">
+          <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface flex items-center justify-center font-label text-label-sm tabular-nums">2</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Scanning</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-on-surface">
+          <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface flex items-center justify-center font-label text-label-sm tabular-nums">3</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Results &amp; Report</span>
+        </div>
+      </div>
+
+      <!-- Single Scrollable Main Content Area -->
+      <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl bg-light-surface">
+        <div class="max-w-[960px] w-full mx-auto flex flex-col gap-gutter-xl">
+
+          <!-- Main Heading (30px) -->
+          <section class="flex flex-col gap-gutter-sm">
+            <h1 class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Where would you like to look for duplicates?</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+              Select drives or add specific folders. Files are only compared; nothing is deleted automatically.
+            </p>
+          </section>
+
+          <!-- Drive Selection (Two-Column Unified Grid, supports any number of drives) -->
+          <section aria-label="Drive selection" class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Mounted drives</h2>
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" data-on-click="selectAllDrives(true)" class="px-3.5 py-1.5 rounded bg-light-surface-variant border border-light-primary text-light-primary hover:bg-light-primary hover:text-light-on-primary font-label text-label-sm transition-colors duration-state-change">
+                  <span data-design-text-token="label-sm">Select All</span>
+                </button>
+                <button type="button" data-on-click="selectAllDrives(false)" class="px-3.5 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                  <span data-design-text-token="label-sm">Clear</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
+              <!-- Internal Drive C: (Blue Icon & Badge, Default Selected) -->
+              <label class="drive-card h-full min-h-[124px] flex items-center gap-gutter-lg p-gutter-lg rounded-md bg-light-surface border-2 border-light-primary cursor-pointer transition-colors duration-state-change">
+                <input type="checkbox" checked data-drive="C:" class="drive-checkbox w-5 h-5 rounded text-light-primary focus:ring-light-primary shrink-0">
+                <div class="w-12 h-12 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[26px]" aria-hidden="true">computer</span>
+                </div>
+                <div class="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-title text-title-md text-light-on-surface whitespace-nowrap" data-design-text-token="title-md">Local Disk (C:)</span>
+                    <span class="px-2.5 py-1 rounded bg-light-surface-variant text-light-primary font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Internal</span>
+                  </div>
+                  <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">210 GB used of 512 GB</span>
+                </div>
+              </label>
+
+              <!-- Internal Drive D: (Blue Icon & Badge, Default Selected) -->
+              <label class="drive-card h-full min-h-[124px] flex items-center gap-gutter-lg p-gutter-lg rounded-md bg-light-surface border-2 border-light-primary cursor-pointer transition-colors duration-state-change">
+                <input type="checkbox" checked data-drive="D:" class="drive-checkbox w-5 h-5 rounded text-light-primary focus:ring-light-primary shrink-0">
+                <div class="w-12 h-12 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[26px]" aria-hidden="true">hard_drive</span>
+                </div>
+                <div class="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-title text-title-md text-light-on-surface whitespace-nowrap" data-design-text-token="title-md">Client_Audits (D:)</span>
+                    <span class="px-2.5 py-1 rounded bg-light-surface-variant text-light-primary font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Internal</span>
+                  </div>
+                  <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">412 GB used of 1 TB</span>
+                </div>
+              </label>
+
+              <!-- External Drive E: (Green Icon & Badge, Default Unselected) -->
+              <label class="drive-card h-full min-h-[124px] flex items-center gap-gutter-lg p-gutter-lg rounded-md bg-light-surface border border-light-outline-variant hover:border-light-outline cursor-pointer transition-colors duration-state-change">
+                <input type="checkbox" data-drive="E:" class="drive-checkbox w-5 h-5 rounded text-light-primary focus:ring-light-primary shrink-0">
+                <div class="w-12 h-12 rounded bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[26px]" aria-hidden="true">usb</span>
+                </div>
+                <div class="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-title text-title-md text-light-on-surface whitespace-nowrap" data-design-text-token="title-md">GST_Backups (E:)</span>
+                    <span class="px-2.5 py-1 rounded bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">External</span>
+                  </div>
+                  <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">186 GB used of 500 GB</span>
+                </div>
+              </label>
+
+              <!-- Network Drive Z: (Purple Icon & Badge, Default Unselected) -->
+              <label class="drive-card h-full min-h-[124px] flex items-center gap-gutter-lg p-gutter-lg rounded-md bg-light-surface border border-light-outline-variant hover:border-light-outline cursor-pointer transition-colors duration-state-change">
+                <input type="checkbox" data-drive="Z:" class="drive-checkbox w-5 h-5 rounded text-light-primary focus:ring-light-primary shrink-0">
+                <div class="w-12 h-12 rounded bg-network-container text-on-network-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[26px]" aria-hidden="true">dns</span>
+                </div>
+                <div class="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-gutter-sm">
+                    <span class="font-title text-title-md text-light-on-surface whitespace-nowrap" data-design-text-token="title-md">Firm_Archive (Z:)</span>
+                    <span class="px-2.5 py-1 rounded bg-network-container text-on-network-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Network</span>
+                  </div>
+                  <span class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">1.4 TB used of 4 TB</span>
+                </div>
+              </label>
+            </div>
+          </section>
+
+          <!-- Additional Folders Section (Expands naturally inside main scroll area) -->
+          <section aria-label="Additional Folders" class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Additional Folders</h2>
+                <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Add specific folders from any drive. Overlapping paths are merged automatically.</span>
+              </div>
+              <button type="button" data-on-click="browseAndAddFolder()" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change shrink-0 whitespace-nowrap">
+                <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">create_new_folder</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Add Folders</span>
+              </button>
+            </div>
+
+            <!-- Selected Folders List -->
+            <div id="custom-folders-list" class="flex flex-col gap-gutter-sm">
+              <div class="custom-folder-item min-h-14 flex items-center justify-between gap-gutter-md px-gutter-md py-3 rounded bg-light-surface border border-light-outline-variant" data-name="Backups" data-path="E:\Backups">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-[22px] text-light-primary shrink-0" aria-hidden="true">folder</span>
+                  <div class="flex flex-wrap items-baseline gap-x-3 min-w-0">
+                    <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Backups</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface-variant truncate" data-design-text-token="mono-sm">E:\Backups</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span class="overlap-badge hidden px-2.5 py-0.5 rounded bg-light-surface-variant text-light-primary font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Covered by drive</span>
+                  <button type="button" data-on-click="removeCustomFolder(this)" aria-label="Remove Backups" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error-container hover:text-light-error transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p id="no-custom-folders" class="hidden font-body text-body-md text-light-on-surface-variant py-1" data-design-text-token="body-md">
+              No additional folders added. Click &#34;Add Folders&#34; to pick folders via File Explorer.
+            </p>
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Fixed Bottom Selection Summary & Start Scan Button -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
+        <div class="max-w-[960px] w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <span id="selection-total" class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">3 locations selected</span>
+            <span id="selection-breakdown" class="font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">2 drives • 1 additional folder</span>
+          </div>
+
+          <a id="start-scan-btn" href="scan_progress.html" class="min-h-[52px] inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-3.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">play_arrow</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Start Scan</span>
+          </a>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <script src="js/start_scan.js"></script>
+
+
+  <script src="app.js"></script>
+  <script src="wire/start_scan.js"></script>
+  <script src="wire/launch.js"></script>
+</body></html>

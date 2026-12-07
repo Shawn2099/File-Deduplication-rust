@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Previous Scan Results — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar (Consistent with Pages 1 & 2) -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="body-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 bg-light-surface-variant text-light-primary font-label text-label-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="label-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Single Vertically Scrollable Main Content Area -->
+      <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg bg-light-surface">
+        <div class="max-w-[960px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+          <!-- 1. Main Heading, Status & Summary Cards -->
+          <section class="flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-start justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <h1 class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Previous Scan Results</h1>
+                <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Results from your last completed scan.
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-gutter-sm pt-1">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                  <span>Completed</span>
+                </span>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">
+                  Loading…
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Files with Duplicates</span>
+                <span class="font-display text-display-lg-mobile text-light-on-surface tabular-nums" data-design-text-token="display-lg-mobile">412</span>
+              </div>
+
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Extra Copies Found</span>
+                <span class="font-display text-display-lg-mobile text-light-on-surface tabular-nums" data-design-text-token="display-lg-mobile">894</span>
+              </div>
+
+              <div class="p-gutter-md rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Space Used by Extra Copies</span>
+                <span class="font-display text-display-lg-mobile text-light-primary tabular-nums" data-design-text-token="display-lg-mobile">18.4 GB</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. Search, Filter & Sort Controls -->
+          <section aria-label="Search and filter results" class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <div class="relative flex-1 min-w-[240px]">
+                <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                <input id="search-input" type="search" maxlength="1000" data-on-input="applyFilters()" placeholder="Search by file name or location..." class="w-full h-11 rounded border border-light-outline-variant bg-light-surface pl-11 pr-4 font-body text-body-md text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+              </div>
+
+              <select id="filter-type" aria-label="Filter by file type" data-on-change="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">File Type: All</option>
+                <option value="pdf">PDF (.pdf)</option>
+                <option value="xlsx">Excel (.xlsx)</option>
+                <option value="zip">Archive (.zip)</option>
+                <option value="docx">Word (.docx)</option>
+              </select>
+
+              <select id="filter-location" aria-label="Filter by drive or location" data-on-change="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">Drive / Location: All</option>
+                <option value="D:\">Drive D:\</option>
+                <option value="E:\">Drive E:\</option>
+                <option value="Z:\">Network Z:\</option>
+              </select>
+
+              <select id="filter-modified" aria-label="Filter by last modified date" data-on-change="applyFilters()" class="h-11 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                <option value="all">Last modified: Any</option>
+                <option value="over_1y">Over 1 year ago</option>
+                <option value="over_3y">Over 3 years ago</option>
+                <option value="over_5y">Over 5 years ago</option>
+              </select>
+
+              <button type="button" data-on-click="resetFilters()" class="h-11 px-3 rounded text-light-primary hover:bg-light-surface-container-low font-label text-label-sm whitespace-nowrap transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Clear Filters</span>
+              </button>
+            </div>
+
+            <!-- Result Count & Sort Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-1">
+              <div class="flex items-center gap-gutter-md">
+                <span id="results-range" class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">Showing 1–50 of 412 groups</span>
+                <button type="button" data-on-click="toggleAllGroups(true)" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Expand All</button>
+                <button type="button" data-on-click="toggleAllGroups(false)" class="font-label text-label-sm text-light-primary hover:underline" data-design-text-token="label-sm">Collapse All</button>
+              </div>
+
+              <div class="flex items-center gap-gutter-sm">
+                <label for="sort-select" class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Sort by:</label>
+                <select id="sort-select" data-on-change="applyFilters()" class="h-9 rounded border border-light-outline-variant bg-light-surface px-3 pr-8 font-body text-body-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                  <option value="extra_space_desc">Space used by extra copies (highest first)</option>
+                  <option value="size_desc">Largest file</option>
+                  <option value="copies_desc">Most copies</option>
+                  <option value="file_name_asc">File name (A–Z)</option>
+                  <option value="modified_desc">Recently modified</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Grouped Hierarchical Duplicate List (All Expanded by Default) -->
+          <section aria-label="Duplicate groups list" class="border border-light-outline-variant rounded-md bg-light-surface overflow-hidden">
+            <div id="groups-container" class="divide-y divide-light-outline-variant">
+              <!-- Populated by script -->
+            </div>
+          </section>
+
+          <!-- Pagination Bar -->
+          <section aria-label="Results pagination" class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-sm">
+            <span id="pagination-info" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Page 1 of 9 (412 total groups)</span>
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" data-on-click="showToast(&#39;Viewing first page of duplicate groups&#39;)" class="h-9 px-3.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Previous</span>
+              </button>
+              <button type="button" data-on-click="showToast(&#39;Loaded next 50 duplicate groups&#39;)" class="h-9 px-3.5 rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Next</span>
+              </button>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Fixed Bottom Action Bar (Run New Scan + Create Report) -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md relative z-20">
+        <div class="max-w-[960px] w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            Double-click any file location to open it in Windows Explorer.
+          </p>
+
+          <div class="flex items-center gap-gutter-sm">
+            <a href="start_scan.html" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+              <span data-design-text-token="body-md">Run New Scan</span>
+            </a>
+
+            <div class="relative">
+              <button id="create-report-btn" type="button" data-on-click="toggleReportMenu()" aria-expanded="false" aria-haspopup="menu" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+                <span data-design-text-token="label-lg">Create Report</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_less</span>
+              </button>
+
+              <!-- Create Report Options Popover (PDF & Excel) -->
+              <div id="report-menu" role="menu" class="hidden absolute right-0 bottom-13 w-80 bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-2 z-40">
+                <div class="px-3 py-2 border-b border-light-outline-variant">
+                  <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Export Duplicate Report</span>
+                </div>
+
+                <button type="button" role="menuitem" data-on-click="exportReport(&#39;PDF&#39;)" class="w-full text-left flex items-start gap-gutter-sm px-3 py-2.5 mt-1 rounded hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[20px] text-light-error mt-0.5" aria-hidden="true">picture_as_pdf</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">PDF Report</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Professionally formatted for printing and sharing.</span>
+                  </div>
+                </button>
+
+                <button type="button" role="menuitem" data-on-click="exportReport(&#39;Excel&#39;)" class="w-full text-left flex items-start gap-gutter-sm px-3 py-2.5 rounded hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-[20px] text-light-secondary mt-0.5" aria-hidden="true">table_view</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Excel Report</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Structured spreadsheet for sorting and analysis.</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Windows Explorer Right-Click Context Menu -->
+  <div id="path-context-menu" role="menu" class="hidden fixed z-50 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-lg py-1.5">
+    <button type="button" role="menuitem" data-on-click="handleContextAction(&#39;open-folder&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">folder_open</span>
+      <span data-design-text-token="body-sm">Show in Windows Explorer</span>
+    </button>
+    <div class="my-1 border-t border-light-outline-variant"></div>
+    <button type="button" role="menuitem" data-on-click="handleContextAction(&#39;copy-path&#39;)" class="w-full text-left flex items-center gap-gutter-sm px-3.5 py-2 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">content_copy</span>
+      <span data-design-text-token="body-sm">Copy Full Path</span>
+    </button>
+  </div>
+
+  <!-- Status Toast -->
+  <div id="results-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-3 rounded-md shadow-lg flex items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-[18px] text-light-inverse-primary" aria-hidden="true">check_circle</span>
+    <span id="results-toast-msg" class="font-body text-body-sm" data-design-text-token="body-sm">Done</span>
+  </div>
+
+  <script src="js/scan_history.js"></script>
+
+
+  <script src="app.js"></script>
+  <script src="wire/results.js"></script>
+</body></html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Main Application Menu — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-transparent font-body antialiased m-0 p-0">
+  <nav role="menu" aria-label="Main Application Menu" class="w-full bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 flex flex-col">
+    <a href="#" role="menuitem" aria-current="page" class="flex items-center gap-gutter-sm px-3.5 py-2.5 bg-light-surface-variant text-light-primary font-label text-label-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+      <span data-design-text-token="label-sm">Start New Scan</span>
+    </a>
+    <a href="#" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">history</span>
+      <span data-design-text-token="body-sm">Previous Scan Results</span>
+    </a>
+    <a href="#" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">settings</span>
+      <span data-design-text-token="body-sm">Settings</span>
+    </a>
+    <a href="#" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">verified_user</span>
+      <span data-design-text-token="body-sm">Licence Management</span>
+    </a>
+    <a href="#" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">info</span>
+      <span data-design-text-token="body-sm">About ClearVault</span>
+    </a>
+    <div class="my-1 border-t border-light-outline-variant" role="separator"></div>
+    <button type="button" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">logout</span>
+      <span data-design-text-token="body-sm">Exit</span>
+    </button>
+  </nav>
+
+
+  <script src="app.js"></script>
+</body></html>

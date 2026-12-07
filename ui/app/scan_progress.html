@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scanning — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar (Identical to Page 1) -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="body-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="body-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" data-on-click="window.close()" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Fixed Three-Step Progress Indicator (Step 1 Completed, Step 2 Active, Step 3 Pending) -->
+      <div class="border-b border-light-outline-variant bg-light-surface px-gutter-xl py-3.5 flex items-center justify-center gap-gutter-lg shrink-0">
+        <div class="flex items-center gap-gutter-sm text-light-secondary">
+          <span class="w-6 h-6 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center font-label text-label-sm">✓</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Select Location</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-primary">
+          <span class="w-6 h-6 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center font-label text-label-sm tabular-nums">2</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Scanning</span>
+        </div>
+        <span class="w-10 h-px bg-light-outline-variant" aria-hidden="true"></span>
+        <div class="flex items-center gap-gutter-sm text-light-on-surface">
+          <span class="w-6 h-6 rounded-full bg-light-surface-container text-light-on-surface flex items-center justify-center font-label text-label-sm tabular-nums">3</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Results &amp; Report</span>
+        </div>
+      </div>
+
+      <!-- Centrally Positioned Main Scanning Section -->
+      <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl bg-light-surface flex items-center justify-center">
+        <div class="w-full max-w-[720px] flex flex-col gap-gutter-xl">
+
+          <!-- Heading & Supporting Text -->
+          <section class="flex flex-col gap-gutter-sm text-center items-center">
+            <h1 class="font-headline text-headline-lg text-light-on-surface text-balance" data-design-text-token="headline-lg">Scanning for duplicates</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant text-pretty max-w-prose" data-design-text-token="body-md">
+              Please wait while ClearVault checks your selected locations.
+            </p>
+          </section>
+
+          <!-- Minimal Scanning Panel -->
+          <section aria-label="Scan progress" class="bg-light-surface border border-light-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-xl">
+
+            <!-- A. Overall Progress (Prominent % + Horizontal Bar) -->
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-baseline justify-between gap-gutter-md">
+                <span id="scan-step" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Step 1 of 5 · Finding files</span>
+                <span id="scan-percent" class="font-display text-display-lg text-light-primary tabular-nums hidden" data-design-text-token="display-lg"></span>
+              </div>
+
+              <div id="scan-bar-track" class="w-full h-5 rounded-full bg-light-surface-container overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Progress of the current step">
+                <div id="scan-bar" class="w-0 h-full bg-light-primary rounded-full transition-all duration-surface-enter progress-indeterminate"></div>
+              </div>
+            </div>
+
+            <!-- B. Current Processing Stage -->
+            <div class="p-gutter-lg rounded bg-light-surface-container-low border border-light-outline-variant flex items-center gap-gutter-md">
+              <div class="w-10 h-10 rounded bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">sync</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Current stage</span>
+                <span id="scan-stage" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">Finding files in the selected locations…</span>
+              </div>
+            </div>
+
+            <!-- C. Stage-Appropriate Files Processed & D. Elapsed Time -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div id="stage-files-card" class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
+                <span id="stage-files-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Files found</span>
+                <span id="stage-files-count" class="font-label text-label-lg text-light-on-surface tabular-nums" data-design-text-token="label-lg">0 files</span>
+              </div>
+
+              <div class="p-gutter-lg rounded bg-light-surface border border-light-outline-variant flex flex-col justify-center gap-1">
+                <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Elapsed time</span>
+                <span id="elapsed-time" class="font-display text-2xl font-bold text-light-on-surface tabular-nums">00:00</span>
+                <span id="eta-text" class="hidden font-body text-body-sm text-light-on-surface-variant"></span>
+              </div>
+            </div>
+
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Fixed Bottom Footer with Cancel Scan -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
+        <div class="max-w-[960px] w-full mx-auto flex items-center justify-end gap-gutter-md">
+          <button type="button" data-on-click="openCancelDialog()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 hover:border-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error transition-colors duration-state-change whitespace-nowrap">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel Scan</span>
+          </button>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Cancel Confirmation Dialog -->
+  <div id="cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancel-dialog-title" class="hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md">
+    <div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-sm">
+        <h2 id="cancel-dialog-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Cancel this scan?</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+          Your scan will stop. You can return to the location selection screen and start again.
+        </p>
+      </div>
+      <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+        <button type="button" data-on-click="closeCancelDialog()" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Keep Scanning</span>
+        </button>
+        <a href="start_scan.html" class="h-11 inline-flex items-center justify-center px-gutter-lg rounded bg-light-error text-light-on-error hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Cancel Scan</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Close During Scanning Confirmation Dialog -->
+  <div id="close-scan-dialog" role="dialog" aria-modal="true" aria-labelledby="close-scan-title" class="hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md">
+    <div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+      <div class="p-gutter-lg flex items-start gap-gutter-md bg-light-surface">
+        <div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">warning</span>
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <h2 id="close-scan-title" class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Close ClearVault CA?</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+            A scan is currently in progress. Closing the application will interrupt the scan. Do you want to close anyway?
+          </p>
+        </div>
+      </div>
+      <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
+        <a href="start_scan.html" class="h-10 inline-flex items-center px-gutter-md rounded border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-label text-label-sm">Close Application</a>
+        <button type="button" data-on-click="closeCloseScanDialog()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue Scanning</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/scan_progress_page.js"></script>
+
+
+  <script src="app.js"></script>
+  <script src="wire/scan_progress.js"></script>
+</body></html>

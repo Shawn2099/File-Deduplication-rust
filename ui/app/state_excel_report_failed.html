@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel Report Generation Failed — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-transparent font-body antialiased m-0 p-0">
+  <div class="w-full bg-light-surface border border-red-200 rounded-md p-gutter-lg flex items-start gap-gutter-md">
+    <div class="w-10 h-10 rounded-full bg-red-50 border border-red-200 text-red-700 flex items-center justify-center shrink-0">
+      <span class="material-symbols-outlined text-[22px]" aria-hidden="true">table_view</span>
+    </div>
+    <div class="flex-1 flex flex-col gap-gutter-sm">
+      <div class="flex flex-col gap-1">
+        <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Excel Report Generation Failed</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+          The Excel workbook could not be saved. Make sure the file is not currently open in Excel and that you have write permission for the folder.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm pt-1">
+        <button type="button" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">
+          <span data-design-text-token="label-sm">Try Again</span>
+        </button>
+        <button type="button" class="h-9 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
+          <span data-design-text-token="body-sm">Choose Save Location</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="app.js"></script>
+</body></html>

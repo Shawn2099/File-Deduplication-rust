@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-activation-request"
+description = "Enables the export_activation_request command without any pre-configured scope."
+commands.allow = ["export_activation_request"]
+
+[[permission]]
+identifier = "deny-export-activation-request"
+description = "Denies the export_activation_request command without any pre-configured scope."
+commands.deny = ["export_activation_request"]

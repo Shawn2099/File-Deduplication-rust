@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Restore Default Settings? — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-transparent font-body antialiased m-0 p-0">
+  <div role="dialog" aria-modal="true" aria-labelledby="dialog-title" class="w-full bg-light-surface border border-light-outline-variant rounded-md shadow-md overflow-hidden flex flex-col">
+    <div class="h-10 bg-light-surface-container-low border-b border-light-outline-variant px-4 flex items-center justify-between select-none">
+      <div class="flex items-center gap-2">
+        <div class="w-5 h-5 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[13px]" aria-hidden="true">folder_managed</span>
+        </div>
+        <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+      </div>
+      <button type="button" aria-label="Close dialog" class="w-7 h-7 rounded-sm flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+      </button>
+    </div>
+
+    <div class="p-gutter-lg flex items-start gap-gutter-md bg-light-surface">
+      <div class="w-10 h-10 rounded-full bg-light-surface-variant border border-light-outline-variant text-light-primary flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">restart_alt</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <h2 id="dialog-title" class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Restore Default Settings?</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+          This will reset all application settings to their original values.
+        </p>
+      </div>
+    </div>
+
+    <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
+      <button type="button" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">
+        <span data-design-text-token="body-md">Keep Current Settings</span>
+      </button>
+      <button type="button" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">
+        <span data-design-text-token="label-sm">Restore Defaults</span>
+      </button>
+    </div>
+  </div>
+
+
+  <script src="app.js"></script>
+</body></html>

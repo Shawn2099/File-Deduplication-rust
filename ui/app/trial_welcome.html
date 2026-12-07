@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar (No trial counter in header) -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="body-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="body-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="body-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Scrollable Main Content -->
+      <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl bg-light-surface flex items-center justify-center">
+        <div class="max-w-[780px] w-full flex flex-col gap-gutter-lg">
+
+          <!-- Heading & Trial Version Label -->
+          <section class="flex flex-wrap items-start justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-lg">
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="px-2.5 py-1 rounded bg-light-surface-variant text-light-primary font-label text-label-sm tracking-wide" data-design-text-token="label-sm">TRIAL VERSION</span>
+              </div>
+              <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Welcome to ClearVault CA</h1>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Duplicate File Detection and Reporting.
+              </p>
+            </div>
+
+            <!-- Prominent Trial Counter (Only on Welcome & Licence Management) -->
+            <div class="px-gutter-lg py-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col items-start sm:items-end gap-0.5">
+              <span id="trial-counter" class="font-display text-display-lg-mobile text-light-primary tabular-nums" data-design-text-token="display-lg-mobile">2 of 2 scans remaining</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">No time limit • Cancelled scans are not counted</span>
+            </div>
+          </section>
+
+          <!-- Explore ClearVault CA -->
+          <section class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Explore ClearVault CA</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Complete scanning functionality across selected drives and folders.</span>
+              </div>
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">View up to 50 duplicate groups per scan.</span>
+              </div>
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Generate PDF and Excel reports.</span>
+              </div>
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">info</span>
+                <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Trial reports display the organisation name as &#34;TRIAL VERSION&#34;.</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Purchase Information -->
+          <section class="border border-light-outline-variant rounded-md bg-light-surface-container-low p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-1">
+              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Enjoying ClearVault CA?</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Contact our team to purchase a lifetime licence for your computer.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <button type="button" data-on-click="showToast(&#39;Contact our sales team at support@innoviztatechnologies.com&#39;)" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
+                <span data-design-text-token="body-md">Contact Us to Purchase</span>
+              </button>
+              <a href="activate_lifetime_licence.html" class="h-11 inline-flex items-center justify-center px-gutter-md rounded text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change whitespace-nowrap">
+                <span data-design-text-token="label-sm">Already have a key?</span>
+              </a>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      <!-- Fixed Bottom Action Bar -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
+        <div class="max-w-[780px] w-full mx-auto flex items-center justify-end gap-gutter-sm">
+          <a href="start_scan.html" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-xl rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+            <span data-design-text-token="label-lg">Continue to ClearVault CA</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Status Toast -->
+  <div id="welcome-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-light-inverse-surface text-light-inverse-on-surface px-gutter-md py-3 rounded-md shadow-lg flex items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-[18px] text-light-inverse-primary" aria-hidden="true">info</span>
+    <span id="welcome-toast-msg" class="font-body text-body-sm" data-design-text-token="body-sm">Done</span>
+  </div>
+
+  <script src="js/trial_welcome.js"></script>
+
+
+  <script src="app.js"></script>
+  <script src="wire/launch.js"></script>
+  <script src="wire/licence_info.js"></script>
+</body></html>

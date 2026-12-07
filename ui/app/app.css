@@ -1,0 +1,25 @@
+/* Shared tweaks for the Stitch pages inside the desktop window. */
+html, body { height: 100%; overflow: hidden; }
+body { font-family: "Segoe UI", system-ui, sans-serif; }
+header[data-tauri-drag-region] { cursor: default; }
+.bottom-13 { bottom: 3.25rem; } /* used by Stitch, not in Tailwind 3 */
+#filter-type, #filter-location { max-width: 210px; } /* options are built from real data */
+
+.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+@keyframes cvContentIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cvMenuIn { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes cvDialogIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+main { animation: cvContentIn 180ms cubic-bezier(0.2, 0, 0, 1) both; }
+#app-menu-dropdown:not(.hidden) { animation: cvMenuIn 140ms cubic-bezier(0.2, 0, 0, 1) both; transform-origin: top right; }
+[role="dialog"]:not(.hidden) > div { animation: cvDialogIn 150ms cubic-bezier(0.2, 0, 0, 1) both; }
+button, a { transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out, box-shadow 120ms ease-out; }
+button:active:not(:disabled), a:active { transform: scale(0.985); }
+@media (prefers-reduced-motion: reduce) { main, #app-menu-dropdown, [role="dialog"] > div, button, a { animation: none !important; transition: none !important; transform: none !important; } }
+@keyframes indeterminate-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+.progress-indeterminate {
+  width: 35% !important;
+  animation: indeterminate-slide 1.5s ease-in-out infinite;
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan Interrupted — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-transparent font-body antialiased m-0 p-0">
+  <div class="w-full bg-light-surface border border-light-outline-variant rounded-md p-gutter-lg flex items-start gap-gutter-md">
+    <div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+      <span class="material-symbols-outlined text-[22px]" aria-hidden="true">pause_circle</span>
+    </div>
+    <div class="flex-1 flex flex-col gap-gutter-sm">
+      <div class="flex flex-col gap-1">
+        <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Scan Interrupted</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+          The scan was stopped before it finished. Your files were not changed, and any previous completed results remain saved.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm pt-1">
+        <button type="button" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">
+          <span data-design-text-token="label-sm">Start New Scan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="app.js"></script>
+</body></html>

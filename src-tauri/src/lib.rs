@@ -1,0 +1,105 @@
+//! ClearVault CA desktop shell: the Tauri builder, plugins, setup and the one command list.
+//! Commands live in `commands/`, shared state in `state.rs`, IPC errors in `error.rs`.
+//! The UI is the Stitch HTML in ui/app/; pages call commands with `window.__TAURI__.core.invoke`.
+
+pub mod commands;
+pub mod error;
+pub mod events;
+pub mod logging;
+pub mod panic;
+pub mod state;
+pub mod store;
+
+pub use state::AppServices;
+
+use state::{load_settings, Shared};
+
+/// Old servers often have 1024x768 screens: if the window does not fit the usable screen
+/// area, open it maximised instead of spilling off the edge.
+fn fit_small_screen(app: &tauri::AppHandle) {
+    let Some(w) = tauri::Manager::get_webview_window(app, "main") else {
+        return;
+    };
+    if let (Ok(Some(m)), Ok(size)) = (w.current_monitor(), w.outer_size()) {
+        let area = m.work_area().size;
+        if size.width > area.width || size.height > area.height {
+            let _ = w.maximize();
+        }
+    }
+}
+
+pub fn run_with_services(services: AppServices) {
+    let app = tauri::Builder::default()
+        // Must be the first plugin: a second launch focuses the existing window and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .manage(services)
+        .manage(Shared::default())
+        .manage(commands::report::LastReport::default())
+        .setup(|app| {
+            let settings = load_settings(app.handle());
+            logging::init(settings.diagnostic_logging_enabled);
+            let services = tauri::Manager::state::<AppServices>(app.handle());
+            events::app_start(&settings, &services.licensing.info());
+            state::log_startup_warnings();
+            // Scan pool size is fixed for the process; a changed setting applies on next start.
+            core_engine::scan_pool::init(settings.performance);
+            state::detect_interrupted_previous(app.handle());
+            store::init(app.handle())?;
+            fit_small_screen(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app::get_app_state,
+            commands::app::app_version,
+            commands::app::exit_app,
+            commands::scan::list_drives,
+            commands::scan::pick_folders,
+            commands::scan::start_scan,
+            commands::scan::cancel_scan,
+            commands::scan::scan_status,
+            commands::results::get_result_summary,
+            commands::results::get_filter_options,
+            commands::results::query_groups,
+            commands::files::reveal_file,
+            commands::settings::get_settings,
+            commands::settings::save_settings,
+            commands::settings::check_locations,
+            commands::settings::get_default_exclusions,
+            commands::settings::get_protection_state,
+            commands::settings::set_protection_switch,
+            commands::report::export_report,
+            commands::report::estimate_pdf_pages,
+            commands::report::reveal_last_report,
+            commands::licence::get_licence_info,
+            commands::licence::create_activation_request,
+            commands::licence::export_activation_request,
+            commands::licence::import_activation_response,
+            commands::diagnostics::open_logs_folder,
+            commands::diagnostics::export_diagnostic_logs,
+        ])
+        .build(tauri::generate_context!());
+    let app = match app {
+        Ok(app) => app,
+        Err(_) => {
+            platform::fatal::show(
+                "ClearVault CA",
+                "ClearVault CA could not start. Please restart your computer and try again. If the problem continues, reinstall the app or contact support.",
+            );
+            std::process::exit(1);
+        }
+    };
+    app.run(|app, event| {
+        // Every path that ends the process (window close, exit_app, OS shutdown) passes
+        // here; a scan still running must not leave its marker behind.
+        if let tauri::RunEvent::Exit = event {
+            state::shutdown_scan(app, state::SHUTDOWN_GRACE);
+        }
+    });
+}

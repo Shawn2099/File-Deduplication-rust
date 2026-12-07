@@ -1,0 +1,14 @@
+{
+  "name": "clearvault-ca-ui",
+  "private": true,
+  "version": "0.9.1",
+  "scripts": {
+    "tauri": "cd .. && tauri",
+    "build:css": "tailwindcss -c tailwind.config.js -i tailwind.input.css -o app/vendor/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/forms": "0.5.10",
+    "@tauri-apps/cli": "^2.13.0",
+    "tailwindcss": "3.4.17"
+  }
+}

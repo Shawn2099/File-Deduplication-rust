@@ -1,0 +1,262 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activate Licence — ClearVault CA</title>
+  <link href="vendor/material-symbols.css" rel="stylesheet">
+  <link href="app.css" rel="stylesheet">
+  <link href="vendor/tailwind.css" rel="stylesheet">
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="h-screen flex bg-light-background">
+
+    <!-- Windows Desktop Application Window -->
+    <div class="h-screen w-full bg-light-surface overflow-hidden flex flex-col">
+
+      <!-- Fixed Windows Title Bar -->
+      <header class="h-12 bg-light-surface-container-low border-b border-light-outline-variant px-gutter-md flex items-center justify-between select-none shrink-0 relative z-30">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="relative">
+            <button id="app-menu-btn" type="button" data-on-click="toggleAppMenu()" aria-expanded="false" aria-haspopup="menu" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-light-surface border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu</span>
+              <span data-design-text-token="label-sm">Menu</span>
+            </button>
+
+            <div id="app-menu-dropdown" role="menu" class="hidden absolute right-0 mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md py-1.5 z-40">
+              <a href="start_scan.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+                <span data-design-text-token="body-sm">Start New Scan</span>
+              </a>
+              <a href="scan_history.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                <span data-design-text-token="body-sm">Previous Scan Results</span>
+              </a>
+              <a href="settings.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+                <span data-design-text-token="body-sm">Settings</span>
+              </a>
+              <a href="licence_management.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 bg-light-surface-variant text-light-primary font-label text-label-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+                <span data-design-text-token="label-sm">Licence Management</span>
+              </a>
+              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                <span data-design-text-token="body-sm">About ClearVault</span>
+              </a>
+              <div class="my-1 border-t border-light-outline-variant"></div>
+              <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+                <span data-design-text-token="body-sm">Exit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center border-l border-light-outline-variant pl-gutter-sm gap-1" aria-label="Window controls">
+            <button type="button" aria-label="Minimize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
+            </button>
+            <button type="button" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Body: Left Navigation + Activation Content -->
+      <div class="flex-1 flex min-h-0 bg-light-surface">
+
+        <!-- Left Navigation -->
+        <aside aria-label="Licence navigation" class="hidden md:flex w-60 shrink-0 border-r border-light-outline-variant bg-light-surface-container-low p-gutter-md flex-col gap-1">
+          <a href="licence_management.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="body-sm">Licence Details</span>
+          </a>
+          <a href="activate_lifetime_licence.html" class="flex items-center gap-gutter-sm px-3.5 py-2.5 rounded bg-light-surface-variant text-light-primary font-label text-label-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">vpn_key</span>
+            <span data-design-text-token="label-sm">Activate Licence</span>
+          </a>
+        </aside>
+
+        <!-- Scrollable Content -->
+        <main class="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg bg-light-surface">
+          <div class="max-w-[680px] w-full mx-auto flex flex-col gap-gutter-lg pb-gutter-lg">
+
+            <section class="flex flex-col gap-1 border-b border-light-outline-variant pb-gutter-md">
+              <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Activate ClearVault CA</h1>
+              <p id="intro-text" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Activation works without an internet connection. Follow the three steps below. You can stop after step 2 and come back when the ClearVault team replies.
+              </p>
+            </section>
+
+            <!-- Activated panel (shown only when this computer is licensed) -->
+            <section id="activated-panel" class="hidden border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-start gap-gutter-md">
+                <div class="w-10 h-10 rounded-full bg-light-secondary-container text-light-secondary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[24px]" aria-hidden="true">check_circle</span></div>
+                <h2 class="font-headline text-title-md text-light-on-surface pt-2" data-design-text-token="title-md">ClearVault CA is activated on this computer.</h2>
+              </div>
+              <div class="rounded border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="font-body text-body-sm text-light-on-surface-variant">Organisation</span><span id="act-org" class="font-label text-label-sm text-light-on-surface"></span></div>
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="font-body text-body-sm text-light-on-surface-variant">Licence key</span><span id="act-key" class="font-mono text-mono-sm text-light-on-surface"></span></div>
+              </div>
+              <div>
+                <a href="licence_management.html" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">View licence details</a>
+              </div>
+            </section>
+
+            <div id="steps" class="flex flex-col gap-gutter-md">
+
+              <!-- Step 1 -->
+              <section id="step1" class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span id="badge1" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm">1</span>
+                  <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Your details</h2>
+                </div>
+                <div id="step1-form" class="flex flex-col gap-gutter-md">
+                  <div class="flex flex-col gap-1.5">
+                    <label for="org-name" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Organisation Name <span class="text-red-700" aria-hidden="true">*</span></label>
+                    <input id="org-name" type="text" required placeholder="Enter your firm or organisation name" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none font-body text-body-md">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Shown on your PDF and Excel reports. It is fixed into your licence, so check the spelling.</span>
+                    <p id="org-error" class="hidden font-body text-body-sm text-red-700" data-design-text-token="body-sm">Please enter your organisation name.</p>
+                  </div>
+                  <div class="flex flex-col gap-1.5">
+                    <label for="licence-key" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Licence Key <span class="text-red-700" aria-hidden="true">*</span></label>
+                    <input id="licence-key" type="text" placeholder="CVCA-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" class="w-full h-11 rounded border border-light-outline-variant bg-light-surface px-3.5 text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none font-mono text-mono-sm">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">From your purchase email.</span>
+                    <p id="key-error" class="hidden font-body text-body-sm text-red-700" data-design-text-token="body-sm">Please enter your licence key.</p>
+                  </div>
+                </div>
+                <div id="step1-summary" class="hidden flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Organisation: <span id="sum-org" class="font-label text-label-sm text-light-on-surface"></span></span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Licence key: <span id="sum-key" class="font-mono text-mono-sm text-light-on-surface"></span></span>
+                  </div>
+                  <button type="button" data-on-click="startOver()" class="font-label text-label-sm text-light-primary underline">Change details</button>
+                </div>
+              </section>
+
+              <!-- Step 2 -->
+              <section id="step2" class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span id="badge2" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm">2</span>
+                  <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Send the request</h2>
+                </div>
+                <div id="step2-empty" class="flex flex-col gap-gutter-sm">
+                  <div>
+                    <button id="save-request" type="button" data-on-click="saveRequestFile()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+                      <span data-design-text-token="label-lg">Save request file</span>
+                    </button>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">This saves a small file named ClearVault_Activation_Request.cvreq on this computer.</p>
+                  <div class="flex flex-wrap items-center gap-gutter-sm font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    <span>Then email the saved file to</span> <strong class="font-label text-label-sm text-light-on-surface">support@innoviztatechnologies.com</strong>
+                    <button type="button" data-on-click="copySupportEmail(this)" class="h-8 inline-flex items-center gap-1 px-2.5 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                      <span data-design-text-token="label-sm">Copy</span>
+                    </button>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">You can close ClearVault and come back when they reply.</p>
+                </div>
+                <div id="step2-done" class="hidden flex flex-col gap-gutter-sm">
+                  <p class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Request file saved<span id="saved-date"></span>.</p>
+                  <p id="saved-path-row" class="hidden font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Saved to: <span id="saved-path" class="font-mono text-mono-sm text-light-on-surface break-all"></span></p>
+                  <div class="flex flex-wrap items-center gap-gutter-sm font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
+                    <span>Email this file to</span> <strong class="font-label text-label-sm text-light-on-surface">support@innoviztatechnologies.com</strong>
+                    <button type="button" data-on-click="copySupportEmail(this)" class="h-8 inline-flex items-center gap-1 px-2.5 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">
+                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                      <span data-design-text-token="label-sm">Copy</span>
+                    </button>
+                  </div>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">You can close ClearVault and come back when they reply.</p>
+                  <div>
+                    <button id="save-again" type="button" data-on-click="saveRequestFile()" class="h-10 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">Save request file again</button>
+                  </div>
+                </div>
+                <div id="step2-error" class="hidden p-gutter-md rounded border border-red-200 bg-red-50 flex items-start gap-gutter-sm" role="alert">
+                  <span class="material-symbols-outlined text-[20px] text-red-700 mt-0.5 shrink-0" aria-hidden="true">error</span>
+                  <span id="step2-error-text" class="font-body text-body-sm text-red-700" data-design-text-token="body-sm"></span>
+                </div>
+              </section>
+
+              <!-- Step 3 -->
+              <section id="step3" class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <span id="badge3" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm">3</span>
+                  <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Import the reply</h2>
+                </div>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">When the ClearVault team replies, choose the response file they sent, or paste the reply text below and select Activate.</p>
+                <div>
+                  <button id="choose-response-file" type="button" data-on-click="chooseResponseFile()" class="h-10 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                    <span data-design-text-token="label-sm">Choose response file</span>
+                  </button>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <label for="response-text" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Or paste the reply text</label>
+                  <textarea id="response-text" rows="4" spellcheck="false" placeholder="Paste the whole reply here" class="w-full rounded border border-light-outline-variant bg-light-surface px-3.5 py-2.5 font-mono text-mono-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></textarea>
+                </div>
+                <div id="step3-error" class="hidden p-gutter-md rounded border border-red-200 bg-red-50 flex items-start gap-gutter-sm" role="alert">
+                  <span class="material-symbols-outlined text-[20px] text-red-700 mt-0.5 shrink-0" aria-hidden="true">error</span>
+                  <div class="flex flex-col gap-0.5">
+                    <span id="step3-error-title" class="hidden font-label text-label-sm text-red-700" data-design-text-token="label-sm"></span>
+                    <span id="step3-error-text" class="font-body text-body-sm text-red-700" data-design-text-token="body-sm"></span>
+                  </div>
+                </div>
+                <div>
+                  <button id="activate-btn" type="button" data-on-click="activateFromText()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
+                    <span data-design-text-token="label-lg">Activate</span>
+                  </button>
+                </div>
+              </section>
+
+            </div>
+
+          </div>
+        </main>
+      </div>
+
+      <!-- Fixed Bottom Bar -->
+      <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
+        <div class="max-w-[1080px] w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+          <a href="licence_management.html" class="h-11 inline-flex items-center justify-center gap-1.5 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="body-md">Back</span>
+          </a>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Interactive Windows-Style Modal Dialog Overlay -->
+  <div id="activation-modal-backdrop" class="hidden fixed inset-0 z-50 bg-light-on-surface/35 flex items-center justify-center p-gutter-md">
+    <div id="activation-modal-card" role="dialog" aria-modal="true" class="w-full max-w-[460px] bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+      <div class="h-10 bg-light-surface-container-low border-b border-light-outline-variant px-4 flex items-center justify-between select-none">
+        <div class="flex items-center gap-2">
+          <div class="w-5 h-5 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">folder_managed</span>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+        </div>
+        <button type="button" data-on-click="closeModal()" aria-label="Close dialog" class="w-7 h-7 rounded-sm flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div id="activation-modal-body" class="p-gutter-lg bg-light-surface"></div>
+      <div id="activation-modal-footer" class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex flex-wrap items-center justify-end gap-gutter-sm"></div>
+    </div>
+  </div>
+
+  <script src="js/activate_lifetime_licence.js"></script>
+  <script src="app.js"></script>
+  <script src="wire/activation.js"></script>
+</body></html>

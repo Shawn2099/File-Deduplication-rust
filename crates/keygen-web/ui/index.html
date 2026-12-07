@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClearVault CA - Licence Console</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="test-banner" class="banner-test" hidden>TEST KEY IN USE. Licences made with it will not work for customers. Do not send them.</div>
+<header>
+  <h1>ClearVault CA &mdash; Licence Console</h1>
+  <p class="meta">Signing key fingerprint: <code id="fingerprint">...</code> &nbsp;|&nbsp; Register: <code id="register-path">...</code> &nbsp;|&nbsp; Issued: <span id="issued-count">0</span></p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" role="tab" data-tab="activate" aria-selected="true">Activate a customer</button>
+  <button class="tab" role="tab" data-tab="newkey" aria-selected="false">New licence key</button>
+  <button class="tab" role="tab" data-tab="manual" aria-selected="false">Manual activation</button>
+  <button class="tab" role="tab" data-tab="register" aria-selected="false">Licence register</button>
+</nav>
+
+<main>
+<section id="tab-activate" class="panel">
+  <h2>Activate a customer</h2>
+  <p class="hint">The customer sends you a <b>.cvreq</b> file from ClearVault CA. Choose it here (or paste its text) to create their activation.</p>
+  <div id="drop" class="drop" tabindex="0">
+    <p><b>Drop the .cvreq file here</b></p>
+    <p>or</p>
+    <button id="choose-file" type="button" class="secondary">Choose .cvreq file</button>
+    <input id="file-input" type="file" accept=".cvreq,.json,.txt,text/plain,application/json" hidden>
+    <p id="file-name" class="hint"></p>
+  </div>
+  <label for="request-text">Or paste the request text</label>
+  <textarea id="request-text" rows="6" spellcheck="false"></textarea>
+  <label for="org-override">Organisation name (override, optional)</label>
+  <input id="org-override" type="text" maxlength="120" autocomplete="off">
+  <div class="actions"><button id="create-activation" type="button">Create activation</button></div>
+  <div id="activate-error" class="error" hidden></div>
+  <div id="activate-result"></div>
+</section>
+
+<section id="tab-newkey" class="panel" hidden>
+  <h2>New licence key</h2>
+  <p class="hint">Make a fresh key to give to a customer after they have paid.</p>
+  <div class="actions"><button id="make-key" type="button">Make a new licence key</button></div>
+  <div id="newkey-error" class="error" hidden></div>
+  <div id="newkey-result" class="keybox" hidden>
+    <div id="newkey-value" class="bigkey"></div>
+    <button id="copy-newkey" type="button" class="secondary">Copy</button>
+  </div>
+</section>
+
+<section id="tab-manual" class="panel" hidden>
+  <h2>Manual activation</h2>
+  <p class="hint">Use this if the customer cannot send a file. Ask them to read out the machine ID shown in the app.</p>
+  <label for="manual-machine">Machine ID</label>
+  <input id="manual-machine" type="text" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" autocomplete="off" spellcheck="false">
+  <label for="manual-key">Licence key</label>
+  <input id="manual-key" type="text" placeholder="CVCA-..." autocomplete="off" spellcheck="false">
+  <label for="manual-org">Organisation</label>
+  <input id="manual-org" type="text" maxlength="120" autocomplete="off">
+  <div class="actions"><button id="manual-create" type="button">Create activation</button></div>
+  <div id="manual-error" class="error" hidden></div>
+  <div id="manual-result"></div>
+</section>
+
+<section id="tab-register" class="panel" hidden>
+  <h2>Licence register</h2>
+  <div class="actions row">
+    <input id="register-search" type="search" placeholder="Search organisation, key, machine..." autocomplete="off">
+    <button id="register-refresh" type="button" class="secondary">Refresh</button>
+    <span id="register-count" class="hint"></span>
+  </div>
+  <div id="register-error" class="error" hidden></div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Issued (UTC)</th><th>Organisation</th><th>Licence key</th><th>Machine ID</th><th>Licence ID</th></tr></thead>
+      <tbody id="register-body"></tbody>
+    </table>
+  </div>
+</section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[package]
+name = "core-engine"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+tracing.workspace = true
+domain.workspace = true
+platform = { path = "../platform" }
+thiserror.workspace = true
+czkawka_core = "12.0.2"
+crossbeam-channel = "0.5"
+dunce = "1"
+rayon = "1"
+time = { version = "0.3", features = ["formatting"] }
+
+[dev-dependencies]
+testkit = { path = "../testkit" }
+tempfile = "3"
+
+[lints]
+workspace = true

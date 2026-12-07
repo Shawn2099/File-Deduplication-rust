@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-query-groups"
+description = "Enables the query_groups command without any pre-configured scope."
+commands.allow = ["query_groups"]
+
+[[permission]]
+identifier = "deny-query-groups"
+description = "Denies the query_groups command without any pre-configured scope."
+commands.deny = ["query_groups"]
