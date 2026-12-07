@@ -3,7 +3,7 @@
 //! `panic::redact`, so logs never hold file names or paths even when logging is on.
 //! Daily files `clearvault.<date>.log` in the logs folder; the newest 7 are kept.
 
-use crate::panic::{logs_dir, redact};
+use crate::panic::{logs_dir, redact_log_line};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,12 +58,7 @@ impl Write for Sink {
                 *guard = open(&self.0.dir);
             }
             if let Some(f) = guard.as_mut() {
-                // Keep the timestamp (first token) as is: it would look like a file name.
-                let raw = String::from_utf8_lossy(buf);
-                let text = match raw.split_once(' ') {
-                    Some((stamp, rest)) => format!("{stamp} {}", redact(rest)),
-                    None => redact(&raw),
-                };
+                let text = redact_log_line(&String::from_utf8_lossy(buf));
                 // Logging must never fail the caller.
                 let _ = f.write_all(text.as_bytes());
             }

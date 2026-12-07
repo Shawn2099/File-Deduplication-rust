@@ -1,7 +1,7 @@
 //! Diagnostic logs: open the logs folder and export a log ZIP (WP6.A).
 
 use crate::error::{IpcError, IpcResult, MSG_EXPORT_LOGS_FAILED, MSG_OPEN_LOGS_FAILED};
-use crate::panic::{logs_dir, redact};
+use crate::panic::{logs_dir, redact_log_text};
 use crate::state::write_atomic;
 use crate::store::with_store;
 use std::io::Write;
@@ -51,7 +51,7 @@ pub fn build_log_zip(logs_dir: &Path, version: &str) -> std::io::Result<Vec<u8>>
         let Ok(bytes) = std::fs::read(logs_dir.join(&name)) else {
             continue;
         };
-        let text = redact(&String::from_utf8_lossy(&bytes));
+        let text = redact_log_text(&String::from_utf8_lossy(&bytes));
         zip.start_file(name, options)?;
         zip.write_all(text.as_bytes())?;
     }
@@ -114,10 +114,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("clearvault.2026-12-01.log"),
-            "failed on C:\\Users\\a\\secret.pdf and \"Q1 Report.xlsx\"",
+            "2026-12-07T10:15:30.123456Z  INFO x: failed on C:\\Users\\a\\secret.pdf and \"Q1 Report.xlsx\"\n",
         )
         .unwrap();
-        std::fs::write(dir.join("crash-20261201-101010-000.txt"), "panic at x.rs:1").unwrap();
+        std::fs::write(
+            dir.join("crash-20261201-101010-000.txt"),
+            "Location: src/commands/scan.rs:455\nMessage: C:\\Users\\a\\secret.pdf\n",
+        )
+        .unwrap();
         std::fs::write(dir.join("settings.json"), "{}").unwrap();
         std::fs::write(dir.join("other.txt"), "x").unwrap();
 
@@ -144,6 +148,18 @@ mod tests {
                 !text.contains(":\\") && !text.contains("secret") && !text.contains("Q1 Report")
             );
         }
+        let mut log = String::new();
+        zip.by_name("clearvault.2026-12-01.log")
+            .unwrap()
+            .read_to_string(&mut log)
+            .unwrap();
+        assert!(log.starts_with("2026-12-07T10:15:30.123456Z "));
+        let mut note = String::new();
+        zip.by_name("crash-20261201-101010-000.txt")
+            .unwrap()
+            .read_to_string(&mut note)
+            .unwrap();
+        assert!(note.contains("Location: src/commands/scan.rs:455"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

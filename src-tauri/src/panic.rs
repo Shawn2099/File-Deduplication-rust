@@ -9,6 +9,28 @@ const KEEP: usize = 20;
 /// Folder name under Local AppData (`%LOCALAPPDATA%\<identifier>`); must match tauri.conf.json.
 const IDENTIFIER: &str = "com.innovizta.clearvault-ca";
 
+/// Redacts one log line but keeps its first token (the timestamp), which would look like a file name.
+pub fn redact_log_line(line: &str) -> String {
+    match line.split_once(' ') {
+        Some((stamp, rest)) => format!("{stamp} {}", redact(rest)),
+        None => redact(line),
+    }
+}
+
+/// Re-redacts stored log text line by line (timestamps kept). Crash-note `Location:` lines
+/// are crate-relative source locations, never user paths, so they stay as they are.
+pub fn redact_log_text(text: &str) -> String {
+    text.split_inclusive('\n')
+        .map(|l| {
+            if l.starts_with("Location: ") {
+                l.to_string()
+            } else {
+                redact_log_line(l)
+            }
+        })
+        .collect()
+}
+
 /// Replaces anything path-like with `<path>`: drive paths and UNC paths (to the next quote or
 /// the end of the text, since file names may hold spaces) and any word with `/` or `\`.
 pub fn redact(s: &str) -> String {
