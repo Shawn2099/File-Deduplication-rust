@@ -21,7 +21,8 @@
     <Condition Message="ClearVault CA needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.">
       <![CDATA[Installed OR NOT CV_OS_BUILD OR CV_OS_BUILD >= 14393]]>
     </Condition>
-    <DirectoryRef Id="CommonAppDataFolder">
+    <DirectoryRef Id="TARGETDIR">
+     <Directory Id="CommonAppDataFolder" Name="CommonAppData">
       <Directory Id="ClearVaultCADataDir" Name="ClearVaultCA">
         <Component Id="ClearVaultCADataFolder" Guid="{0C143CAB-6EF8-4315-8ED8-152B0DE452DE}">
           <CreateFolder>
@@ -29,6 +30,7 @@
           </CreateFolder>
         </Component>
       </Directory>
+     </Directory>
     </DirectoryRef>
   </Fragment>
 </Wix>
