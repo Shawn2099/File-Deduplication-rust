@@ -180,6 +180,8 @@
   const menuBtn = $("app-menu-btn");
   function lockMenu(locked) {
     scanRunning = locked;
+    // While scanning, closing asks first; once the scan has ended, closing exits normally.
+    window.close = locked ? () => openCloseScanDialog() : () => cv.invoke("exit_app");
     if (!menuBtn) return;
     menuBtn.disabled = locked;
     menuBtn.classList.toggle("opacity-50", locked);
