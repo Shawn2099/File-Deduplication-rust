@@ -264,22 +264,42 @@ fn save_scan_report_to_writes_into_the_chosen_folder() {
     let c = ctx(&h, &RealFs, &parent);
     ensure_scan_folder(&c, &g).unwrap();
 
+    // The chosen folder already holds another scan's files: they are never touched.
+    std::fs::write(chosen.join(SCAN_RESULT_NAME), b"older scan").unwrap();
+    std::fs::write(chosen.join("Deletion log.csv"), b"older log").unwrap();
+
     let ok = save_scan_report_to(&c, &g, &chosen).unwrap();
-    assert_eq!(ok.dir, chosen);
-    let xlsx = chosen.join(SCAN_RESULT_NAME);
+    // A scan folder of its own inside the chosen folder, with the usual names.
+    assert_eq!(ok.dir.parent(), Some(chosen.as_path()));
+    assert!(ok
+        .dir
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with("Scan "));
+    let xlsx = ok.dir.join(SCAN_RESULT_NAME);
     assert!(xlsx.is_file());
     let f = facts(&h);
-    assert_eq!(f.report_dir.as_deref(), Some(chosen.as_path()));
+    assert_eq!(f.report_dir.as_deref(), Some(ok.dir.as_path()));
+    // The hash the PDF prints is the hash of the file the PDF names.
     assert_eq!(f.xlsx_sha256, sha_of(&xlsx));
     // The first scan folder had a workbook, so this one says it was written again.
     assert!(f.xlsx_recreated_at.is_some());
+    assert_eq!(
+        std::fs::read(chosen.join(SCAN_RESULT_NAME)).unwrap(),
+        b"older scan"
+    );
+    assert_eq!(
+        std::fs::read(chosen.join("Deletion log.csv")).unwrap(),
+        b"older log"
+    );
 
-    // A name that is taken gets (2).
-    save_scan_report_to(&c, &g, &chosen).unwrap();
-    assert!(chosen.join("Scan result (2).xlsx").is_file());
+    // Choosing the same folder again claims another scan folder, never overwriting.
+    let again = save_scan_report_to(&c, &g, &chosen).unwrap();
+    assert_ne!(again.dir, ok.dir);
     assert_eq!(
         facts(&h).xlsx_sha256,
-        sha_of(&chosen.join("Scan result (2).xlsx"))
+        sha_of(&again.dir.join(SCAN_RESULT_NAME))
     );
 
     // A folder that is not there is refused and changes nothing.

@@ -1582,12 +1582,22 @@ mod tests {
         // [Choose folder]: the CSV (every row) and the workbook land in the chosen folder.
         let chosen = env.tmp.path().join("chosen");
         std::fs::create_dir_all(&chosen).unwrap();
-        {
+        // The chosen folder already has another scan's log: it is left alone.
+        std::fs::write(chosen.join("Deletion log.csv"), b"older log").unwrap();
+        let saved = {
             let g = env.lock.lock();
-            crate::reports::save_scan_report_to(&ctx, &g, &chosen).unwrap();
-        }
-        assert!(chosen.join("Scan result.xlsx").is_file());
-        assert_eq!(csv_rows(&chosen.join("Deletion log.csv")).len(), 5);
+            crate::reports::save_scan_report_to(&ctx, &g, &chosen).unwrap()
+        };
+        assert_eq!(saved.dir.parent(), Some(chosen.as_path()));
+        assert!(saved.dir.join("Scan result.xlsx").is_file());
+        assert_eq!(csv_rows(&saved.dir.join("Deletion log.csv")).len(), 5);
+        // The stored log is the file the PDF names.
+        let facts = h.lock().scan_facts().unwrap().unwrap();
+        assert_eq!(facts.log_path, Some(saved.dir.join("Deletion log.csv")));
+        assert_eq!(
+            std::fs::read(chosen.join("Deletion log.csv")).unwrap(),
+            b"older log"
+        );
         {
             // The old folder is still out of reach, but the log is saved in the new one.
             let g = env.lock.lock();

@@ -385,9 +385,36 @@ pub fn save_scan_report_to(
         .map_err(store_failed)?
         .map(|x| x.scanned_at_utc)
         .ok_or(ReportProblem::NoScan)?;
+    // A fresh `Scan YYYY-MM-DD HHMM` folder inside the chosen one, so `Scan result.xlsx` and
+    // `Deletion log.csv` always have their own names: the PDF names them and prints the
+    // workbook's hash, which must be the hash of the file it names. The chosen folder may
+    // already hold another scan's files; they are never touched.
+    let name = folder::scan_folder_name(local_from_rfc3339(&scanned_at));
+    let dir = folder::claim_scan_folder(folder, &name).map_err(|e| {
+        tracing::warn!("scan folder could not be created in the chosen folder: {e}");
+        ReportProblem::Unavailable {
+            path: folder.to_path_buf(),
+            reason: "a folder could not be created there".into(),
+        }
+    })?;
+    let saved = save_into(ctx, g, &dir, &scanned_at);
+    if saved.is_err() {
+        // Best effort: leave no empty folder behind; the stored folder is unchanged.
+        let _ = std::fs::remove_dir(&dir);
+    }
+    saved
+}
+
+/// The part of [`save_scan_report_to`] after the new scan folder was claimed.
+fn save_into(
+    ctx: &Ctx,
+    g: &ReportGuard,
+    dir: &Path,
+    scanned_at: &str,
+) -> Result<FolderOk, ReportProblem> {
     // The deletion log first: it is the part that is lost if this fails. Nothing else has
     // changed yet when it does.
-    match crate::deletion_log::save_log_to(ctx, g, folder) {
+    match crate::deletion_log::save_log_to(ctx, g, dir) {
         crate::deletion_log::LogStatus::NothingToDo
         | crate::deletion_log::LogStatus::Synced { .. } => {}
         crate::deletion_log::LogStatus::Locked(path) => {
@@ -406,20 +433,10 @@ pub fn save_scan_report_to(
         .scan_facts()
         .map_err(store_failed)?
         .is_some_and(|f| !f.xlsx_sha256.is_empty());
-    let name = folder::unique_file(folder, "Scan result", "xlsx")
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| SCAN_RESULT_NAME.to_owned());
-    let (file, recreated_at) = build_and_write_xlsx(ctx, folder, &name, had_report)?;
-    set_report_if_same(
-        ctx,
-        &scanned_at,
-        folder,
-        &file.sha256,
-        recreated_at.as_deref(),
-    )?;
+    let (file, recreated_at) = build_and_write_xlsx(ctx, dir, SCAN_RESULT_NAME, had_report)?;
+    set_report_if_same(ctx, scanned_at, dir, &file.sha256, recreated_at.as_deref())?;
     Ok(FolderOk {
-        dir: folder.to_path_buf(),
+        dir: dir.to_path_buf(),
         recreated: false,
     })
 }
