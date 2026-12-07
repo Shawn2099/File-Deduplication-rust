@@ -1,10 +1,9 @@
 // About: show the real app version.
 (function () {
   if (!cv.inTauri) return;
-  const el = [...document.querySelectorAll("span.font-mono")].find((s) => /^\s*1\.0\.0/.test(s.textContent));
+  const el = document.getElementById("app-version");
   if (!el) return;
-  const suffix = / \(Windows Desktop\)\s*$/.test(el.textContent) ? " (Windows Desktop)" : "";
-  cv.invoke("app_version").then((v) => { el.textContent = v + suffix; }).catch(() => {});
+  cv.invoke("app_version").then((v) => { el.textContent = v + " (Windows Desktop)"; }).catch(() => {});
 })();
 
 // About: load the full third-party notices into the licences dialog.
@@ -14,5 +13,5 @@
   fetch("third_party_notices.txt")
     .then((r) => r.text())
     .then((t) => { el.textContent = t; })
-    .catch(() => { el.textContent = "The notices are in THIRD_PARTY_NOTICES.md in the ClearVault CA program folder."; });
+    .catch(() => { el.textContent = "The notices are in THIRD_PARTY_NOTICES.txt in the ClearVault CA program folder."; });
 })();

@@ -3,6 +3,12 @@
 ClearVault CA licences work offline. The customer sends a request file. You sign it. They import your reply.
 You sign with a private key. Only you have it.
 
+## Getting keygen-cli
+
+Build it from this repository with `cargo build --release -p keygen-cli`; the program is `targetelease\keygen-cli.exe`.
+Keep a copy in the same folder as your keys and run it from there in PowerShell as `.\keygen-cli.exe` (PowerShell needs the `.\`).
+Never give keygen-cli or the private key to customers.
+
 ## One-time setup
 
 1. Pick an empty folder on a safe computer. Run:

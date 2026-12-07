@@ -31,6 +31,8 @@
       setText("lic-org", info.organisation || "");
       setText("lic-date", formatDate(info.activated_at_utc) || "-");
       setText("licence-id-val", groupId(info.licence_id));
+      setText("lic-badge-text", "ACTIVE");
+      setText("lic-status", "Active");
       return;
     }
     // Trial, trial exhausted or an invalid licence: no licence details, show the trial instead.
@@ -57,6 +59,10 @@
     if (!info) return;
     fillCounters(info);
     fillLicenceManagement(info);
-  }).catch(() => { /* leave the page as designed */ });
+  }).catch(() => {
+    setText("lic-badge-icon", "error");
+    setText("lic-badge-text", "UNKNOWN");
+    setText("lic-org", "Licence details could not be read. Restart ClearVault CA and try again.");
+  });
 
 })();

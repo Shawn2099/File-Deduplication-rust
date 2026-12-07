@@ -166,6 +166,15 @@ pub fn write_atomic(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
         f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);
+        // A target marked read-only would make the rename fail and freeze the trial count.
+        if let Ok(meta) = std::fs::metadata(file) {
+            let mut perms = meta.permissions();
+            if perms.readonly() {
+                #[allow(clippy::permissions_set_readonly_false)]
+                perms.set_readonly(false);
+                let _ = std::fs::set_permissions(file, perms);
+            }
+        }
         std::fs::rename(&tmp, file)
     })();
     if result.is_err() {
@@ -288,6 +297,24 @@ impl TrialStore {
     }
 
     /// Stores a new count (and refreshes `last_seen`).
+    /// True when the saved trial count can be updated. If it cannot (file locked by
+    /// permissions, folder replaced), the trial must fail closed: a count that cannot be saved
+    /// would reset on every start.
+    pub fn writable(&self) -> bool {
+        let file = self.file();
+        if let Ok(meta) = std::fs::metadata(&file) {
+            if meta.permissions().readonly() {
+                let mut perms = meta.permissions();
+                #[allow(clippy::permissions_set_readonly_false)]
+                perms.set_readonly(false);
+                if std::fs::set_permissions(&file, perms).is_err() {
+                    return false;
+                }
+            }
+        }
+        std::fs::OpenOptions::new().append(true).open(&file).is_ok()
+    }
+
     pub fn store_count(&self, scans_used: u8, now: i64) {
         let prior = match self.read_file() {
             FileRead::Ok(b) => b.last_seen,
@@ -441,7 +468,25 @@ mod tests {
         assert!(mirror.read().is_none());
         store.store_count(1, T0);
         assert!(mirror.read().is_none());
+        assert!(
+            !store.writable(),
+            "a trial count that cannot be saved must not look usable"
+        );
         let _ = std::fs::remove_file(dir);
+    }
+
+    #[test]
+    fn read_only_trial_file_cannot_freeze_the_count() {
+        let (store, _m, dir) = setup("readonly");
+        store.load(T0);
+        let file = dir.join(TRIAL_FILE);
+        let mut perms = std::fs::metadata(&file).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&file, perms).unwrap();
+        store.store_count(1, T0 + 10);
+        assert_eq!(store.load(T0 + 20).scans_used, 1);
+        assert!(store.writable());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Installing ClearVault CA
 
 ## Requirements
-- Windows 10, Windows 11, or Windows Server 2016 or later, 64-bit.
+- Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later, 64-bit.
 - 2 CPU cores and 4 GB RAM minimum (8 GB recommended for large drives).
 - About 300 MB of disk space during install. No internet connection is needed.
 

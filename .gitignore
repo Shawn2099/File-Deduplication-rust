@@ -53,3 +53,8 @@ private_key.hex
 *.cvreq
 *.cvresp
 licence_register.csv
+**/private_key*
+*.pem
+*.pfx
+*.p12
+.env*

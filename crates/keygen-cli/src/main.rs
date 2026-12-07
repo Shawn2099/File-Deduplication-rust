@@ -140,6 +140,12 @@ fn write_new(path: &Path, text: &str) -> Result<(), String> {
 const REGISTER_HEADER: &str = "issued_at_utc,licence_key,organisation_name,machine_id,licence_id";
 
 fn csv_field(s: &str) -> String {
+    // A cell starting with = + - @ (or tab/CR) is a formula in Excel: make it plain text.
+    let s = &if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{s}")
+    } else {
+        s.to_string()
+    };
     if s.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
@@ -259,12 +265,16 @@ fn issue_response(
 ) -> Result<ActivationResponse, String> {
     let key = normalise_key(&req.licence_key)
         .ok_or_else(|| "The licence key in the request is not valid.".to_string())?;
-    if req.machine_id.trim().is_empty() {
-        return Err("The request has no machine ID.".into());
+    if !valid_machine_id(&req.machine_id) {
+        return Err("The machine ID is not valid (expected four groups of 8 characters 0-9 A-F, as shown in the app).".into());
     }
     let org = org_override.unwrap_or(&req.organisation_name).trim();
     if org.is_empty() {
         return Err("No organisation: the request has none and --org was not given.".into());
+    }
+    // Same rules as the app: at most 120 characters, no '|' (field separator) or control characters.
+    if org.chars().count() > 120 || org.chars().any(char::is_control) || org.contains('|') {
+        return Err("The organisation name is not valid (at most 120 characters, no '|' or control characters).".into());
     }
     Ok(sign_activation_response(
         signing_key,
@@ -273,6 +283,17 @@ fn issue_response(
         org,
         &now_utc_rfc3339(),
     ))
+}
+
+/// `XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX`, upper-case hex, as the app makes it.
+fn valid_machine_id(id: &str) -> bool {
+    let parts: Vec<&str> = id.trim().split('-').collect();
+    parts.len() == 4
+        && parts.iter().all(|p| {
+            p.len() == 8
+                && p.chars()
+                    .all(|c| c.is_ascii_digit() || ('A'..='F').contains(&c))
+        })
 }
 
 fn cmd_new_key() -> Result<(), String> {
@@ -460,6 +481,23 @@ mod tests {
             org,
             "2026-12-02T12:00:00Z",
         )
+    }
+
+    #[test]
+    fn register_cells_never_start_a_formula() {
+        assert_eq!(csv_field("=HYPERLINK(\"x\")"), "\"'=HYPERLINK(\"\"x\"\")\"");
+        assert_eq!(csv_field("+91"), "'+91");
+        assert_eq!(csv_field("@SUM(A1)"), "'@SUM(A1)");
+        assert_eq!(csv_field("Mehta & Co"), "Mehta & Co");
+    }
+
+    #[test]
+    fn machine_id_must_look_like_the_apps() {
+        assert!(valid_machine_id("AAAAAAAA-BBBBBBBB-CCCCCCCC-DDDDDDDD"));
+        assert!(valid_machine_id("0123ABCD-4567EF01-89ABCDEF-01234567"));
+        assert!(!valid_machine_id("=cmd|'/c calc'!A1"));
+        assert!(!valid_machine_id("OTHER-PC"));
+        assert!(!valid_machine_id("aaaaaaaa-bbbbbbbb-cccccccc-dddddddd"));
     }
 
     #[test]

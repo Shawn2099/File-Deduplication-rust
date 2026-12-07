@@ -215,7 +215,7 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 | Clean Windows 10 and Windows 11 install, upgrade over an older build keeps the trial count, uninstall | User | To do |
 | Merge `feat/p6-hardening` (contains all phases) into `main`; tag `v1.0.0`; version number in `tauri.conf.json` | Us after review | After the above |
 
-Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts (LGPL-2.1 and MPL-2.0) and where to get the `rawler` and `symphonia` source; LGPL-2.1 legal review required for V1 (decided 2026-12-07); real About details; no placeholders; ProgramData ACL on the installed build.
+Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts (LGPL-2.1 and MPL-2.0) and where to get the `rawler` and `symphonia` source; LGPL-2.1 accepted by the user for V1 (2026-12-07; no separate legal review); real About details; no placeholders; ProgramData ACL on the installed build.
 
 **Installer (2026-12-06):** WiX MSI bundles the WebView2 offline installer (`webviewInstallMode: offlineInstaller`), run only when WebView2 is missing; works without internet (+~130 MB). The Visual C++ runtime is linked statically and the UCRT is part of Windows 10/Server 2016+, so WebView2 is the only prerequisite. To do: stop cleanly with a clear message on Windows older than 10 / Server 2016; bundle `THIRD_PARTY_NOTICES.md` and show it from About (today About shows only the czkawka MIT text); add vendored tailwind.js (MIT) and Material Symbols (Apache-2.0) to the notices generator; regenerate notices after the last dependency change.
 
@@ -257,8 +257,8 @@ Run a licence check (`cargo deny check licenses`) after each addition.
 - Production key pair (client runs `keygen-cli`; we embed the public key only).
 - Decided 2026-12-06: organisation name from the licence only (no field); missing or tampered trial/licence data → trial treated as used (fail closed); logging off → crash notes only, no paths. Still to confirm: PRD Addendum 3 launch behaviour final.
 - Test kit: clean Windows 10 VM, Windows 11 PC, USB stick, network share, real OneDrive account.
-- Legal review of the LGPL-2.1 obligation (required for V1, decided 2026-12-07).
-- **OPEN RELEASE BLOCKER:** the LGPL-2.1 relinking-offer wording in `THIRD_PARTY_NOTICES.md` is a placeholder until the lawyer decides; the lawyer decides first, do not ship without it (C16).
+- LGPL-2.1: accepted by the user for V1 (2026-12-07).
+- **Closed 2026-12-07:** the user accepted LGPL-2.1 for V1 without a separate legal review; the compliance statement in the notices is final (source on the public repo + 3-year written offer).
 
 ## 6. Disk strategy (C: about 7 GB free)
 - Delete `target\debug`; keep only `target\release`.

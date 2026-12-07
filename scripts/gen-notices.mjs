@@ -242,7 +242,7 @@ w(
   "version and rebuild ClearVault CA from that source (LGPL-2.1 section 6). Innovizta Technologies",
   "does not prohibit modifying ClearVault CA for your own use, or reverse engineering it to debug",
   "such modifications. For at least three years from the date you received this copy,",
-  "Innovizta Technologies will also provide, on request and for no more than the cost of",
+  "Innovizta Technologies will also provide, on request to support@innoviztatechnologies.com and for no more than the cost of",
   "physically performing the transfer, the source code and build files that correspond to it.",
   "",
   fence(lgplText),

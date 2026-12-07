@@ -261,7 +261,7 @@ impl OfflineLicenseManager {
                 info.activated_at_utc = Some(response.issued_at_utc.clone());
             }
             Ok(None) => {
-                if used >= TRIAL_SCAN_LIMIT {
+                if used >= TRIAL_SCAN_LIMIT || !self.trial.writable() {
                     info.status = LicenceStatus::TrialExhausted;
                 }
             }
