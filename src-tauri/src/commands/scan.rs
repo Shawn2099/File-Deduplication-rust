@@ -457,6 +457,7 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
                 crate::events::classify_roots(&display_roots, &drives),
                 performance,
                 core_engine::scan_pool::threads(),
+                core_engine::scan_pool::background(),
             );
         }
         let last_step = std::sync::atomic::AtomicU8::new(0);
@@ -486,7 +487,8 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
             slot.status.count_total = view.files_total;
         };
         let store = app.state::<StoreHandle>();
-        // Scanning runs at background priority; the save below runs on this normal-priority thread.
+        // Scanning runs in the scan pool (background mode only on Low); the save below runs on this
+        // normal-priority thread.
         let pending = std::sync::Mutex::new(None);
         let end = core_engine::scan_pool::install(|| {
             run_scan_checked(

@@ -2,7 +2,7 @@
 //! people using the same PC or file server come first and their cached files stay in memory.
 //!
 //! Background mode can only be set on the calling thread, so the scan pool calls this from
-//! each of its worker threads as they start.
+//! each of its worker threads as they start, on the Low setting only.
 
 use crate::{PlatformError, Result};
 

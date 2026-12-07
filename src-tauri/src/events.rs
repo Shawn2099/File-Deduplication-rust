@@ -110,10 +110,16 @@ pub fn format_scan_start(
     kinds: RootKinds,
     performance: ScanPerformance,
     threads: Option<usize>,
+    background: Option<bool>,
 ) -> String {
+    let priority = match background {
+        Some(true) => "background",
+        Some(false) => "normal",
+        None => "none",
+    };
     format!(
         "scan start roots={} local_drives={} local_folders={} network_shares={} performance={} \
-         scan_threads={}",
+         scan_threads={} scan_priority={priority}",
         kinds.drives + kinds.folders + kinds.shares,
         kinds.drives,
         kinds.folders,
@@ -123,8 +129,16 @@ pub fn format_scan_start(
     )
 }
 
-pub fn scan_start(kinds: RootKinds, performance: ScanPerformance, threads: Option<usize>) {
-    tracing::info!("{}", format_scan_start(kinds, performance, threads));
+pub fn scan_start(
+    kinds: RootKinds,
+    performance: ScanPerformance,
+    threads: Option<usize>,
+    background: Option<bool>,
+) {
+    tracing::info!(
+        "{}",
+        format_scan_start(kinds, performance, threads, background)
+    );
 }
 
 pub fn format_scan_stage(step: u8, step_count: u8, stage: ScanStage, elapsed_ms: u64) -> String {
@@ -336,4 +350,20 @@ pub fn settings_saved(old: &AppSettings, new: &AppSettings) {
 /// A licence step: `what` is a fixed phrase; `result` is `ok`, `cancelled` or an error code.
 pub fn licence_event(what: &str, result: &str) {
     tracing::info!("licence {what} result={result}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_start_line_shows_threads_and_priority() {
+        let k = RootKinds::default();
+        let normal = format_scan_start(k, ScanPerformance::Balanced, Some(4), Some(false));
+        assert!(normal.contains("scan_threads=4 scan_priority=normal"));
+        let low = format_scan_start(k, ScanPerformance::Low, Some(1), Some(true));
+        assert!(low.contains("scan_priority=background"));
+        let none = format_scan_start(k, ScanPerformance::Balanced, None, None);
+        assert!(none.contains("scan_threads=none scan_priority=none"));
+    }
 }

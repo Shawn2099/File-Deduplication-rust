@@ -215,6 +215,7 @@ mod tests {
                 classify_roots(std::slice::from_ref(&data), &[]),
                 ScanPerformance::Balanced,
                 Some(2),
+                Some(false),
             );
             let totals = std::sync::Mutex::new(None);
             let end = run_scan(

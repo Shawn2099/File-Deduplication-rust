@@ -85,12 +85,12 @@ pub fn new_finder(roots: Vec<PathBuf>, excluded_folders: Vec<PathBuf>) -> Duplic
 }
 
 /// Scan thread count for a performance setting. `cores` is the machine's logical core count.
-/// Low = 1, Balanced = half the cores (at least 2), High = all cores.
+/// Low = 1, Balanced = half the cores (at least 1), High = all cores.
 pub fn thread_count_for(performance: ScanPerformance, cores: usize) -> usize {
     let cores = cores.max(1);
     match performance {
         ScanPerformance::Low => 1,
-        ScanPerformance::Balanced => (cores / 2).max(2),
+        ScanPerformance::Balanced => (cores / 2).max(1),
         ScanPerformance::High => cores,
     }
 }
@@ -309,8 +309,11 @@ mod tests {
         assert_eq!(thread_count_for(ScanPerformance::Balanced, 16), 8);
         assert_eq!(thread_count_for(ScanPerformance::High, 16), 16);
         assert_eq!(thread_count_for(ScanPerformance::Low, 1), 1);
-        assert_eq!(thread_count_for(ScanPerformance::Balanced, 2), 2);
-        assert_eq!(thread_count_for(ScanPerformance::Balanced, 1), 2);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 1), 1);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 2), 1);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 3), 1);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 4), 2);
+        assert_eq!(thread_count_for(ScanPerformance::Balanced, 0), 1);
         assert_eq!(thread_count_for(ScanPerformance::High, 0), 1);
     }
 

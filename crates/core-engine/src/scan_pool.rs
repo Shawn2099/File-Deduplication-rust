@@ -1,7 +1,7 @@
-//! The scan's own rayon pool. Built once at start-up from the Performance setting; its
-//! threads run in Windows background mode so a scan never competes with people using the PC
-//! or file server. Reports and the UI keep using rayon's global pool at normal priority.
-//! A changed setting applies after a restart.
+//! The scan's own rayon pool, built once at start-up from the Performance setting. On Low its
+//! single thread runs in Windows background mode, so a scan never competes with people using a
+//! busy PC or file server. Balanced and High run at normal priority. Reports and the UI keep
+//! using rayon's global pool. A changed setting applies after a restart.
 
 use crate::params::thread_count_for;
 use czkawka_core::common::consts::DEFAULT_WORKER_THREAD_SIZE;
@@ -9,21 +9,24 @@ use domain::ScanPerformance;
 use std::sync::OnceLock;
 
 static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
+static BACKGROUND: OnceLock<bool> = OnceLock::new();
 
-/// A pool of `thread_count_for(performance, cores)` background-priority threads.
+/// A pool of `thread_count_for(performance, cores)` threads, in background mode only for Low.
 pub fn build(
     performance: ScanPerformance,
     cores: usize,
 ) -> Result<rayon::ThreadPool, rayon::ThreadPoolBuildError> {
-    rayon::ThreadPoolBuilder::new()
+    let mut builder = rayon::ThreadPoolBuilder::new()
         .num_threads(thread_count_for(performance, cores))
         .stack_size(DEFAULT_WORKER_THREAD_SIZE)
-        .thread_name(|i| format!("clearvault-scan-{i}"))
-        .start_handler(|_| {
+        .thread_name(|i| format!("clearvault-scan-{i}"));
+    if performance == ScanPerformance::Low {
+        builder = builder.start_handler(|_| {
             // Failure (old OS) only means this thread runs at normal priority.
             let _ = platform::priority::enter_background();
-        })
-        .build()
+        });
+    }
+    builder.build()
 }
 
 /// Builds the scan pool once per process; later calls do nothing. If building fails the
@@ -35,7 +38,9 @@ pub fn init(performance: ScanPerformance) {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     match build(performance, cores) {
         Ok(pool) => {
-            let _ = POOL.set(pool);
+            if POOL.set(pool).is_ok() {
+                let _ = BACKGROUND.set(performance == ScanPerformance::Low);
+            }
         }
         Err(e) => tracing::warn!("scan pool could not be built, scans run at normal priority: {e}"),
     }
@@ -44,6 +49,11 @@ pub fn init(performance: ScanPerformance) {
 /// Threads in the scan pool; `None` when there is no pool (scans run at normal priority).
 pub fn threads() -> Option<usize> {
     POOL.get().map(|p| p.current_num_threads())
+}
+
+/// Whether the scan pool runs in Windows background mode (Low); `None` when there is no pool.
+pub fn background() -> Option<bool> {
+    POOL.get().and(BACKGROUND.get().copied())
 }
 
 /// Runs `op` inside the scan pool (everything rayon does within uses it), or directly at
@@ -74,5 +84,21 @@ mod tests {
     #[test]
     fn install_without_a_pool_runs_inline() {
         assert_eq!(install(|| 7), 7);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_low_runs_in_background_mode() {
+        use platform::PlatformError;
+        let already = Err(PlatformError::Os {
+            api: "SetThreadPriority",
+            code: 400,
+        });
+        let low = build(ScanPerformance::Low, 8).unwrap();
+        assert_eq!(low.install(platform::priority::enter_background), already);
+        for p in [ScanPerformance::Balanced, ScanPerformance::High] {
+            let pool = build(p, 8).unwrap();
+            assert_eq!(pool.install(platform::priority::enter_background), Ok(()));
+        }
     }
 }

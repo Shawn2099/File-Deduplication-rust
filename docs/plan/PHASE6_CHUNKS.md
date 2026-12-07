@@ -123,6 +123,8 @@ no file names or paths.
 
 ### C7 — Background scan pool
 
+> **Changed (beta 3, BETA3_C1):** Background mode now applies to Low only. Balanced and High run at normal priority. Balanced minimum is 1 thread. The 402 in the Haiku check should read 400.
+
 **Goal.** Scans run in their own rayon pool. The pool is built once at start-up, its threads run in Windows
 background mode, and its size comes from the Performance setting (Low = 1 thread). Reports and the UI keep using
 the normal-priority global pool, so they are not slowed down. A changed setting applies after a restart (user
