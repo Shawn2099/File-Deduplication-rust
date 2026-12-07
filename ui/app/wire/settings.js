@@ -57,8 +57,12 @@
     origProtectedToggle(id, LABELS[id]); // opens the administrator confirmation dialog
   }
   window.handleProtectedToggle = (id) => switchClicked(id);
+  // Protection switches go through switchClicked; any other switch (Diagnostic Logging) is a
+  // plain page toggle saved with Save Changes.
+  const origSimpleToggle = window.toggleSimpleSwitch;
   window.toggleSimpleSwitch = (id) => {
     if (SWITCHES[id]) switchClicked(id);
+    else origSimpleToggle(id);
   };
   window.confirmProtectedDisable = function () {
     if (!pendingProtectedToggleId || protectionBusy) return;
