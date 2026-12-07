@@ -180,6 +180,14 @@ const npmList = [...npmPkgs.values()]
   .sort((a, b) => a.name.localeCompare(b.name));
 
 // ---------------------------------------------------------------- Markdown
+// Developer-only note: kept in THIRD_PARTY_NOTICES.md, omitted from the customer-facing
+// copy shown in About (ui/app/third_party_notices.txt).
+const DEV_NOTE_MARKER = "@@DEV_NOTE@@";
+const DEV_NOTE = [
+  "> This file is generated. Do not edit it by hand. Regenerate with `node scripts/gen-notices.mjs`",
+  "> (needs `cargo-about` with the `cli` feature and `npm ci` in `ui/`).",
+  "",
+].join("\n");
 const out = [];
 const w = (...lines) => out.push(...lines);
 
@@ -189,9 +197,7 @@ w(
   "ClearVault CA (by Innovizta Technologies) includes the third-party open-source software listed below.",
   "Each component is used under the licence shown; the full licence texts are reproduced in this file.",
   "",
-  "> This file is generated. Do not edit it by hand. Regenerate with `node scripts/gen-notices.mjs`",
-  "> (needs `cargo-about` with the `cli` feature and `npm ci` in `ui/`).",
-  "",
+  DEV_NOTE_MARKER,
   "Contents:",
   "",
   "1. czkawka_core (MIT)",
@@ -369,8 +375,11 @@ if (missing.length > 0) {
   throw new Error(`no licence text found for: ${missing.join(", ")}. Fix about.toml (accepted list or clarify) and rerun.`);
 }
 
-const finalText = out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
+const joined = out.join("\n");
+const tidy = (t) => t.replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
+const finalText = tidy(joined.replace(DEV_NOTE_MARKER, DEV_NOTE));
+const customerText = tidy(joined.replace(DEV_NOTE_MARKER + "\n", ""));
 writeFileSync(outFile, finalText, "utf8");
-// Same text, shown by the About page (ui/app/third_party_notices.txt).
-writeFileSync(join(uiDir, "app", "third_party_notices.txt"), finalText, "utf8");
+// Same text without the developer note, shown by the About page (ui/app/third_party_notices.txt).
+writeFileSync(join(uiDir, "app", "third_party_notices.txt"), customerText, "utf8");
 console.error(`Wrote ${outFile}: ${crates.length} crates, ${npmList.length} npm packages.`);

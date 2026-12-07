@@ -3,9 +3,6 @@
 ClearVault CA (by Innovizta Technologies) includes the third-party open-source software listed below.
 Each component is used under the licence shown; the full licence texts are reproduced in this file.
 
-> This file is generated. Do not edit it by hand. Regenerate with `node scripts/gen-notices.mjs`
-> (needs `cargo-about` with the `cli` feature and `npm ci` in `ui/`).
-
 Contents:
 
 1. czkawka_core (MIT)
