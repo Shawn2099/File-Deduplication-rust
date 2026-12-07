@@ -42,6 +42,43 @@ pub fn save_settings(app: AppHandle, settings: AppSettings) -> IpcResult<()> {
     Ok(())
 }
 
+/// What `check_report_folder` found.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ReportFolderCheck {
+    pub path: String,
+    pub writable: bool,
+    pub problem_text: Option<String>,
+    /// The folder is inside OneDrive or another cloud-sync folder.
+    pub in_cloud: bool,
+}
+
+/// The pure part of `check_report_folder`: whether `path` can be used, without creating
+/// anything except the probe file in a folder that already exists.
+pub fn check_report_path(fs: &dyn reporting::folder::Fs, path: &Path) -> ReportFolderCheck {
+    let problem = if !crate::reports::usable_parent(path) {
+        Some("choose a folder, not a drive".to_owned())
+    } else {
+        crate::reports::check_parent(fs, path).err()
+    };
+    ReportFolderCheck {
+        path: path.to_string_lossy().into_owned(),
+        writable: problem.is_none(),
+        problem_text: problem,
+        in_cloud: platform::known_folders::is_in_cloud_folder(path),
+    }
+}
+
+/// Checks a reports folder (the given one, or the one in use) can be written to and whether
+/// it is inside a cloud-sync folder (for the one-time OneDrive warning).
+#[tauri::command(async)]
+pub fn check_report_folder(app: AppHandle, path: Option<String>) -> ReportFolderCheck {
+    let path = match path {
+        Some(p) => PathBuf::from(p),
+        None => crate::reports::report_parent(&load_settings(&app)),
+    };
+    check_report_path(&reporting::folder::RealFs, &path)
+}
+
 /// Which built-in protections are effectively on (plan 4.7), and whether an administrator has
 /// allowed them to be turned off on this PC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -204,6 +241,27 @@ pub fn validate_settings(mut settings: AppSettings) -> IpcResult<AppSettings> {
         }
     }
     settings.custom_excluded_folders = cleaned;
+    // The reports folder is added to every scan's protections, so a bad value must not get
+    // saved: it has to be a real absolute folder, not a drive root.
+    if let Some(folder) = &mut settings.report_folder {
+        let valid = roots::validate_absolute(&folder.to_string_lossy()).is_ok()
+            && crate::reports::usable_parent(folder);
+        if !valid {
+            return Err(invalid_input(
+                "The reports folder is not valid. Choose a folder, not a whole drive.",
+            ));
+        }
+        // D4: the reports folder is excluded from every scan, so it is always the app's own
+        // `<picked>\ClearVault Reports`, never the picked folder itself (which would drop the
+        // user's files there from scans).
+        let named = folder.file_name().is_some_and(|n| {
+            n.to_string_lossy()
+                .eq_ignore_ascii_case(crate::reports::DEFAULT_FOLDER_NAME)
+        });
+        if !named {
+            folder.push(crate::reports::DEFAULT_FOLDER_NAME);
+        }
+    }
     Ok(settings)
 }
 
@@ -438,6 +496,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_reports_folder_must_be_a_real_folder_not_a_drive() {
+        let with = |p: &str| AppSettings {
+            report_folder: Some(PathBuf::from(p)),
+            ..Default::default()
+        };
+        assert!(validate_settings(with(r"D:\Clients\ClearVault Reports")).is_ok());
+        assert!(validate_settings(AppSettings::default()).is_ok());
+        // D4: a picked folder always gets its own `ClearVault Reports` inside, never twice.
+        let folder = |p: &str| validate_settings(with(p)).unwrap().report_folder.unwrap();
+        assert_eq!(
+            folder(r"D:\Clients"),
+            PathBuf::from(r"D:\Clients\ClearVault Reports")
+        );
+        assert_eq!(
+            folder(r"D:\Clients\clearvault reports"),
+            PathBuf::from(r"D:\Clients\clearvault reports")
+        );
+        for bad in ["reports", r"D:", r"\server\share", ""] {
+            assert!(validate_settings(with(bad)).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn check_report_path_names_the_problem_and_creates_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let fresh = tmp.path().join("ClearVault Reports");
+        let ok = check_report_path(&reporting::folder::RealFs, &fresh);
+        assert!(ok.writable && ok.problem_text.is_none());
+        assert!(!fresh.exists());
+        let root = check_report_path(&reporting::folder::RealFs, Path::new(r"D:"));
+        assert!(!root.writable);
+    }
+
+    #[test]
     fn a_switch_is_off_only_when_it_and_the_machine_flag_say_off() {
         let mut settings = AppSettings::default();
         apply_switch(&mut settings, "recycle", false).unwrap();
@@ -493,6 +585,20 @@ mod tests {
             custom_excluded_folders: folders.iter().map(PathBuf::from).collect(),
             ..AppSettings::default()
         }
+    }
+
+    #[test]
+    fn validate_settings_passes_allow_file_deletion_through() {
+        let off = AppSettings {
+            allow_file_deletion: false,
+            ..AppSettings::default()
+        };
+        assert!(!validate_settings(off).unwrap().allow_file_deletion);
+        assert!(
+            validate_settings(AppSettings::default())
+                .unwrap()
+                .allow_file_deletion
+        );
     }
 
     #[test]

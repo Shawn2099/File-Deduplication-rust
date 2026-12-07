@@ -3,10 +3,12 @@
 //! The UI is the Stitch HTML in ui/app/; pages call commands with `window.__TAURI__.core.invoke`.
 
 pub mod commands;
+pub mod deletion_log;
 pub mod error;
 pub mod events;
 pub mod logging;
 pub mod panic;
+pub mod reports;
 pub mod state;
 pub mod store;
 
@@ -41,7 +43,9 @@ pub fn run_with_services(services: AppServices) {
         .plugin(tauri_plugin_dialog::init())
         .manage(services)
         .manage(Shared::default())
-        .manage(commands::report::LastReport::default())
+        .manage(state::DeleteSlot::default())
+        .manage(state::ProtectionCache::default())
+        .manage(reports::ReportLock::default())
         .setup(|app| {
             let settings = load_settings(app.handle());
             logging::init(settings.diagnostic_logging_enabled);
@@ -74,15 +78,24 @@ pub fn run_with_services(services: AppServices) {
             commands::settings::get_default_exclusions,
             commands::settings::get_protection_state,
             commands::settings::set_protection_switch,
-            commands::report::export_report,
-            commands::report::estimate_pdf_pages,
-            commands::report::reveal_last_report,
+            commands::settings::check_report_folder,
+            commands::report::create_summary_report,
+            commands::report::get_report_state,
+            commands::report::open_reports_folder,
+            commands::report::retry_scan_report,
+            commands::report::save_scan_report_to,
             commands::licence::get_licence_info,
             commands::licence::create_activation_request,
             commands::licence::export_activation_request,
             commands::licence::import_activation_response,
             commands::diagnostics::open_logs_folder,
             commands::diagnostics::export_diagnostic_logs,
+            commands::delete::get_delete_status_for,
+            commands::delete::preview_delete,
+            commands::delete::start_delete,
+            commands::delete::delete_status,
+            commands::delete::cancel_delete,
+            commands::report::sync_deletion_log,
         ])
         .build(tauri::generate_context!());
     let app = match app {
@@ -100,6 +113,23 @@ pub fn run_with_services(services: AppServices) {
         // here; a scan still running must not leave its marker behind.
         if let tauri::RunEvent::Exit = event {
             state::shutdown_scan(app, state::SHUTDOWN_GRACE);
+            state::shutdown_delete(app, state::SHUTDOWN_GRACE);
+            // Best effort: bring Deletion log.csv up to date. Never waits for a writer (a
+            // long workbook write must not hang the exit) and ignores every error.
+            // Skipped while a delete run still holds the file after the grace period.
+            let delete_running = tauri::Manager::state::<state::Shared>(app)
+                .lock()
+                .delete_running;
+            let lock = tauri::Manager::state::<reports::ReportLock>(app);
+            let guard = if delete_running {
+                None
+            } else {
+                lock.try_lock()
+            };
+            if let Some(guard) = guard {
+                let _ =
+                    reports::with_app_ctx(app, |ctx| deletion_log::sync_deletion_log(ctx, &guard));
+            }
         }
     });
 }

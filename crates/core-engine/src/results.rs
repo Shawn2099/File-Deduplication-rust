@@ -26,6 +26,7 @@ pub(crate) fn build_groups(
             if entries.len() < 2 {
                 continue;
             }
+            let hash = entries.first().map(|e| e.hash.clone()).unwrap_or_default();
             let files: Vec<DuplicateFile> = entries
                 .into_iter()
                 .filter_map(|entry| {
@@ -51,7 +52,7 @@ pub(crate) fn build_groups(
                 continue;
             }
             files_in_groups += files.len() as u64;
-            groups.push(DuplicateGroup::new(String::new(), file_size, files));
+            groups.push(DuplicateGroup::new(String::new(), file_size, files).with_hash(hash));
         }
     }
 
@@ -111,8 +112,16 @@ mod tests {
             path: std::path::PathBuf::from(path),
             modified_date: 1,
             size: 5,
-            hash: String::new(),
+            hash: "feed".into(),
         }
+    }
+
+    #[test]
+    fn group_keeps_the_engine_hash() {
+        let mut map = BTreeMap::new();
+        map.insert(5, vec![vec![entry(r"Z:.txt"), entry(r"Z:.txt")]]);
+        let (groups, _) = build_groups(map, &HashMap::new(), &|_| false);
+        assert_eq!(groups[0].hash, "feed");
     }
 
     #[test]

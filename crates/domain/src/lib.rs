@@ -79,7 +79,17 @@ pub struct AppSettings {
     pub performance: ScanPerformance,
     pub appearance: AppearanceMode,
     pub diagnostic_logging_enabled: bool,
+    /// "Allow deleting files": lets the user delete selected duplicate copies from the
+    /// results. On by default, also for older settings files that lack it.
+    pub allow_file_deletion: bool,
     pub custom_excluded_folders: Vec<PathBuf>,
+    /// Parent folder for the per-scan report folders; `None` means the default
+    /// (`Documents\ClearVault Reports`).
+    #[serde(default)]
+    pub report_folder: Option<PathBuf>,
+    /// The user kept a reports folder that is inside a cloud-sync folder (warned once).
+    #[serde(default)]
+    pub report_folder_cloud_ok: bool,
 }
 
 impl Default for AppSettings {
@@ -92,7 +102,10 @@ impl Default for AppSettings {
             performance: ScanPerformance::Balanced,
             appearance: AppearanceMode::Light,
             diagnostic_logging_enabled: false,
+            allow_file_deletion: true,
             custom_excluded_folders: Vec::new(),
+            report_folder: None,
+            report_folder_cloud_ok: false,
         }
     }
 }
@@ -111,7 +124,10 @@ struct RawAppSettings {
     performance: ScanPerformance,
     appearance: AppearanceMode,
     diagnostic_logging_enabled: bool,
+    allow_file_deletion: bool,
     custom_excluded_folders: Vec<PathBuf>,
+    report_folder: Option<PathBuf>,
+    report_folder_cloud_ok: bool,
 }
 
 impl Default for RawAppSettings {
@@ -126,7 +142,10 @@ impl Default for RawAppSettings {
             performance: d.performance,
             appearance: d.appearance,
             diagnostic_logging_enabled: d.diagnostic_logging_enabled,
+            allow_file_deletion: d.allow_file_deletion,
             custom_excluded_folders: d.custom_excluded_folders,
+            report_folder: d.report_folder,
+            report_folder_cloud_ok: d.report_folder_cloud_ok,
         }
     }
 }
@@ -142,7 +161,10 @@ impl From<RawAppSettings> for AppSettings {
             performance: raw.performance,
             appearance: raw.appearance,
             diagnostic_logging_enabled: raw.diagnostic_logging_enabled,
+            allow_file_deletion: raw.allow_file_deletion,
             custom_excluded_folders: raw.custom_excluded_folders,
+            report_folder: raw.report_folder,
+            report_folder_cloud_ok: raw.report_folder_cloud_ok,
         }
     }
 }
@@ -354,6 +376,10 @@ pub struct DuplicateGroup {
     pub extra_copies_bytes: u64,
     /// Copies sorted by full path A–Z (case-insensitive).
     pub files: Vec<DuplicateFile>,
+    /// Content hash (BLAKE3, hex) the engine matched the copies on; empty for snapshots
+    /// written before it was stored.
+    #[serde(default)]
+    pub hash: String,
 }
 
 impl DuplicateGroup {
@@ -369,7 +395,14 @@ impl DuplicateGroup {
             file_size_bytes,
             extra_copies_bytes,
             files,
+            hash: String::new(),
         }
+    }
+
+    /// Sets the content hash (builder style, so `new` keeps its signature).
+    pub fn with_hash(mut self, hash: impl Into<String>) -> Self {
+        self.hash = hash.into();
+        self
     }
 
     pub fn copies(&self) -> usize {
@@ -506,6 +539,87 @@ pub struct ResultSummary {
     /// Selected locations left out before the scan started.
     #[serde(default)]
     pub skipped_locations: Vec<SkippedLocation>,
+    /// Files deleted from this snapshot since the scan (rows in the deletion record).
+    #[serde(default)]
+    pub deleted_files: u64,
+    /// When the last of them was deleted (UTC, RFC 3339); `None` if none were.
+    #[serde(default)]
+    pub last_deleted_at_utc: Option<String>,
+}
+
+/// One row of the deletion log: a file the delete run handled, whether it left its location
+/// or was skipped. Use [`DeletionRecord::is_gone`] to tell them apart.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DeletionRecord {
+    pub at_utc: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub hash: String,
+    pub kept_path: String,
+    /// `recycle` or `permanent`.
+    pub method: String,
+    /// `recycled`, `deleted`, `deleted_permanently_by_windows`, `deleted_unconfirmed`,
+    /// `skipped` or `not_attempted`.
+    pub result: String,
+    #[serde(default)]
+    pub run_id: String,
+    /// Local time as the CSV shows it: `YYYY-MM-DD HH:MM:SS`.
+    #[serde(default)]
+    pub at_local: String,
+    /// A `Reason::code()` text; empty when there is none.
+    #[serde(default)]
+    pub reason: String,
+    /// `0x...` Windows code, or empty.
+    #[serde(default)]
+    pub os_code: String,
+    #[serde(default)]
+    pub windows_user: String,
+    #[serde(default)]
+    pub pc_name: String,
+}
+
+impl DeletionRecord {
+    /// True when the file left its location (recycled or permanently deleted).
+    pub fn is_gone(&self) -> bool {
+        matches!(
+            self.result.as_str(),
+            "recycled" | "deleted" | "deleted_permanently_by_windows" | "deleted_unconfirmed"
+        )
+    }
+}
+
+/// Facts about the stored scan that are not part of the scan result: its original totals,
+/// where its report folder is and how far the deletion log has been written.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ScanFacts {
+    /// Totals at scan time (they do not change when files are deleted).
+    pub found_groups: u64,
+    pub found_extra_copies: u64,
+    pub found_extra_bytes: u64,
+    /// The scan was made before files deleted earlier were tracked: copies and bytes are
+    /// rebuilt exactly, the group count and the deleted files are not.
+    pub found_estimated: bool,
+    pub report_dir: Option<PathBuf>,
+    pub xlsx_sha256: String,
+    pub xlsx_recreated_at: Option<String>,
+    pub log_path: Option<PathBuf>,
+    pub log_last_id: i64,
+    pub log_bytes: u64,
+}
+
+/// Counts over the deletion log of the stored scan.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DeletionCounts {
+    pub recycled: u64,
+    pub permanent: u64,
+    pub by_windows: u64,
+    pub unconfirmed: u64,
+    pub skipped: u64,
+    pub not_attempted: u64,
+    /// Every row, whatever its result.
+    pub rows: u64,
+    /// Bytes of the files that are gone.
+    pub gone_bytes: u64,
 }
 
 /// One entry of the File Type filter: a category present in the snapshot and the number of
@@ -715,13 +829,6 @@ pub struct ActivationResponse {
     pub signature_hex: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum ReportFormat {
-    Pdf,
-    Excel,
-}
-
 // ---------------------------------------------------------------------------
 // Service traits
 // ---------------------------------------------------------------------------
@@ -791,6 +898,8 @@ pub struct ReportMeta {
     pub unreadable_count: u64,
     /// Selected locations left out of the scan.
     pub skipped_locations: Vec<SkippedLocation>,
+    /// Files deleted since the scan, oldest first (empty when none were).
+    pub deletions: Vec<DeletionRecord>,
 }
 
 impl ReportMeta {
@@ -802,17 +911,6 @@ impl ReportMeta {
 
 /// Decoupled report & diagnostic export contract.
 pub trait ReportExporter: Send + Sync {
-    fn export_report(
-        &self,
-        result: &ScanResult,
-        meta: &ReportMeta,
-        format: ReportFormat,
-        output_path: &std::path::Path,
-    ) -> DomainResult<()>;
-
-    /// Rough number of pages the PDF will have, without building it.
-    fn estimate_pdf_pages(&self, result: &ScanResult) -> u32;
-
     fn export_diagnostic_logs(
         &self,
         log_dir: &std::path::Path,
@@ -941,6 +1039,25 @@ mod tests {
     }
 
     #[test]
+    fn trial_limit_keeps_the_group_hash() {
+        let groups = vec![
+            group("g1", 10, &[r"C:\a\x.txt", r"C:\b\x.txt"]).with_hash("h1"),
+            group("g2", 10, &[r"C:\a\y.txt", r"C:\b\y.txt"]).with_hash("h2"),
+        ];
+        let limited = apply_trial_limit(result(groups), 1);
+        assert_eq!(limited.groups[0].hash, "h1");
+    }
+
+    #[test]
+    fn old_snapshots_without_hash_deserialize() {
+        let g: DuplicateGroup = serde_json::from_str(
+            r#"{"id":"g","file_name":"a","file_size_bytes":1,"extra_copies_bytes":0,"files":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(g.hash, "");
+    }
+
+    #[test]
     fn trial_limit_ties_break_on_size_then_id() {
         let groups = vec![
             group("g3", 20, &[r"C:\a\same.txt", r"C:\b\same.txt"]),
@@ -1018,9 +1135,6 @@ mod tests {
 
         assert_eq!(json(SortBy::FileNameAsc), r#""file_name_asc""#);
         assert_eq!(json(SortBy::CopiesAsc), r#""copies_asc""#);
-
-        assert_eq!(json(ReportFormat::Excel), r#""excel""#);
-        assert_eq!(json(ReportFormat::Pdf), r#""pdf""#);
     }
 
     #[test]
@@ -1033,7 +1147,10 @@ mod tests {
             performance: ScanPerformance::High,
             appearance: AppearanceMode::Dark,
             diagnostic_logging_enabled: true,
+            allow_file_deletion: false,
             custom_excluded_folders: vec![PathBuf::from(r"D:\Archive")],
+            report_folder: Some(PathBuf::from(r"D:\Reports\ClearVault Reports")),
+            report_folder_cloud_ok: true,
         };
         let text = serde_json::to_string(&s).unwrap();
         assert_eq!(serde_json::from_str::<AppSettings>(&text).unwrap(), s);
@@ -1051,10 +1168,53 @@ mod tests {
             serde_json::from_str(r#"{"built_in_protections_enabled":false}"#).unwrap();
         assert!(old_off.skip_cloud_folders);
         assert!(!partial.diagnostic_logging_enabled);
+        // Older settings files without the delete switch mean on.
+        assert!(partial.allow_file_deletion);
         assert!(partial.custom_excluded_folders.is_empty());
 
         let empty: AppSettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, AppSettings::default());
+    }
+
+    #[test]
+    fn old_settings_without_report_fields_load_with_none_and_false() {
+        let old: AppSettings = serde_json::from_str(r#"{"performance":"high"}"#).unwrap();
+        assert_eq!(old.report_folder, None);
+        assert!(!old.report_folder_cloud_ok);
+    }
+
+    #[test]
+    fn is_gone_is_true_only_for_files_that_left() {
+        let rec = |r: &str| DeletionRecord {
+            result: r.into(),
+            ..Default::default()
+        };
+        for gone in [
+            "recycled",
+            "deleted",
+            "deleted_permanently_by_windows",
+            "deleted_unconfirmed",
+        ] {
+            assert!(rec(gone).is_gone(), "{gone}");
+        }
+        for kept in ["skipped", "not_attempted", ""] {
+            assert!(!rec(kept).is_gone(), "{kept}");
+        }
+    }
+
+    #[test]
+    fn allow_file_deletion_defaults_on_and_false_round_trips() {
+        assert!(AppSettings::default().allow_file_deletion);
+        let off: AppSettings = serde_json::from_str(r#"{"allow_file_deletion":false}"#).unwrap();
+        assert!(!off.allow_file_deletion);
+        let text = serde_json::to_string(&off).unwrap();
+        assert!(
+            !serde_json::from_str::<AppSettings>(&text)
+                .unwrap()
+                .allow_file_deletion
+        );
+        let no_field: AppSettings = serde_json::from_str(r#"{"performance":"high"}"#).unwrap();
+        assert!(no_field.allow_file_deletion);
     }
 
     #[test]
@@ -1222,6 +1382,8 @@ mod tests {
                 path: PathBuf::from(r"C:\Windows"),
                 reason: "protected".into(),
             }],
+            deleted_files: 2,
+            last_deleted_at_utc: Some("2026-12-07T09:00:00Z".into()),
         };
         assert_eq!(round_trip(&summary), summary);
         let options = FilterOptions {

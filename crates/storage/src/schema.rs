@@ -81,7 +81,58 @@ CREATE INDEX idx_grp_extra_desc    ON grp (extra_bytes DESC, name_lower, id);
 CREATE INDEX idx_grp_modified_desc ON grp (newest_modified DESC, name_lower, id);
 ";
 
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4];
+/// Version 5 (delete): the content hash of each group (old rows keep `''`) and the record of
+/// files deleted after the scan. Only files that really left their location are stored here;
+/// V6 later also stores skips.
+const V5: &str = "
+ALTER TABLE grp ADD COLUMN hash TEXT NOT NULL DEFAULT '';
+CREATE TABLE deletion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    at_utc TEXT NOT NULL,
+    path TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    hash TEXT NOT NULL,
+    group_name TEXT NOT NULL,
+    kept_path TEXT NOT NULL,
+    method TEXT NOT NULL,
+    result TEXT NOT NULL
+);
+";
+
+/// Version 6 (reports): the scan keeps its original totals (`found_*`), its report folder and
+/// how far the deletion log has been written; `deletion` holds every log row (skips too);
+/// scan-time rows taken out of the live results move to `file_removed` / `grp_removed`.
+const V6: &str = "
+ALTER TABLE scan ADD COLUMN found_groups INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scan ADD COLUMN found_extra_copies INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scan ADD COLUMN found_extra_bytes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scan ADD COLUMN found_estimated INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scan ADD COLUMN report_dir TEXT NOT NULL DEFAULT '';
+ALTER TABLE scan ADD COLUMN xlsx_sha256 TEXT NOT NULL DEFAULT '';
+ALTER TABLE scan ADD COLUMN xlsx_recreated_at TEXT NOT NULL DEFAULT '';
+ALTER TABLE scan ADD COLUMN log_path TEXT NOT NULL DEFAULT '';
+ALTER TABLE scan ADD COLUMN log_last_id INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE scan ADD COLUMN log_bytes INTEGER NOT NULL DEFAULT 0;
+-- V5 rows are all files that left; each one lowered extra copies by 1 and bytes by its size.
+UPDATE scan SET
+  found_groups = total_groups,
+  found_extra_copies = extra_copies + (SELECT COUNT(*) FROM deletion),
+  found_extra_bytes = extra_bytes + (SELECT COALESCE(SUM(size_bytes), 0) FROM deletion),
+  found_estimated = (SELECT COUNT(*) > 0 FROM deletion);
+ALTER TABLE deletion ADD COLUMN at_local TEXT NOT NULL DEFAULT '';
+ALTER TABLE deletion ADD COLUMN reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE deletion ADD COLUMN os_code TEXT NOT NULL DEFAULT '';
+ALTER TABLE deletion ADD COLUMN windows_user TEXT NOT NULL DEFAULT '';
+ALTER TABLE deletion ADD COLUMN pc_name TEXT NOT NULL DEFAULT '';
+-- Scan-time rows taken out of the live results. Same columns as file / grp, ids kept.
+CREATE TABLE file_removed (id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL,
+  file_name TEXT NOT NULL, path TEXT NOT NULL, modified INTEGER);
+CREATE TABLE grp_removed (id INTEGER PRIMARY KEY, group_id TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL, hash TEXT NOT NULL);
+";
+
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6];
 
 /// Applies every migration newer than the database's `user_version`, each in its own
 /// transaction together with the version bump.

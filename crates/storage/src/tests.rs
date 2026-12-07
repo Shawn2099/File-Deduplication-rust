@@ -1,7 +1,39 @@
 use super::*;
-use domain::{DuplicateFile, DuplicateGroup, ModifiedFilter, ResultSource, SkippedSummary, SortBy};
+use domain::{
+    DeletionRecord, DuplicateFile, DuplicateGroup, ModifiedFilter, ResultSource, SkippedSummary,
+    SortBy,
+};
 use std::time::Instant;
 use tempfile::TempDir;
+
+/// The earlier `remove_files` API as a test helper: log rows first (each its own
+/// transaction, as a delete run does), then the rows leave the live results.
+trait RemoveFiles {
+    fn remove_files(
+        &mut self,
+        run_id: &str,
+        ids: &[u64],
+        records: &[DeletionRecord],
+    ) -> Result<(), StorageError>;
+}
+
+impl RemoveFiles for Store {
+    fn remove_files(
+        &mut self,
+        run_id: &str,
+        ids: &[u64],
+        records: &[DeletionRecord],
+    ) -> Result<(), StorageError> {
+        for rec in records {
+            let mut rec = rec.clone();
+            if rec.run_id.is_empty() {
+                rec.run_id = run_id.to_owned();
+            }
+            self.append_deletion(&rec)?;
+        }
+        self.remove_rows(ids)
+    }
+}
 
 fn file(path: &str, size: u64) -> DuplicateFile {
     let p = PathBuf::from(path);
@@ -983,6 +1015,25 @@ fn two_hundred_thousand_files_queries_are_fast() {
     if !cfg!(debug_assertions) {
         assert!(e.as_millis() < 1000, "search-only took {e:?}");
     }
+    // Removing 100 files (moving rows to file_removed / grp_removed) stays quick.
+    let mut q = query();
+    q.limit = 100;
+    let ids: Vec<u64> = s
+        .query_groups(&q)
+        .unwrap()
+        .groups
+        .iter()
+        .map(|g| g.files[0].id)
+        .collect();
+    let t = Instant::now();
+    s.remove_files("timing", &ids, &[]).unwrap();
+    let e = t.elapsed();
+    println!("200k remove_files of 100 files: {e:?}");
+    if !cfg!(debug_assertions) {
+        assert!(e.as_millis() < 1000, "remove_files took {e:?}");
+    }
+    let at_scan = s.load_scan_result_at_scan().unwrap().unwrap();
+    assert_eq!(at_scan.total_groups, total_groups);
 }
 
 #[test]
@@ -1052,4 +1103,520 @@ fn v3_migration_backfills_file_extensions() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(exts, vec!["jpg", "jpeg", "gz", "", "", ""]);
+}
+
+fn rec(path: &str, kept: &str) -> DeletionRecord {
+    DeletionRecord {
+        at_utc: "2026-12-07T09:00:00Z".into(),
+        path: path.into(),
+        size_bytes: 10,
+        hash: "h".into(),
+        kept_path: kept.into(),
+        method: "recycle".into(),
+        result: "recycled".into(),
+        ..Default::default()
+    }
+}
+
+fn ids_of(s: &Store, group: &str) -> Vec<u64> {
+    let p = s.query_groups(&query()).unwrap();
+    p.groups
+        .iter()
+        .find(|g| g.name == group)
+        .map(|g| g.files.iter().map(|f| f.id).collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn v5_migration_keeps_rows_with_empty_hash() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    schema::migrate(&mut conn, &schema::MIGRATIONS[..4]).unwrap();
+    conn.execute_batch(
+        "INSERT INTO scan VALUES (1, 's', '2026-12-06T10:00:00Z', '[]', 5, \
+           '{\"count\":0,\"examples\":[]}', 0, 0, 1, 1, 1);
+         INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, extra_bytes) \
+         VALUES ('a.jpg', 'a.jpg', 'jpg', 1, 2, 1);
+         INSERT INTO file (group_id, file_name, path, path_lower, drive, modified) VALUES
+           (1, 'a.jpg', 'C:/a.jpg', 'c:/a.jpg', 'C:', 100),
+           (1, 'a.jpg', 'C:/x/a.jpg', 'c:/x/a.jpg', 'C:', 300);",
+    )
+    .unwrap();
+    schema::migrate(&mut conn, schema::MIGRATIONS).unwrap();
+    let (hash, files): (String, i64) = conn
+        .query_row(
+            "SELECT (SELECT hash FROM grp), (SELECT COUNT(*) FROM file)",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(hash, "");
+    assert_eq!(files, 2);
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM deletion", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn remove_files_three_copies_becomes_two() {
+    let mut s = loaded(&sample());
+    let ids = ids_of(&s, "alpha.PDF");
+    assert_eq!(ids.len(), 3);
+    let before = s.summary().unwrap().unwrap();
+    s.remove_files(
+        "run1",
+        &ids[..1],
+        &[rec(r"C:\x\alpha.PDF", r"D:\y\alpha.pdf")],
+    )
+    .unwrap();
+    let page = s.query_groups(&query()).unwrap();
+    let g = page
+        .groups
+        .iter()
+        .find(|g| g.name.starts_with("alpha"))
+        .unwrap();
+    assert_eq!(g.copies, 2);
+    assert_eq!(g.files.len(), 2);
+    assert!(g.files.iter().all(|f| f.id != ids[0]));
+    let after = s.summary().unwrap().unwrap();
+    assert_eq!(after.groups, before.groups);
+    assert_eq!(after.extra_copies, before.extra_copies - 1);
+    assert_eq!(after.extra_bytes, before.extra_bytes - 5_000_000);
+    assert_eq!(after.deleted_files, 1);
+    assert_eq!(
+        after.last_deleted_at_utc.as_deref(),
+        Some("2026-12-07T09:00:00Z")
+    );
+    let d = s.deletions().unwrap();
+    assert_eq!(d.len(), 1);
+    assert_eq!(d[0].path, r"C:\x\alpha.PDF");
+    let name: String = s
+        .conn
+        .query_row("SELECT group_name FROM deletion", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(name, "alpha.PDF");
+}
+
+#[test]
+fn remove_files_two_copies_drops_the_group_and_keeps_ids() {
+    let mut s = loaded(&sample());
+    let group_ids_before: Vec<String> = s
+        .query_groups(&query())
+        .unwrap()
+        .groups
+        .iter()
+        .map(|g| g.id.clone())
+        .collect();
+    let ids = ids_of(&s, "charlie.mp4");
+    s.remove_files("run1", &ids[..1], &[]).unwrap();
+    let page = s.query_groups(&query()).unwrap();
+    assert_eq!(page.total_matching, 4);
+    assert!(page.groups.iter().all(|g| g.name != "charlie.mp4"));
+    // The other group ids are unchanged, and the surviving file row is gone with its group.
+    for g in &page.groups {
+        assert!(group_ids_before.contains(&g.id));
+    }
+    let left: i64 = s
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM file WHERE id = ?1",
+            [ids[1] as i64],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0);
+    let sum = s.summary().unwrap().unwrap();
+    assert_eq!(sum.groups, 4);
+    assert_eq!(sum.extra_copies, 1 + 2 + 1 + 3);
+}
+
+#[test]
+fn remove_files_renames_the_group_when_the_name_giver_goes() {
+    let mut s = loaded(&result(vec![DuplicateGroup::new(
+        "g",
+        7,
+        vec![
+            file(r"C:\a\Apple.txt", 7),
+            file(r"C:\b\banana.txt", 7),
+            file(r"C:\c\banana.txt", 7),
+        ],
+    )]));
+    let ids = ids_of(&s, "Apple.txt");
+    let apple = s
+        .file_details(&ids)
+        .unwrap()
+        .into_iter()
+        .find(|d| d.path.ends_with("Apple.txt"))
+        .unwrap();
+    s.remove_files("r", &[apple.id], &[]).unwrap();
+    let page = s.query_groups(&query()).unwrap();
+    assert_eq!(page.groups[0].name, "banana.txt");
+    assert_eq!(page.groups[0].copies, 2);
+    let mut q = query();
+    q.search = "banana".into();
+    assert_eq!(s.query_groups(&q).unwrap().total_matching, 1);
+    q.search = "apple".into();
+    assert_eq!(s.query_groups(&q).unwrap().total_matching, 0);
+    let r = s.load_scan_result().unwrap().unwrap();
+    assert_eq!(r.groups[0].file_name, "banana.txt");
+    assert_eq!(r.groups[0].extra_copies_bytes, 7);
+}
+
+#[test]
+fn remove_files_ignores_unknown_ids() {
+    let mut s = loaded(&sample());
+    let before = s.query_groups(&query()).unwrap();
+    s.remove_files("r", &[999_999, u64::MAX], &[]).unwrap();
+    assert_eq!(s.query_groups(&query()).unwrap(), before);
+}
+
+#[test]
+fn filters_and_counts_agree_after_removal() {
+    let mut s = loaded(&sample());
+    // Remove one of the two .mp4 copies (group gone) and one .log copy (group stays).
+    let mp4 = ids_of(&s, "charlie.mp4");
+    let log = ids_of(&s, "echo.log");
+    s.remove_files("r", &[mp4[0], log[0]], &[]).unwrap();
+    let opts = s.filter_options().unwrap();
+    assert!(!opts.extensions.contains(&"mp4".to_string()));
+    assert!(opts.extensions.contains(&"log".to_string()));
+    let all = s.query_groups(&query()).unwrap();
+    assert_eq!(all.total_matching, 4);
+    for c in &opts.categories {
+        let mut q = query();
+        q.categories = vec![c.key.clone()];
+        assert_eq!(
+            s.query_groups(&q).unwrap().total_matching,
+            c.count,
+            "{}",
+            c.key
+        );
+    }
+    let e = all.groups.iter().find(|g| g.name == "echo.log").unwrap();
+    assert_eq!(e.copies, 3);
+    let sum = s.summary().unwrap().unwrap();
+    assert_eq!(sum.groups, all.total_matching);
+}
+
+#[test]
+fn file_details_and_group_files() {
+    let s = loaded(&sample());
+    let ids = ids_of(&s, "Bravo.txt");
+    let d = s.file_details(&[ids[0], 424242]).unwrap();
+    assert_eq!(d.len(), 1);
+    assert_eq!(d[0].size_bytes, 500);
+    assert_eq!(d[0].modified, None);
+    assert_eq!(d[0].hash, "");
+    let gid = d[0].group_id;
+    assert_eq!(s.group_files(&[gid]).unwrap().len(), 2);
+}
+
+#[test]
+fn a_new_snapshot_clears_the_deletion_record_and_hash_round_trips() {
+    let mut s = loaded(&result(vec![DuplicateGroup::new(
+        "g",
+        7,
+        vec![
+            file(r"C:\a\x.txt", 7),
+            file(r"C:\b\x.txt", 7),
+            file(r"C:\c\x.txt", 7),
+        ],
+    )
+    .with_hash("abc123")]));
+    let ids = ids_of(&s, "x.txt");
+    s.remove_files("r", &ids[..1], &[rec(r"C:\a\x.txt", r"C:\b\x.txt")])
+        .unwrap();
+    assert_eq!(
+        s.load_scan_result().unwrap().unwrap().groups[0].hash,
+        "abc123"
+    );
+    assert_eq!(s.file_details(&ids).unwrap()[0].hash, "abc123");
+    assert_eq!(s.deletions().unwrap().len(), 1);
+    s.replace_snapshot(&sample()).unwrap();
+    assert!(s.deletions().unwrap().is_empty());
+    let sum = s.summary().unwrap().unwrap();
+    assert_eq!((sum.deleted_files, sum.last_deleted_at_utc), (0, None));
+}
+
+// ---- V6 (reports) ----
+
+fn gone(path: &str, result: &str, size: u64) -> DeletionRecord {
+    DeletionRecord {
+        result: result.into(),
+        size_bytes: size,
+        ..rec(path, "k")
+    }
+}
+
+#[test]
+fn v6_migration_with_deletions_rebuilds_the_original_totals() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    schema::migrate(&mut conn, &schema::MIGRATIONS[..5]).unwrap();
+    // Live: 2 groups / 1 extra copy / 10 bytes. Two copies (10 bytes each) were deleted.
+    conn.execute_batch(
+        "INSERT INTO scan VALUES (1, 's', '2026-12-06T10:00:00Z', '[]', 5, \
+           '{\"count\":0,\"examples\":[]}', 0, 0, 2, 1, 10);
+         INSERT INTO deletion (run_id, at_utc, path, size_bytes, hash, group_name, kept_path, \
+           method, result) VALUES
+           ('r', 't', 'C:/a', 10, 'h', 'a', 'k', 'recycle', 'recycled'),
+           ('r', 't', 'C:/b', 10, 'h', 'a', 'k', 'permanent', 'deleted');",
+    )
+    .unwrap();
+    schema::migrate(&mut conn, schema::MIGRATIONS).unwrap();
+    let (groups, extra, bytes, est): (i64, i64, i64, bool) = conn
+        .query_row(
+            "SELECT found_groups, found_extra_copies, found_extra_bytes, found_estimated \
+             FROM scan",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!((groups, extra, bytes, est), (2, 3, 30, true));
+    // Old rows read back with the new fields empty.
+    let (at_local, reason, user): (String, String, String) = conn
+        .query_row(
+            "SELECT at_local, reason, windows_user FROM deletion LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (at_local.as_str(), reason.as_str(), user.as_str()),
+        ("", "", "")
+    );
+}
+
+#[test]
+fn v6_migration_without_deletions_keeps_the_live_values() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    schema::migrate(&mut conn, &schema::MIGRATIONS[..5]).unwrap();
+    conn.execute_batch(
+        "INSERT INTO scan VALUES (1, 's', '2026-12-06T10:00:00Z', '[]', 5, \
+           '{\"count\":0,\"examples\":[]}', 0, 0, 4, 6, 99);",
+    )
+    .unwrap();
+    schema::migrate(&mut conn, schema::MIGRATIONS).unwrap();
+    let row: (i64, i64, i64, bool) = conn
+        .query_row(
+            "SELECT found_groups, found_extra_copies, found_extra_bytes, found_estimated \
+             FROM scan",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(row, (4, 6, 99, false));
+}
+
+#[test]
+fn removal_keeps_found_totals_and_the_scan_time_result() {
+    let mut s = loaded(&sample());
+    let original = s.load_scan_result().unwrap().unwrap();
+    let facts = s.scan_facts().unwrap().unwrap();
+    assert_eq!(facts.found_groups, original.total_groups as u64);
+    assert_eq!(facts.found_extra_copies, original.extra_copies);
+    assert_eq!(facts.found_extra_bytes, original.extra_copies_bytes);
+    assert!(!facts.found_estimated);
+
+    // 3 copies -> 2, and a 2-copy group is dropped.
+    let alpha = ids_of(&s, "alpha.PDF");
+    let bravo = ids_of(&s, "Bravo.txt");
+    s.remove_files("r", &[alpha[0], bravo[0]], &[]).unwrap();
+    let live = s.summary().unwrap().unwrap();
+    assert_eq!(live.groups, original.total_groups as u64 - 1);
+    assert!(live.extra_copies < original.extra_copies);
+    assert_eq!(s.scan_facts().unwrap().unwrap(), facts);
+    assert_eq!(s.load_scan_result_at_scan().unwrap().unwrap(), original);
+    assert_eq!(
+        s.load_scan_result().unwrap().unwrap().total_groups as u64,
+        live.groups
+    );
+
+    // A second removal still rebuilds the same scan-time result.
+    let mp4 = ids_of(&s, "charlie.mp4");
+    s.remove_rows(&mp4[..1]).unwrap();
+    assert_eq!(s.load_scan_result_at_scan().unwrap().unwrap(), original);
+    assert_eq!(s.scan_facts().unwrap().unwrap(), facts);
+}
+
+#[test]
+fn queries_see_only_live_rows_after_removal() {
+    let mut s = loaded(&sample());
+    let mp4 = ids_of(&s, "charlie.mp4");
+    let path = s.file_path(mp4[0]).unwrap().unwrap();
+    assert!(s.contains_path(&path).unwrap());
+    s.remove_rows(&mp4[..1]).unwrap();
+    assert!(ids_of(&s, "charlie.mp4").is_empty());
+    assert!(!s
+        .filter_options()
+        .unwrap()
+        .extensions
+        .contains(&"mp4".to_string()));
+    assert!(!s.contains_path(&path).unwrap());
+    assert_eq!(s.file_path(mp4[0]).unwrap(), None);
+}
+
+#[test]
+fn append_deletion_stores_skips_and_counts_only_gone_rows() {
+    let mut s = loaded(&sample());
+    let ids = ids_of(&s, "alpha.PDF");
+    let a = s
+        .append_deletion(&gone(r"C:\x\alpha.PDF", "recycled", 100))
+        .unwrap();
+    let b = s
+        .append_deletion(&gone(r"D:\y\alpha.pdf", "skipped", 100))
+        .unwrap();
+    let c = s
+        .append_deletion(&gone(r"D:\z\alpha.pdf", "not_attempted", 100))
+        .unwrap();
+    s.append_deletion(&gone(r"C:\q", "deleted", 7)).unwrap();
+    assert!(a < b && b < c);
+    let counts = s.deletion_counts().unwrap();
+    assert_eq!(counts.rows, 4);
+    assert_eq!(
+        (
+            counts.recycled,
+            counts.permanent,
+            counts.skipped,
+            counts.not_attempted
+        ),
+        (1, 1, 1, 1)
+    );
+    assert_eq!(counts.gone_bytes, 107);
+    assert_eq!(s.deletions().unwrap().len(), 2);
+    assert_eq!(s.summary().unwrap().unwrap().deleted_files, 2);
+    // Appending alone does not take the file out of the results.
+    assert_eq!(ids_of(&s, "alpha.PDF"), ids);
+    // The group name comes from the file row.
+    let name: String = s
+        .conn
+        .query_row("SELECT group_name FROM deletion WHERE id = ?1", [a], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(name, "alpha.PDF");
+}
+
+#[test]
+fn deletion_rows_after_pages_in_id_order_with_all_fields() {
+    let mut s = loaded(&sample());
+    for i in 0..5 {
+        let mut r = gone(&format!(r"C:\f{i}"), "recycled", i);
+        r.run_id = "run".into();
+        r.at_local = "2026-12-07 14:30:00".into();
+        r.reason = "in_use".into();
+        r.os_code = "0x20".into();
+        r.windows_user = "user".into();
+        r.pc_name = "PC".into();
+        s.append_deletion(&r).unwrap();
+    }
+    let first = s.deletion_rows_after(0, 2).unwrap();
+    assert_eq!(first.len(), 2);
+    let next = s.deletion_rows_after(first[1].0, 10).unwrap();
+    assert_eq!(next.len(), 3);
+    assert!(next[0].0 > first[1].0 && next[0].0 < next[1].0);
+    assert_eq!(next[0].1.path, r"C:\f2");
+    assert_eq!(next[0].1.run_id, "run");
+    assert_eq!(next[0].1.at_local, "2026-12-07 14:30:00");
+    assert_eq!(next[0].1.reason, "in_use");
+    assert_eq!(next[0].1.os_code, "0x20");
+    assert_eq!(next[0].1.pc_name, "PC");
+    assert!(s.deletion_rows_after(next[2].0, 10).unwrap().is_empty());
+}
+
+#[test]
+fn a_new_snapshot_clears_the_log_removed_rows_and_report_columns() {
+    let mut s = loaded(&sample());
+    let ids = ids_of(&s, "Bravo.txt");
+    s.remove_files("r", &ids[..1], &[rec(r"C:\x\Bravo.txt", "k")])
+        .unwrap();
+    s.set_scan_report(
+        Path::new(r"C:\Reports\Scan 2026-12-06 1000"),
+        "abc",
+        Some("when"),
+    )
+    .unwrap();
+    s.set_log_sync(Path::new(r"C:\Reports\x\Deletion log.csv"), 5, 99)
+        .unwrap();
+    let facts = s.scan_facts().unwrap().unwrap();
+    assert_eq!(
+        facts.report_dir.as_deref(),
+        Some(Path::new(r"C:\Reports\Scan 2026-12-06 1000"))
+    );
+    assert_eq!(
+        (
+            facts.xlsx_sha256.as_str(),
+            facts.log_last_id,
+            facts.log_bytes
+        ),
+        ("abc", 5, 99)
+    );
+    assert_eq!(facts.xlsx_recreated_at.as_deref(), Some("when"));
+
+    s.replace_snapshot(&sample()).unwrap();
+    for table in ["deletion", "file_removed", "grp_removed"] {
+        let n: i64 = s
+            .conn
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0, "{table}");
+    }
+    let facts = s.scan_facts().unwrap().unwrap();
+    assert_eq!(facts.report_dir, None);
+    assert_eq!(facts.log_path, None);
+    assert_eq!(facts.xlsx_sha256, "");
+    assert_eq!((facts.log_last_id, facts.log_bytes), (0, 0));
+}
+
+#[test]
+fn report_setters_error_without_a_snapshot() {
+    let mut s = Store::open_in_memory().unwrap();
+    assert!(s.set_scan_report(Path::new(r"C:\x"), "h", None).is_err());
+    assert!(s.set_log_sync(Path::new(r"C:\x"), 1, 1).is_err());
+    assert!(s.scan_facts().unwrap().is_none());
+    assert!(s.load_scan_result_at_scan().unwrap().is_none());
+}
+
+#[test]
+fn remove_rows_rolls_back_on_error() {
+    let mut s = loaded(&sample());
+    let before = s.query_groups(&query()).unwrap();
+    let at_scan = s.load_scan_result_at_scan().unwrap();
+    let ids = ids_of(&s, "alpha.PDF");
+    s.conn
+        .execute_batch(
+            "CREATE TRIGGER boom BEFORE UPDATE ON grp BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+        )
+        .unwrap();
+    assert!(s.remove_rows(&ids[..1]).is_err());
+    assert_eq!(s.query_groups(&query()).unwrap(), before);
+    let n: i64 = s
+        .conn
+        .query_row("SELECT COUNT(*) FROM file_removed", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0);
+    assert_eq!(s.load_scan_result_at_scan().unwrap(), at_scan);
+}
+
+#[test]
+fn trial_snapshot_keeps_trial_limited_at_scan() {
+    let mut r = sample();
+    r.trial_limited = true;
+    let mut s = loaded(&r);
+    let ids = ids_of(&s, "alpha.PDF");
+    s.remove_rows(&ids[..1]).unwrap();
+    assert!(s.load_scan_result_at_scan().unwrap().unwrap().trial_limited);
+}
+
+#[test]
+fn load_report_source_is_at_scan_with_facts_and_counts() {
+    let mut s = loaded(&sample());
+    let original = s.load_scan_result().unwrap().unwrap();
+    let ids = ids_of(&s, "alpha.PDF");
+    s.remove_files("r", &ids[..1], &[rec(r"C:\x\alpha.PDF", "k")])
+        .unwrap();
+    let (result, unreadable, locations, facts, counts) = s.load_report_source().unwrap().unwrap();
+    assert_eq!(result, original);
+    assert_eq!((unreadable, locations.len()), (0, 0));
+    assert_eq!(facts.found_groups, original.total_groups as u64);
+    assert_eq!(counts.recycled, 1);
 }

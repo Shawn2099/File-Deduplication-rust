@@ -5,7 +5,7 @@
 
 use core_engine::completion::ScanEnd;
 use domain::{
-    AppSettings, DriveInfo, DriveKind, LicenceInfo, LicenceStatus, ResultSource, ScanFailureReason,
+    AppSettings, DriveInfo, DriveKind, LicenceInfo, LicenceStatus, ScanFailureReason,
     ScanPerformance, ScanResult, ScanStage, SkippedLocation,
 };
 use serde::Serialize;
@@ -259,43 +259,49 @@ pub fn cancel_requested() {
     tracing::info!("scan cancel requested");
 }
 
+/// `delete_started files=N mode=recycle`: counts only, never a path.
+pub fn format_delete_started(files: usize, recycle: bool) -> String {
+    format!(
+        "delete_started files={files} mode={}",
+        if recycle { "recycle" } else { "permanent" }
+    )
+}
+
+pub fn delete_started(files: usize, recycle: bool) {
+    tracing::info!("{}", format_delete_started(files, recycle));
+}
+
+pub fn format_delete_finished(s: &crate::state::DeleteStatus) -> String {
+    format!(
+        "delete_finished recycled={} permanent={} skipped={} stopped={} halted={} log_pending={}",
+        s.recycled, s.deleted, s.skipped, s.stopped, s.halted, s.log_pending
+    )
+}
+
+pub fn delete_finished(s: &crate::state::DeleteStatus) {
+    tracing::info!("{}", format_delete_finished(s));
+}
+
+/// "Start scan without saving": counts only, never a path.
+pub fn deletion_log_discarded(rows: u64) {
+    tracing::info!("deletion_log_discarded rows={rows}");
+}
+
 pub fn exit_while_scanning() {
     tracing::info!("app exit while a scan is running; stopping the scan");
 }
 
-/// How a report export ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ExportOutcome {
-    Saved,
-    UserCancelled,
-    Failed(String),
-}
-
-pub fn format_report_export(
-    format: &impl Serialize,
-    source: ResultSource,
-    groups: Option<u64>,
-    pdf_pages: Option<u32>,
-    elapsed_ms: u64,
-    outcome: &ExportOutcome,
-) -> String {
-    let mut line = format!(
-        "report export format={} source={}",
-        snake(format),
-        snake(&source)
-    );
+/// One line for a Create Report click: no paths. `failed` is the error code on a refusal.
+pub fn format_report_created(groups: Option<u64>, elapsed_ms: u64, failed: Option<&str>) -> String {
+    let mut line = "report created format=pdf".to_string();
     if let Some(g) = groups {
         line.push_str(&format!(" groups={g}"));
     }
-    if let Some(p) = pdf_pages {
-        line.push_str(&format!(" pdf_pages={p}"));
+    match failed {
+        None => line.push_str(" outcome=saved"),
+        Some(code) => line.push_str(&format!(" outcome=failed code={code}")),
     }
-    line.push_str(&match outcome {
-        ExportOutcome::Saved => " outcome=saved".to_string(),
-        ExportOutcome::UserCancelled => " outcome=user_cancelled".to_string(),
-        ExportOutcome::Failed(code) => format!(" outcome=failed code={code}"),
-    });
-    line.push_str(&format!(" elapsed_ms={elapsed_ms}"));
+    line.push_str(&format!(" ms={elapsed_ms}"));
     line
 }
 
@@ -325,6 +331,10 @@ pub fn changed_fields(old: &AppSettings, new: &AppSettings) -> Vec<&'static str>
             old.diagnostic_logging_enabled != new.diagnostic_logging_enabled,
         ),
         (
+            "allow_file_deletion",
+            old.allow_file_deletion != new.allow_file_deletion,
+        ),
+        (
             "custom_excluded_folders",
             old.custom_excluded_folders != new.custom_excluded_folders,
         ),
@@ -335,16 +345,23 @@ pub fn changed_fields(old: &AppSettings, new: &AppSettings) -> Vec<&'static str>
         .collect()
 }
 
-pub fn format_settings_saved(changed: &[&str]) -> String {
+pub fn format_settings_saved(changed: &[&str], delete_allowed: bool) -> String {
+    let delete = if delete_allowed { "on" } else { "off" };
     if changed.is_empty() {
-        "settings saved changed=none".into()
+        format!("settings saved changed=none delete={delete}")
     } else {
-        format!("settings saved changed={}", changed.join(","))
+        format!(
+            "settings saved changed={} delete={delete}",
+            changed.join(",")
+        )
     }
 }
 
 pub fn settings_saved(old: &AppSettings, new: &AppSettings) {
-    tracing::info!("{}", format_settings_saved(&changed_fields(old, new)));
+    tracing::info!(
+        "{}",
+        format_settings_saved(&changed_fields(old, new), new.allow_file_deletion)
+    );
 }
 
 /// A licence step: `what` is a fixed phrase; `result` is `ok`, `cancelled` or an error code.
@@ -355,6 +372,37 @@ pub fn licence_event(what: &str, result: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_saved_line_shows_delete_switch() {
+        assert_eq!(
+            format_settings_saved(&[], true),
+            "settings saved changed=none delete=on"
+        );
+        assert_eq!(
+            format_settings_saved(&["allow_file_deletion"], false),
+            "settings saved changed=allow_file_deletion delete=off"
+        );
+    }
+
+    #[test]
+    fn delete_lines_hold_counts_only() {
+        assert_eq!(
+            format_delete_started(3, true),
+            "delete_started files=3 mode=recycle"
+        );
+        let s = crate::state::DeleteStatus {
+            recycled: 2,
+            deleted: 1,
+            skipped: 4,
+            stopped: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            format_delete_finished(&s),
+            "delete_finished recycled=2 permanent=1 skipped=4 stopped=true halted=false log_pending=false"
+        );
+    }
 
     #[test]
     fn scan_start_line_shows_threads_and_priority() {

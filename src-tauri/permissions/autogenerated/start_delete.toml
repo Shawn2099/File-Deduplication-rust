@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-start-delete"
+description = "Enables the start_delete command without any pre-configured scope."
+commands.allow = ["start_delete"]
+
+[[permission]]
+identifier = "deny-start-delete"
+description = "Denies the start_delete command without any pre-configured scope."
+commands.deny = ["start_delete"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-deletion-log"
+description = "Enables the sync_deletion_log command without any pre-configured scope."
+commands.allow = ["sync_deletion_log"]
+
+[[permission]]
+identifier = "deny-sync-deletion-log"
+description = "Denies the sync_deletion_log command without any pre-configured scope."
+commands.deny = ["sync_deletion_log"]

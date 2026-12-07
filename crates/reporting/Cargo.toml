@@ -16,10 +16,13 @@ unicode-bidi = "0.3.18"
 unicode-script = "0.5.9"
 unicode-segmentation = "1.13.3"
 time = { version = "0.3", features = ["parsing", "local-offset"] }
+sha2 = "0.10"
 
 [dev-dependencies]
 calamine = "0.32"
 tempfile = "3"
+lopdf = { version = "0.44", default-features = false }
+zip = { version = "9.9", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true

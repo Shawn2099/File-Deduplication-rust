@@ -64,7 +64,7 @@
             <button type="button" aria-label="Maximize window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[15px]" aria-hidden="true">crop_square</span>
             </button>
-            <button type="button" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
+            <button type="button" data-on-click="window.close()" aria-label="Close window" class="w-8 h-8 rounded-sm flex items-center justify-center text-light-on-surface hover:bg-light-error hover:text-light-on-error transition-colors duration-state-change">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
             </button>
           </div>
@@ -207,34 +207,10 @@
             </a>
 
             <div class="relative">
-              <button id="create-report-btn" type="button" data-on-click="toggleReportMenu()" aria-expanded="false" aria-haspopup="menu" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
+              <button id="create-report-btn" type="button" data-on-click="createReport()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change whitespace-nowrap">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
                 <span data-design-text-token="label-lg">Create Report</span>
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_less</span>
               </button>
-
-              <!-- Create Report Options Popover (PDF & Excel) -->
-              <div id="report-menu" role="menu" class="hidden absolute right-0 bottom-13 w-80 bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-2 z-40">
-                <div class="px-3 py-2 border-b border-light-outline-variant">
-                  <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Export Duplicate Report</span>
-                </div>
-
-                <button type="button" role="menuitem" data-on-click="exportReport(&#39;PDF&#39;)" class="w-full text-left flex items-start gap-gutter-sm px-3 py-2.5 mt-1 rounded hover:bg-light-surface-container-low transition-colors duration-state-change">
-                  <span class="material-symbols-outlined text-[20px] text-light-error mt-0.5" aria-hidden="true">picture_as_pdf</span>
-                  <div class="flex flex-col">
-                    <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">PDF Report</span>
-                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Professionally formatted for printing and sharing.</span>
-                  </div>
-                </button>
-
-                <button type="button" role="menuitem" data-on-click="exportReport(&#39;Excel&#39;)" class="w-full text-left flex items-start gap-gutter-sm px-3 py-2.5 rounded hover:bg-light-surface-container-low transition-colors duration-state-change">
-                  <span class="material-symbols-outlined text-[20px] text-light-secondary mt-0.5" aria-hidden="true">table_view</span>
-                  <div class="flex flex-col">
-                    <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Excel Report</span>
-                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Structured spreadsheet for sorting and analysis.</span>
-                  </div>
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -266,5 +242,6 @@
 
 
   <script src="app.js"></script>
+  <script src="wire/results_delete.js"></script>
   <script src="wire/results.js"></script>
 </body></html>

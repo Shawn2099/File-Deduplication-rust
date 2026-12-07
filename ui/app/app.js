@@ -54,6 +54,71 @@
     escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     },
+    // A small modal: dialog({ title, message, icon, buttons: [{ value, label, primary }], focus })
+    // resolves with the clicked button's value, or null for Escape. `focus` is the value of the
+    // button that gets focus (the safe one). Text is set with textContent only.
+    dialog({ title, message, icon = "info", buttons, focus }) {
+      return new Promise((resolve) => {
+        const wrap = document.createElement("div");
+        wrap.setAttribute("role", "dialog");
+        wrap.setAttribute("aria-modal", "true");
+        wrap.className = "fixed inset-0 z-50 bg-light-on-surface/35 flex items-center justify-center p-gutter-md";
+        wrap.innerHTML = `
+          <div class="w-full max-w-[500px] bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+            <div class="p-gutter-lg flex items-start gap-gutter-md">
+              <div class="w-10 h-10 rounded-full bg-light-surface-variant border border-light-outline-variant text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true"></span>
+              </div>
+              <div class="flex flex-col gap-1.5 min-w-0">
+                <h2 class="font-headline text-title-md text-light-on-surface"></h2>
+                <p class="font-body text-body-md text-light-on-surface-variant [overflow-wrap:anywhere]"></p>
+              </div>
+            </div>
+            <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex flex-wrap items-center justify-end gap-gutter-sm"></div>
+          </div>`;
+        wrap.querySelector(".material-symbols-outlined").textContent = icon;
+        wrap.querySelector("h2").textContent = title;
+        wrap.querySelector("p").textContent = message;
+        const row = wrap.lastElementChild.lastElementChild;
+        const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); } };
+        const done = (v) => {
+          wrap.remove();
+          document.removeEventListener("keydown", onKey, true);
+          resolve(v);
+        };
+        let toFocus = null;
+        buttons.forEach((b) => {
+          const el = document.createElement("button");
+          el.type = "button";
+          el.textContent = b.label;
+          el.className = b.primary
+            ? "h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm"
+            : "h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md";
+          el.addEventListener("click", () => done(b.value));
+          row.appendChild(el);
+          if (b.value === focus) toFocus = el;
+        });
+        document.addEventListener("keydown", onKey, true);
+        document.body.appendChild(wrap);
+        (toFocus || row.lastElementChild).focus();
+      });
+    },
+    // Asks for a folder and returns what check_report_folder says about `<picked>\ClearVault Reports`
+    // ({ path, writable, problem_text, in_cloud }), or null when nothing was picked.
+    async pickReportFolder() {
+      const picked = ((await this.invoke("pick_folders", { title: "Choose where to save reports" })) || [])[0];
+      if (!picked) return null;
+      const base = picked.replace(/[\\/]+$/, "");
+      const path = /(^|[\\/])ClearVault Reports$/i.test(base) ? base : `${base}\\ClearVault Reports`;
+      return this.invoke("check_report_folder", { path });
+    },
+    // Saves the reports-folder choice with the other stored settings.
+    async saveReportFolder(path, cloudOk) {
+      const s = await this.invoke("get_settings");
+      s.report_folder = path;
+      s.report_folder_cloud_ok = !!cloudOk;
+      await this.invoke("save_settings", { settings: s });
+    },
     toast(msg) {
       const t = document.getElementById("results-toast");
       if (t) {

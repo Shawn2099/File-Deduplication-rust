@@ -220,8 +220,14 @@
     }
     folderRows.forEach((r) => roots.push(r.dataset.path));
     label.textContent = "Starting…";
+    await begin(roots, false, reset);
+  });
+
+  // Starts the scan. If the previous scan's deletion log cannot be saved, asks once what to do:
+  // save it in another folder, or start without saving it (the log is then lost).
+  async function begin(roots, discardLog, reset) {
     try {
-      await cv.invoke("start_scan", { roots });
+      await cv.invoke("start_scan", discardLog ? { roots, discardLog: true } : { roots });
       location.href = "scan_progress.html";
     } catch (err) {
       // The trial is used up (or the licence is not valid): the exhausted page explains and offers Activate.
@@ -229,11 +235,40 @@
         location.href = "trial_exhausted.html";
         return;
       }
+      if (err && err.code === "deletion_log_unsaved") return askLogFolder(roots, err.message, reset);
       reset();
       // no_locations, folder_not_accessible, scan_running, previous_scan_stopping: the message is already friendly.
       setError((err && err.message) || String(err));
     }
-  });
+  }
+
+  async function askLogFolder(roots, message, reset) {
+    for (;;) {
+      const choice = await cv.dialog({
+        title: "Deletion log not saved",
+        message,
+        icon: "warning",
+        buttons: [
+          { value: null, label: "Cancel" },
+          { value: "discard", label: "Start scan without saving" },
+          { value: "choose", label: "Choose folder", primary: true },
+        ],
+        focus: "choose",
+      });
+      if (choice === "discard") return begin(roots, true, reset);
+      if (choice !== "choose") return reset(); // Cancel or Escape: no scan
+      let folder = "";
+      try {
+        folder = ((await cv.invoke("pick_folders", { title: "Choose a folder for the deletion log" })) || [])[0] || "";
+        if (!folder) continue; // nothing picked: ask again
+        await cv.invoke("save_scan_report_to", { folder });
+      } catch (e) {
+        reset();
+        return setError((e && e.message) || String(e));
+      }
+      return begin(roots, false, reset);
+    }
+  }
 
   // Amber notice at the top of the page when built-in protection is effectively off.
   async function showProtectionBanner() {

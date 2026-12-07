@@ -185,6 +185,7 @@
       setSwitchState('toggle-recycle', true);
       setSwitchState('toggle-cloud', true);
       setSwitchState('toggle-diagnostics', false);
+      setSwitchState('toggle-allow-delete', true);
       selectPerformance('balanced');
       selectTheme('light');
       customExcludedFolders = [];

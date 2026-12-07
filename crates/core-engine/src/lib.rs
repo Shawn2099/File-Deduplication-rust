@@ -10,6 +10,7 @@
 //! whether a scan may be reported as complete, and `drives` lists drives.
 
 pub mod completion;
+pub mod delete;
 pub mod drives;
 pub mod engine;
 pub mod params;

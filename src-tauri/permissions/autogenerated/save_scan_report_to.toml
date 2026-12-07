@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-scan-report-to"
+description = "Enables the save_scan_report_to command without any pre-configured scope."
+commands.allow = ["save_scan_report_to"]
+
+[[permission]]
+identifier = "deny-save-scan-report-to"
+description = "Denies the save_scan_report_to command without any pre-configured scope."
+commands.deny = ["save_scan_report_to"]

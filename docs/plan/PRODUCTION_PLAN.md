@@ -200,6 +200,16 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 - **7.D UI:** trial welcome, trial exhausted, licence management, activation pages and dialogs, launch behaviour per PRD Addendum 3.
 - Tests: keygen-cli → app round trip; tampered signature; wrong machine; bad key format/check digit; clock rollback; corrupt licence; trial counting; exactly 50 groups A–Z stored. Manual: PRD 15.2 offline items on a clean VM; upgrade keeps the trial count.
 
+### Phase 8 — Delete selected duplicates (`feat/p8-delete`)
+Plan, decisions, chunks and tests: `docs/plan/DELETE_PLAN.md` (GitHub issue #4). Branches off `feat/p6-hardening` by the user's decision. Decisions are recorded in PRD Addendum section 11.
+
+**Status (2026-12-07):** chunks 1-9 built and reviewed; chunk 10 prep done (version 0.9.3, unconfirmed-delete labels fixed in reports, install guide note). Manual delete tests pending (user, this PC and Server 2016 box); beta 4 MSI not built yet.
+
+### Phase 9 — Reports and deletion log per scan (`feat/p9-reports`)
+Plan, decisions and chunks: `docs/plan/REPORTS_PLAN.md`. Branches off `feat/p8-delete` by the user's decision. Decisions are recorded in PRD Addendum section 12.
+
+**Status (2026-12-08):** chunks 1-7 built (version 0.9.4, beta 5); end-to-end checklist on this PC and the Server 2016 box pending; not pushed.
+
 ### Then — Release (plan section 9)
 
 **Release checklist (2026-12-07; all phases code-complete):**
@@ -214,6 +224,7 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 | Phase 2 manual tests 2, 3, 7, 8; Phase 5 manual checks | User | To do |
 | Clean Windows 10 and Windows 11 install, upgrade over an older build keeps the trial count, uninstall | User | To do |
 | Beta 3 tester fixes (issue #2 scan priority, #3 one-page activation) merged into `feat/p6-hardening` (2026-12-07) | Us | Done |
+| Manual delete tests (DELETE_PLAN chunk 10) on this PC and the Server 2016 box, in a Remote Desktop session: Recycle Bin, permanent, USB, network, locked and read-only files, Stop, Try again | User | To do |
 | Merge `feat/p6-hardening` (contains all phases) into `main`; tag `v1.0.0`; version number in `tauri.conf.json` | Us after review | After the above |
 
 Signed MSI; upgrade/uninstall; Defender and SmartScreen; Windows 10 and 11 clean machines; `THIRD_PARTY_NOTICES` with full licence texts (LGPL-2.1 and MPL-2.0) and where to get the `rawler` and `symphonia` source; LGPL-2.1 accepted by the user for V1 (2026-12-07; no separate legal review); real About details; no placeholders; ProgramData ACL on the installed build.

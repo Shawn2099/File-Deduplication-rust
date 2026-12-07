@@ -988,7 +988,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ## 4. Rust crates
 
-542 crates in the runtime dependency tree of the shipped application (Windows x64).
+544 crates in the runtime dependency tree of the shipped application (Windows x64).
 
 | Crate | Version | Licence | Repository |
 |---|---|---|---|
@@ -1065,6 +1065,8 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | cssparser | 0.38.0 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | cssparser-macros | 0.7.1 | MPL-2.0 | https://github.com/servo/rust-cssparser |
+| csv | 1.4.0 | Unlicense OR MIT | https://github.com/BurntSushi/rust-csv |
+| csv-core | 0.1.13 | Unlicense OR MIT | https://github.com/BurntSushi/rust-csv |
 | ctor | 1.0.14 | Apache-2.0 OR MIT | https://github.com/mmastrac/linktime |
 | ctutils | 0.4.8 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
 | curve25519-dalek | 5.1.0 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
@@ -8836,7 +8838,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-Used by: aho-corasick 1.1.5, byteorder 1.5.1, byteorder-lite 0.1.0, jiff 0.2.46, jiff-core 0.1.8, jiff-tzdb 0.1.10, jiff-tzdb-platform 0.1.3, memchr 2.8.4, termcolor 1.4.1, walkdir 2.5.1
+Used by: aho-corasick 1.1.5, byteorder 1.5.1, byteorder-lite 0.1.0, csv 1.4.0, csv-core 0.1.13, jiff 0.2.46, jiff-core 0.1.8, jiff-tzdb 0.1.10, jiff-tzdb-platform 0.1.3, memchr 2.8.4, termcolor 1.4.1, walkdir 2.5.1
 
 ```text
 The MIT License (MIT)

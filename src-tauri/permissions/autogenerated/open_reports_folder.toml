@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-reports-folder"
+description = "Enables the open_reports_folder command without any pre-configured scope."
+commands.allow = ["open_reports_folder"]
+
+[[permission]]
+identifier = "deny-open-reports-folder"
+description = "Denies the open_reports_folder command without any pre-configured scope."
+commands.deny = ["open_reports_folder"]

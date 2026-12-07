@@ -80,6 +80,10 @@
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">shield</span>
             <span data-design-text-token="body-sm">Scan Safety</span>
           </a>
+          <a href="settings.html#deleting-files" class="settings-nav-item w-full text-left flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+            <span data-design-text-token="body-sm">Deleting Files</span>
+          </a>
           <a href="settings_scan_performance.html" class="settings-nav-item w-full text-left flex items-center gap-gutter-sm px-3.5 py-2.5 rounded text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">speed</span>
             <span data-design-text-token="body-sm">Scan Performance</span>
@@ -202,6 +206,39 @@
               </div>
             </section>
 
+            <!-- Deleting Files -->
+            <section id="deleting-files" class="settings-panel hidden flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Deleting Files</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                  Choose whether ClearVault CA lets you delete duplicate copies from the results.
+                </p>
+              </div>
+
+              <div class="border border-light-outline-variant rounded-md bg-light-surface divide-y divide-light-outline-variant">
+                <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Allow deleting files</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Lets you delete selected duplicate copies from the results. At least one copy of each file is always kept.</span>
+                  </div>
+                  <button id="toggle-allow-delete" type="button" role="switch" aria-checked="true" aria-label="Allow deleting files" data-on-click="toggleSimpleSwitch(&#39;toggle-allow-delete&#39;)" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-light-outline-variant transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+                    <span class="pointer-events-none inline-block h-6 w-6 translate-x-0 rounded-full bg-light-surface shadow transition-transform duration-state-change"></span>
+                  </button>
+                </div>
+
+                <div class="p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-0.5">
+                    <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Reports and deletion logs</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Reports and deletion logs are saved in the reports folder, one folder per scan.</span>
+                  </div>
+                  <button type="button" data-on-click="openReportsFolder()" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                    <span data-design-text-token="label-sm">Open Reports Folder</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
             <!-- 2. Scan Performance -->
             <section id="section-performance" class="settings-panel hidden flex flex-col gap-gutter-md">
               <div class="flex flex-col gap-1">
@@ -255,17 +292,38 @@
               <div class="flex flex-col gap-1">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Report Preferences</h2>
                 <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                  Choose how duplicate scan reports are generated.
+                  Where scan reports and deletion logs are saved.
                 </p>
               </div>
 
               <div class="border border-light-outline-variant rounded-md bg-light-surface divide-y divide-light-outline-variant">
+                <div class="p-gutter-md flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-md">
+                    <div class="flex items-center gap-gutter-sm min-w-0">
+                      <span class="material-symbols-outlined text-[22px] text-light-primary" aria-hidden="true">folder</span>
+                      <div class="flex flex-col min-w-0">
+                        <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Reports folder</span>
+                        <span id="report-folder-path" class="font-mono text-mono-sm text-light-on-surface-variant [overflow-wrap:anywhere]">Loading…</span>
+                      </div>
+                    </div>
+                    <button type="button" data-on-click="changeReportFolder()" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm shrink-0 transition-colors duration-state-change">
+                      <span data-design-text-token="label-sm">Change…</span>
+                    </button>
+                  </div>
+                  <p id="report-folder-msg" role="status" class="hidden font-body text-body-sm text-red-700"></p>
+                  <div id="report-folder-cloud" class="hidden flex flex-wrap items-center gap-gutter-sm font-body text-body-sm text-light-on-surface-variant">
+                    <span>This folder is inside OneDrive. Reports will be uploaded to the cloud.</span>
+                    <button type="button" data-on-click="keepCloudReportFolder()" class="h-8 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm">Keep</button>
+                    <button type="button" data-on-click="changeReportFolder()" class="h-8 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm">Choose another</button>
+                  </div>
+                </div>
+
                 <div class="p-gutter-md flex items-center justify-between gap-gutter-md">
                   <div class="flex items-center gap-gutter-sm">
                     <span class="material-symbols-outlined text-[22px] text-light-error" aria-hidden="true">picture_as_pdf</span>
                     <div class="flex flex-col">
-                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">PDF Report</span>
-                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Professionally formatted document for printing and sharing.</span>
+                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Summary report.pdf</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Made when you click Create Report.</span>
                     </div>
                   </div>
                   <span class="px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Supported</span>
@@ -275,8 +333,8 @@
                   <div class="flex items-center gap-gutter-sm">
                     <span class="material-symbols-outlined text-[22px] text-light-secondary" aria-hidden="true">table_view</span>
                     <div class="flex flex-col">
-                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Excel Report</span>
-                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Structured spreadsheet for sorting, filtering and review.</span>
+                      <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Scan result.xlsx</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Saved automatically when a scan finishes.</span>
                     </div>
                   </div>
                   <span class="px-3 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Supported</span>
@@ -284,15 +342,12 @@
               </div>
 
               <div class="p-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-gutter-sm">
-                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Information included in every report</span>
+                <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">What the reports contain</span>
                 <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                  Both PDF and Excel reports include the scan date and time, selected scan locations, duplicate groups, extra copies found, space occupied by extra copies, duplicate filenames, full file paths and file sizes.
+                  Scan result.xlsx lists every duplicate group with file names, full paths and sizes. Summary report.pdf has the scan details and totals, without file lists.
                 </p>
               </div>
 
-              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                ClearVault will always ask where you want to save a report when you generate one.
-              </p>
             </section>
 
             <!-- 5. Diagnostics -->

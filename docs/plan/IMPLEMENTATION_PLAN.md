@@ -7,8 +7,8 @@ Precedence when documents disagree: PRD Addendum > PRD > this plan > Stitch mock
 
 ## 1. Rules that never bend
 
-1. User files are opened for reading only. No code path deletes, moves, renames, writes, links or trashes a user file. Czkawka's delete method is always `DeleteMethod::None`.
-2. The app writes only to its own data folders and to a report or ZIP path the user picked in a Save dialog. Writes go to a temp file first, then a rename. The app refuses to save over a file that appears in the scan results.
+1. Scanning never modifies files (czkawka `DeleteMethod::None` always). Files are deleted only through `platform::delete`, after the user confirms. Never call czkawka's or the `trash` crate's delete functions. No code path moves, renames, writes or links a user file. See PRD Addendum section 11 and `DELETE_PLAN.md`.
+2. The app writes only to its own data folders (including its own deletion records folder) and to a report or ZIP path the user picked in a Save dialog. Writes go to a temp file first, then a rename. The app refuses to save over a file that appears in the scan results.
 3. Fail closed. If system folders cannot be resolved or a selected root is missing or unreadable, the scan does not succeed.
 4. A cancelled, failed or interrupted scan never replaces the last completed scan and never uses up a trial scan.
 5. Anything skipped is counted and shown. The app never implies full coverage.
@@ -162,7 +162,7 @@ Fix while porting:
 - Virtual scrolling instead of "Showing 1–50 of 412" pagination.
 - Results page headings: "Duplicate Files Found" with subtitle "These files have copies in more than one location." Previous page: "Previous Scan Results", "Results from your last completed scan.", green Completed badge, "Last scanned: <date/time>".
 - Progress shows elapsed time and files processed only. "Continue Scanning" label in dialogs. No "hashing" wording.
-- No sample firm names, licence IDs or emails. No "Clean", "Delete", "reclaim", "original" or checkboxes on results.
+- No sample firm names, licence IDs or emails. No "Clean", "reclaim" or "original" on results. ("Delete" and tick-boxes are allowed since Phase 8; see PRD Addendum section 11.)
 - Keyboard: Tab order, Enter on the focused action, Escape closes safe dialogs, visible focus ring (Addendum 6.7).
 - Light theme first; Dark and System themes in Phase 6 through CSS variables, so components never hard-code colours.
 

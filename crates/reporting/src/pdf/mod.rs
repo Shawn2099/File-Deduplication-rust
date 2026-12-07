@@ -6,7 +6,7 @@ mod text;
 
 pub use fonts::FontFiles;
 
-use crate::model::ReportModel;
+use crate::model::SummaryModel;
 use fonts::FontSet;
 use krilla::color::rgb;
 use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
@@ -28,22 +28,8 @@ fn fill(c: Rgb) -> Fill {
     }
 }
 
-/// Rough page count from counts alone (no layout): used for the "over 300 pages" prompt.
-/// Cover, breakdown and sign-off take 4 pages; a group takes a header band plus one line per
-/// copy; paths that wrap add a little.
-pub fn estimate_pages(groups: u64, files: u64, path_chars: u64) -> u32 {
-    if groups == 0 {
-        return 2;
-    }
-    // About 1,000 px of body per page. Header 26 px; copy row 20 px, plus wrapped lines.
-    let avg_path = path_chars as f64 / files.max(1) as f64;
-    let wrap_extra = ((avg_path / 85.0).ceil() - 1.0).max(0.0) * 13.8;
-    let px = groups as f64 * 26.0 + files as f64 * (20.0 + wrap_extra);
-    4 + (px / 960.0).ceil() as u32
-}
-
 pub fn render(
-    m: &ReportModel,
+    m: &SummaryModel,
     files: &FontFiles,
     generated_unix: i64,
     version: &str,
@@ -183,7 +169,7 @@ pub fn render(
         s.finish();
         pg.finish();
     }
-    let title = format!("Duplicate Files Report - {}", m.organisation);
+    let title = format!("Duplicate files summary - {}", m.organisation);
     doc.set_metadata(
         Metadata::new()
             .title(title)

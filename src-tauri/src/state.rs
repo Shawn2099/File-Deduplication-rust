@@ -42,6 +42,9 @@ pub struct ScanStatus {
     pub reason_code: Option<ScanFailureReason>,
     /// Files or folders the engine could not read during the scan.
     pub skipped_count: u64,
+    /// Set after a completed scan when its report folder or `Scan result.xlsx` could not be
+    /// saved, in plain words. The Results page shows it once; the next scan clears it.
+    pub report_problem: Option<String>,
 }
 
 #[derive(Default)]
@@ -51,6 +54,9 @@ pub struct ScanSlot {
     pub cancel: Option<Arc<AtomicBool>>,
     /// Bumped for every scan so a stale worker can never overwrite a newer scan's state.
     pub generation: u64,
+    /// A delete run is active. Kept here, under the scan slot's lock, so a scan and a delete
+    /// can never both start (`start_scan` and `start_delete` each check it while holding it).
+    pub delete_running: bool,
 }
 
 #[derive(Default)]
@@ -60,6 +66,148 @@ impl Shared {
     /// Locks the scan slot; a poisoned lock (a panicked worker) is still usable.
     pub fn lock(&self) -> MutexGuard<'_, ScanSlot> {
         self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Delete run state
+// ---------------------------------------------------------------------------
+
+/// One file of a finished delete run, for the result screen (paths come from the snapshot
+/// taken at start and are for display only).
+#[derive(Clone, Serialize)]
+pub struct OutcomeView {
+    pub file_id: u64,
+    pub group_id: u64,
+    pub path: String,
+    pub size: u64,
+    /// recycled | deleted | deleted_permanently_by_windows | deleted_unconfirmed | skipped
+    pub result: String,
+    /// The reason code of a skipped file.
+    pub reason: Option<String>,
+    pub reason_text: Option<String>,
+    pub try_again: bool,
+}
+
+/// What `delete_status` returns.
+#[derive(Clone, Serialize, Default)]
+pub struct DeleteStatus {
+    pub running: bool,
+    pub run_id: String,
+    pub done: u64,
+    pub total: u64,
+    pub recycled: u64,
+    /// Deleted permanently (by the user's choice, by Windows, or gone unconfirmed).
+    pub deleted: u64,
+    pub skipped: u64,
+    /// Windows deleted a file permanently or it vanished unconfirmed; the rest were not tried.
+    pub halted: bool,
+    /// Stopped by the user (or by the app closing).
+    pub stopped: bool,
+    /// The deletion record could not be written, so the run stopped after that file.
+    pub record_failed: bool,
+    /// `Deletion log.csv` is behind the database (open in Excel, folder out of reach); it is
+    /// brought up to date later.
+    pub log_pending: bool,
+    /// The one line the result screen shows about the log or the report folder, if any.
+    pub log_message: Option<String>,
+    /// The scan folder (for the "Open folder" button), once there is one.
+    pub scan_folder: Option<String>,
+    pub finished: bool,
+    /// Present only when finished.
+    pub outcomes: Option<Vec<OutcomeView>>,
+}
+
+#[derive(Default)]
+pub struct DeleteState {
+    pub status: DeleteStatus,
+    pub cancel: Option<Arc<AtomicBool>>,
+    /// Collected while running; moved into `status.outcomes` when the run finishes.
+    pub outcomes: Vec<OutcomeView>,
+}
+
+#[derive(Default)]
+pub struct DeleteSlot(Mutex<DeleteState>);
+
+impl DeleteSlot {
+    pub fn lock(&self) -> MutexGuard<'_, DeleteState> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Claims the slot for a new run unless a scan or another delete is active. The scan slot's
+    /// lock is held while the flag is set, so this and `claim_scan_slot` exclude each other.
+    /// `generation` is the scan generation the request was checked against: if a scan ran and
+    /// replaced the snapshot since, the checked groups are stale and the run does not start.
+    pub fn claim(
+        &self,
+        shared: &Shared,
+        generation: u64,
+        run_id: &str,
+        total: u64,
+    ) -> Result<Arc<AtomicBool>, IpcError> {
+        let mut scan = shared.lock();
+        if scan.status.state == "running" || scan.delete_running {
+            return Err(IpcError::from_code(crate::error::ErrorCode::Busy));
+        }
+        if scan.generation != generation {
+            return Err(IpcError::new(
+                crate::error::ErrorCode::InvalidInput,
+                crate::commands::delete::MSG_STALE,
+            ));
+        }
+        scan.delete_running = true;
+        let cancel = Arc::new(AtomicBool::new(false));
+        let mut d = self.lock();
+        *d = DeleteState {
+            status: DeleteStatus {
+                running: true,
+                run_id: run_id.to_owned(),
+                total,
+                ..Default::default()
+            },
+            cancel: Some(cancel.clone()),
+            outcomes: Vec::new(),
+        };
+        Ok(cancel)
+    }
+}
+
+/// Protections for the delete commands, kept for a short time so paging through results does
+/// not resolve them again for every page. Rebuilt when expired or when a new volume appears.
+#[derive(Default)]
+pub struct ProtectionCache(Mutex<Option<CachedProtections>>);
+
+pub struct CachedProtections {
+    pub built: Instant,
+    /// Lower-case volume roots the set was built for.
+    pub volumes: Vec<String>,
+    pub set: Arc<core_engine::protections::ProtectionSet>,
+}
+
+impl ProtectionCache {
+    pub const MAX_AGE: std::time::Duration = std::time::Duration::from_secs(30);
+
+    pub fn lock(&self) -> MutexGuard<'_, Option<CachedProtections>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Called before the process ends: asks a running delete to stop after the current file and
+/// waits up to `grace` for it to finish and flush the record.
+pub fn shutdown_delete(app: &AppHandle, grace: std::time::Duration) {
+    let slot = app.state::<DeleteSlot>();
+    {
+        let d = slot.lock();
+        if !d.status.running {
+            return;
+        }
+        if let Some(flag) = &d.cancel {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+    let deadline = Instant::now() + grace;
+    while slot.lock().status.running && Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
 
@@ -401,6 +549,21 @@ mod settings_file_tests {
             std::fs::write(&file, body).unwrap();
             assert!(load_settings_from(&file).1, "{name}");
         }
+    }
+
+    #[test]
+    fn settings_file_keeps_allow_file_deletion() {
+        let dir = scratch("allow_delete");
+        let file = dir.join("settings.json");
+        let off = AppSettings {
+            allow_file_deletion: false,
+            ..AppSettings::default()
+        };
+        save_settings_to(&file, &off).unwrap();
+        assert!(!try_load_settings_from(&file).unwrap().allow_file_deletion);
+        // An older file without the field loads as on.
+        std::fs::write(&file, br#"{"performance":"low"}"#).unwrap();
+        assert!(try_load_settings_from(&file).unwrap().allow_file_deletion);
     }
 
     #[test]

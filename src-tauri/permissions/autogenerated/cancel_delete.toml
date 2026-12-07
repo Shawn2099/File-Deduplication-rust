@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cancel-delete"
+description = "Enables the cancel_delete command without any pre-configured scope."
+commands.allow = ["cancel_delete"]
+
+[[permission]]
+identifier = "deny-cancel-delete"
+description = "Denies the cancel_delete command without any pre-configured scope."
+commands.deny = ["cancel_delete"]

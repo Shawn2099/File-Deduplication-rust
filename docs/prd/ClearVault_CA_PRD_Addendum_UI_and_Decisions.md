@@ -114,6 +114,7 @@ Restore Defaults resets user-configurable preferences to their original applicat
 - Balanced scan performance;
 - Light appearance;
 - Diagnostic Logging disabled;
+- Allow deleting files on;
 - removal of user-added custom excluded-folder preferences, subject to the final product's confirmation wording.
 
 The interface should make clear that custom preferences will be reset.
@@ -323,6 +324,13 @@ This register records the decisions added or clarified after the original PRD.
 | Keyboard support | Tab, Enter, Escape where appropriate, and visible focus states |
 | Developer identity | Innovizta Technologies |
 | Customer report identity | Organisation name entered during licence activation |
+| Delete on Results | Selected duplicate copies can be deleted from Current and Previous Scan Results (section 11); supersedes the PRD "never deletes" statements |
+| Allow deleting files | Setting, ON by default (including older settings files); Restore Defaults turns it on |
+| Recycle Bin rule | Recycle Bin is the first choice; files that cannot go to the bin are listed by reason and need an explicit tick-box before any permanent delete |
+| Keep one copy | At least one copy of every group always stays; the UI greys the last copy and the backend refuses |
+| Permanent delete | Only after the tick-box "I understand these N files cannot be recovered" |
+| Deletion record | One CSV per run in Local AppData; not part of the diagnostic logs |
+| Reports | Section "Files deleted after the scan"; wording "supports", never "certifies" |
 | Licence activation (V1) | One page, three steps: your details, save the request file and email it to support@innoviztatechnologies.com, import the reply (file or pasted text). The page remembers a saved request across restarts. Replaces the PRD 4.4 two-stage screen, Copy Code and the online-activation dialogs |
 
 ---
@@ -342,8 +350,85 @@ This addendum extends that baseline with:
 - more precise file-path and results action-bar presentation;
 - Windows window controls, resizing and keyboard behaviour;
 - additional UI states;
-- a clarified identity distinction between ClearVault CA, Innovizta Technologies and the licensed customer organisation.
+- a clarified identity distinction between ClearVault CA, Innovizta Technologies and the licensed customer organisation;
+- user-confirmed deletion of selected duplicates (section 11).
 
 Together, the two documents form the current product requirements context for ClearVault CA. They describe what the user should see, what each part should do and why the product behaves that way, without prescribing the technical implementation.
 
 **ClearVault CA identifies. The organisation decides.**
+
+---
+
+# 11. Delete Selected Duplicates (V1)
+
+This section supersedes every statement in the original PRD that the app never deletes, bans Delete, or bans checkboxes on results. Full detail: `docs/plan/DELETE_PLAN.md` (GitHub issue #4). Scanning stays read-only, and files are never opened or run.
+
+## 11.1 Results pages
+
+- Available on both Current Scan Results and Previous Scan Results (same page code, same stored snapshot).
+- A tick-box at the right end of each full path. Nothing is ticked by default. There is no select-all and no auto-select helper. The app never suggests which copy to keep and never calls a copy the "original".
+- Ticks persist across pages, search, filters and sorts. They are cleared on page reload and after a delete run.
+- **Keep one:** the last unticked copy of a group cannot be ticked (greyed, "At least one copy must stay"). The backend also refuses.
+- **Never deletable:** files in cloud folders ("Cloud folder") and protected locations ("Protected location"), even when the user scanned those folders with a skip switch off.
+- Button "Delete N selected (size)", greyed until a file is ticked. At most 100,000 files per run.
+- Results that cannot be re-checked (no stored modified time) can be ticked but are skipped at run time, with a reason.
+- Trial users can delete within their 50 stored groups. No extra rule.
+
+## 11.2 Setting
+
+"Allow deleting files", ON by default (also for older settings files; Restore Defaults turns it on). When off: no tick-boxes, the Delete button is greyed with a hint linking to Settings > Deleting Files, and the backend refuses deletion.
+
+## 11.3 Confirmation
+
+Cancel has default focus in every pop-up; Escape cancels.
+1. After Delete: "Delete N selected files (size)?" with Cancel, Delete permanently, Move to Recycle Bin.
+2. Recycle chosen: if every file can go to the bin, a plain confirm. If some cannot (USB or removable drive, network drive, Recycle Bin turned off, too big for the Recycle Bin, Recycle Bin could not be checked), the pop-up lists them by reason and requires the tick-box "I understand these N files cannot be recovered", with an option to skip those files.
+3. Permanent chosen: a warning and the same tick-box.
+
+## 11.4 Safety rules
+
+- A file is deleted permanently only if the user saw and confirmed it as permanent. A file the Recycle Bin refuses during the run is never deleted permanently instead; it is skipped and offered again through a new confirmation.
+- Problem files (in use, access denied, read-only in permanent mode, changed, missing, path too long, drive not available) are skipped with a plain reason and listed on the result screen. The app never force-closes programs, schedules delete-on-reboot, retries silently, clears the read-only attribute or elevates.
+- Before each file the app re-checks that it is unchanged since the scan and that another unchanged copy in the same group stays.
+
+## 11.5 Record *(superseded by section 12)*
+
+- One CSV per run in Local AppData (not in the diagnostic logs, and not in the diagnostic ZIP).
+- PDF and Excel reports gain a section "Files deleted after the scan". The wording is "supports", never "certifies".
+- No file paths in the diagnostic logs.
+
+---
+
+# 12. Reports and deletion log per scan (beta 5, version 0.9.4)
+
+Full plan: `docs/plan/REPORTS_PLAN.md`. This section replaces section 11.5 and the Excel/PDF report choice in the PRD. The wording is "supports", never "certifies".
+
+## 12.1 Reports folder and files
+
+- **Folder.** One folder per scan: `<parent>\Scan YYYY-MM-DD HHMM`, named from the scan finish time (local, 24-hour). If the name is taken, ` (2)`, ` (3)` and so on are added; nothing is overwritten. The default parent is `Documents\ClearVault Reports`; it can be changed in Settings. The app checks the folder can be written to, warns once if it is inside OneDrive, and asks for another folder if it cannot be written.
+- **Change folder.** [Change...] always stores `<picked folder>\ClearVault Reports` and shows that full path, so picking `D:\Clients` or a drive root never removes the user's data from scans.
+- **Not scanned.** The reports parent folder is excluded from scans, like ClearVault's own data folder. It is not shown in Settings > Excluded folders. Copied scan folders therefore never appear as duplicates.
+- **`Scan result.xlsx`.** Written automatically once, when a scan finishes successfully. It shows the scan as it was: every duplicate group and file, plus the scan facts on an About sheet. It is never rewritten, except to re-create it when it is missing. It is read-only recommended, sheet-protected with no password (AutoFilter allowed) and has the read-only attribute. Rows past 1,000,000 continue on extra sheets. On the trial, the 50-group limit is stated inside. Strings are written as text. If writing fails, the scan still completes and the app says once where and why.
+- **`Deletion log.csv`.** In the scan folder. Created at the first delete batch from that scan's results and appended with each batch. Columns: local date and time; file path; size; hash; method (Recycle Bin or permanent); result (including skipped and failed, with the reason); kept copy; Windows user; PC; run id. UTF-8 with BOM, formula-neutralised. It replaces the per-run CSVs in `%LOCALAPPDATA%\com.innovizta.clearvault-ca\deletion-records`. The Settings button "Open Deletion Records Folder" is now "Open Reports Folder".
+- **`Summary report.pdf`.** Made only when the user clicks Create Report; about 2 pages. It holds the scan facts, the totals found at scan, deletion counts from this scan, the names of the xlsx and CSV, the xlsx SHA-256 with a `Get-FileHash` check command, the CSV row count, "Keep the original; work on a copy.", "ClearVault keeps deletion records only until the next scan. Keep this folder if you need them." and the trial note. It has no long path lists. It is saved into the scan folder with no Save dialog, and then the folder opens.
+- **Create Report again.** Saves `Summary report (2).pdf`, then `(3)` and so on. Create Report waits until the CSV is complete: if the CSV is locked it refuses with "Close Deletion log.csv; it will be updated afterwards." It also refuses while the xlsx is still being written.
+- **Excel export is removed.** Create Report makes the PDF only. The PDF/Excel menu and the "long PDF" warning are gone.
+- **Delete result screen.** Has an "Open folder" button that opens the scan folder.
+
+## 12.2 Storage
+
+- The scan's original totals are kept: deleting files no longer overwrites them. The xlsx and the PDF always show the totals at scan time.
+- Deleted files are moved, not erased, in the database (`file_removed`, `grp_removed`), so the scan-time result can be rebuilt. The Results pages read the same tables as before.
+- The master deletion log is kept only in the app database, for the current scan only. Every batch writes the database first, then the CSV. If the CSV is locked or missing, ClearVault retries or rebuilds it from the database and says: "Close Deletion log.csv; it will be updated afterwards." When the next scan starts, before the database is cleared, ClearVault makes sure the CSV is complete.
+- **Scans from before 0.9.4.** Rows removed before 0.9.4 are gone from the database. The original extra copies and bytes are rebuilt exactly; the group count and the deleted files' rows cannot be. The PDF and the About sheet say: "Scan made with an earlier version; files deleted before 0.9.4 are not listed." Such a scan has no folder; one is created from the scan time the first time it is needed. Old CSVs in `deletion-records` are left in place and never deleted.
+- Only one scan is held in the app. Older scans exist only as their `Scan ...` folders on disk. ClearVault does not list, read or change them.
+
+## 12.3 Scan folder missing or unreachable
+
+Handled whenever the app writes to the scan folder: each delete batch, the check before the next scan, and Create Report.
+
+- **B1. OneDrive online-only placeholder.** The folder exists, so write normally. No message.
+- **B2. Folder deleted, moved or renamed, but its location can be reached.** Re-create the same folder path, rewrite the full `Deletion log.csv` from the database and re-create `Scan result.xlsx` from the stored scan. Show one message: "The report folder was missing, so it was created again: <path>."
+- **B3. Location unreachable** (drive unplugged, network down, OneDrive signed out, no permission). Before a new scan clears the database, ask once: "The deletion log for your previous scan can't be saved to <path>. Choose another folder to save it, or start the new scan without saving it." Buttons: [Choose folder] / [Start scan without saving]. During a delete batch, B3 keeps the rows in the database and shows "Deletion log.csv couldn't be updated; it will be saved later." It never blocks or fails the delete.
+- **Choose folder.** [Choose folder] creates a new `Scan YYYY-MM-DD HHMM` folder inside the folder the user picks and saves the CSV and the xlsx there; files already in that folder are never touched.
+- **Start scan without saving.** The log is lost (the firm's decision). One line goes to the diagnostic log, with counts only: `deletion_log_discarded rows=N`.

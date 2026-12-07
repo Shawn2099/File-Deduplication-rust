@@ -4,8 +4,8 @@
 
 use crate::dates::{parse_rfc3339, Clock};
 use domain::{
-    category_of_name, display_path, drive_of, human_size, indian, Category, DuplicateGroup,
-    ReportMeta, ScanResult, ALL_CATEGORIES,
+    category_of_name, display_path, drive_of, human_size, indian, Category, DeletionCounts,
+    DeletionRecord, DuplicateGroup, ReportMeta, ScanFacts, ScanResult, ALL_CATEGORIES,
 };
 use std::collections::HashMap;
 
@@ -109,6 +109,25 @@ pub struct ReportModel<'a> {
     pub older_files: u64,
     pub older_than_year: i32,
     pub sentence: Vec<Segment>,
+
+    /// Files deleted after the scan, oldest first. The group figures above already describe
+    /// the results after these deletions.
+    pub deletions: Vec<DeletionRecord>,
+    /// Moved to the Recycle Bin.
+    pub deleted_recycled: u64,
+    /// Not in the Recycle Bin: permanent deletes, including those Windows made itself.
+    pub deleted_permanent: u64,
+    /// Gone from the folder but not found in the Recycle Bin afterwards (not counted as
+    /// permanent).
+    pub deleted_unconfirmed: u64,
+    /// The part of `deleted_permanent` that Windows deleted although the Recycle Bin was
+    /// asked to keep the file.
+    pub deleted_by_windows: u64,
+
+    /// The scan's original totals and report facts (the `Scan result.xlsx` About sheet).
+    /// Empty until [`ReportModel::with_scan_facts`] is called.
+    pub facts: ScanFacts,
+    pub app_version: String,
 }
 
 /// Space used by extra copies of one group: size x (copies - 1).
@@ -121,6 +140,30 @@ pub fn group_extra_bytes(g: &DuplicateGroup) -> u64 {
 /// looser: a mixed group such as `a.jpg` + `b.mp4` appears under both categories.)
 pub fn group_category(g: &DuplicateGroup) -> Category {
     category_of_name(&g.file_name)
+}
+
+/// How a deleted file left its folder, in plain words (PDF column and Excel "Method").
+pub fn deletion_method_label(d: &DeletionRecord) -> &'static str {
+    if d.result == "recycled" {
+        "Recycle Bin"
+    } else if d.result == "deleted_unconfirmed" {
+        "Recycle Bin (not confirmed)"
+    } else {
+        "Permanent"
+    }
+}
+
+/// What happened, in plain words (Excel "Result"; the PDF shortens it).
+pub fn deletion_result_label(d: &DeletionRecord) -> &'static str {
+    match d.result.as_str() {
+        "recycled" => "Moved to the Recycle Bin",
+        "deleted" => "Deleted permanently",
+        "deleted_permanently_by_windows" => {
+            "Deleted permanently by Windows (Recycle Bin did not keep it)"
+        }
+        "deleted_unconfirmed" => "Gone — not confirmed in the Recycle Bin; check the Recycle Bin",
+        _ => "Deleted",
+    }
 }
 
 fn why_skipped(reason: &str) -> &'static str {
@@ -390,9 +433,60 @@ impl<'a> ReportModel<'a> {
             older_files,
             older_than_year,
             sentence: Vec::new(),
+            deleted_recycled: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result == "recycled")
+                .count() as u64,
+            deleted_permanent: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result != "recycled" && d.result != "deleted_unconfirmed")
+                .count() as u64,
+            deleted_unconfirmed: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result == "deleted_unconfirmed")
+                .count() as u64,
+            deleted_by_windows: meta
+                .deletions
+                .iter()
+                .filter(|d| d.result == "deleted_permanently_by_windows")
+                .count() as u64,
+            deletions: meta.deletions.clone(),
+            facts: ScanFacts::default(),
+            app_version: String::new(),
         };
         model.sentence = model.build_sentence();
         model
+    }
+
+    /// Adds what the `Scan result.xlsx` About sheet states: the scan's original totals and the
+    /// app version.
+    pub fn with_scan_facts(mut self, facts: ScanFacts, app_version: &str) -> Self {
+        self.facts = facts;
+        self.app_version = app_version.to_owned();
+        self
+    }
+
+    /// "Files deleted after the scan: N (Recycle Bin: a, permanent: b)"; `None` when nothing
+    /// was deleted.
+    pub fn deleted_line(&self) -> Option<String> {
+        if self.deletions.is_empty() {
+            return None;
+        }
+        let unconfirmed = if self.deleted_unconfirmed > 0 {
+            format!(", not confirmed: {}", indian(self.deleted_unconfirmed))
+        } else {
+            String::new()
+        };
+        Some(format!(
+            "Files deleted after the scan: {} (Recycle Bin: {}, permanent: {}{})",
+            indian(self.deletions.len() as u64),
+            indian(self.deleted_recycled),
+            indian(self.deleted_permanent),
+            unconfirmed
+        ))
     }
 
     fn build_sentence(&self) -> Vec<Segment> {
@@ -476,6 +570,81 @@ impl<'a> ReportModel<'a> {
     }
 }
 
+/// Everything the short `Summary report.pdf` shows, as plain values: no groups, no file
+/// paths and no per-file rows. Built from the stored scan facts and the deletion counts.
+#[derive(Debug, Clone)]
+pub struct SummaryModel {
+    pub clock: Clock,
+    pub organisation: String,
+    pub is_trial: bool,
+    pub scan_unix: Option<i64>,
+    /// The stored finish time as text, for when it cannot be read as a date.
+    pub scan_fallback: String,
+    pub locations: Vec<String>,
+    pub not_scanned: NotScanned,
+    pub files_scanned: u64,
+    /// The scan's original totals (never changed by deletions).
+    pub found_groups: u64,
+    pub found_extra_copies: u64,
+    pub found_extra_bytes: u64,
+    pub found_estimated: bool,
+    pub counts: DeletionCounts,
+    pub xlsx_name: String,
+    pub xlsx_present: bool,
+    /// The hash stored when `Scan result.xlsx` was written (never re-computed here).
+    pub xlsx_sha256: String,
+    pub xlsx_recreated_at: Option<String>,
+    pub csv_name: String,
+}
+
+impl SummaryModel {
+    pub fn build(
+        result: &ScanResult,
+        meta: &ReportMeta,
+        facts: &ScanFacts,
+        counts: &DeletionCounts,
+        xlsx_present: bool,
+        clock: Clock,
+    ) -> SummaryModel {
+        SummaryModel {
+            clock,
+            organisation: meta.organisation_label.trim().to_string(),
+            is_trial: meta.is_trial(),
+            scan_unix: parse_rfc3339(&result.completed_at_utc),
+            scan_fallback: result.completed_at_utc.clone(),
+            locations: result
+                .scanned_roots
+                .iter()
+                .map(|p| display_path(&p.to_string_lossy()))
+                .collect(),
+            not_scanned: NotScanned {
+                locations: meta
+                    .skipped_locations
+                    .iter()
+                    .map(|l| {
+                        (
+                            display_path(&l.path.to_string_lossy()),
+                            why_skipped(&l.reason).to_string(),
+                        )
+                    })
+                    .collect(),
+                unreadable: meta.unreadable_count,
+            },
+            files_scanned: result.total_files_scanned,
+            found_groups: facts.found_groups,
+            found_extra_copies: facts.found_extra_copies,
+            found_extra_bytes: facts.found_extra_bytes,
+            found_estimated: facts.found_estimated,
+            counts: counts.clone(),
+            xlsx_name: crate::SCAN_RESULT_NAME.to_string(),
+            xlsx_present,
+            xlsx_sha256: facts.xlsx_sha256.clone(),
+            xlsx_recreated_at: facts.xlsx_recreated_at.clone(),
+            csv_name: "Deletion log.csv".to_string(),
+        }
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -551,6 +720,7 @@ pub(crate) mod tests {
                 path: PathBuf::from(r"F:\"),
                 reason: "unavailable".into(),
             }],
+            deletions: Vec::new(),
         }
     }
 

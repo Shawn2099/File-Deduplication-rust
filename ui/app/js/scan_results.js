@@ -250,20 +250,6 @@
       btn.setAttribute('aria-expanded', String(isHidden));
     }
 
-    function toggleReportMenu() {
-      const menu = document.getElementById('report-menu');
-      const btn = document.getElementById('create-report-btn');
-      const isHidden = menu.classList.contains('hidden');
-      menu.classList.toggle('hidden');
-      btn.setAttribute('aria-expanded', String(isHidden));
-    }
-
-    function exportReport(format) {
-      document.getElementById('report-menu').classList.add('hidden');
-      document.getElementById('create-report-btn').setAttribute('aria-expanded', 'false');
-      showToast(`${format} report generated with all 412 duplicate groups and file paths.`);
-    }
-
     function showToast(message) {
       const toast = document.getElementById('results-toast');
       document.getElementById('results-toast-msg').textContent = message;
@@ -276,12 +262,6 @@
       const ctx = document.getElementById('path-context-menu');
       if (!ctx.classList.contains('hidden') && !ctx.contains(e.target)) {
         ctx.classList.add('hidden');
-      }
-      const rpt = document.getElementById('report-menu');
-      const rptBtn = document.getElementById('create-report-btn');
-      if (!rpt.classList.contains('hidden') && !rpt.contains(e.target) && !rptBtn.contains(e.target)) {
-        rpt.classList.add('hidden');
-        rptBtn.setAttribute('aria-expanded', 'false');
       }
     });
 

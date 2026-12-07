@@ -27,6 +27,13 @@ pub enum ErrorCode {
     InvalidLicenceKey,
     InvalidActivationResponse,
     WrongComputer,
+    DeletionDisabled,
+    KeepOneCopy,
+    Busy,
+    RecordUnavailable,
+    TooManyFiles,
+    ReportsFolderUnavailable,
+    DeletionLogUnsaved,
 }
 
 pub const MSG_INTERNAL: &str = "Something went wrong. Please try again.";
@@ -55,6 +62,18 @@ pub const MSG_INVALID_ACTIVATION_RESPONSE: &str =
     "The activation response could not be verified. Please check the response supplied by the ClearVault team.";
 pub const MSG_WRONG_COMPUTER: &str =
     "This activation response was issued for a different computer. Please contact the ClearVault team.";
+pub const MSG_DELETION_DISABLED: &str =
+    "Deleting files is turned off. Turn it on in Settings to delete files.";
+pub const MSG_KEEP_ONE_COPY: &str =
+    "At least one copy of every file must stay. Untick at least one copy in each group.";
+pub const MSG_BUSY: &str = "A scan or a delete is already running. Please wait for it to finish.";
+pub const MSG_RECORD_UNAVAILABLE: &str =
+    "The deletion record could not be created, so nothing was deleted.";
+pub const MSG_TOO_MANY_FILES: &str = "At most 100,000 files per delete. Untick some files.";
+pub const MSG_REPORTS_FOLDER_UNAVAILABLE: &str =
+    "The reports folder could not be used. Choose another folder and try again.";
+pub const MSG_DELETION_LOG_UNSAVED: &str =
+    "The deletion log for your previous scan could not be saved. Choose another folder to save it, or start the new scan without saving it.";
 pub const MSG_INVALID_ORGANISATION: &str =
     "Please enter your organisation name (up to 120 characters, without the | character).";
 pub const MSG_LICENCE_NOT_SAVED: &str =
@@ -98,6 +117,13 @@ impl ErrorCode {
             Self::InvalidLicenceKey => MSG_INVALID_LICENCE_KEY,
             Self::InvalidActivationResponse => MSG_INVALID_ACTIVATION_RESPONSE,
             Self::WrongComputer => MSG_WRONG_COMPUTER,
+            Self::DeletionDisabled => MSG_DELETION_DISABLED,
+            Self::KeepOneCopy => MSG_KEEP_ONE_COPY,
+            Self::Busy => MSG_BUSY,
+            Self::RecordUnavailable => MSG_RECORD_UNAVAILABLE,
+            Self::TooManyFiles => MSG_TOO_MANY_FILES,
+            Self::ReportsFolderUnavailable => MSG_REPORTS_FOLDER_UNAVAILABLE,
+            Self::DeletionLogUnsaved => MSG_DELETION_LOG_UNSAVED,
         }
     }
 }
@@ -152,7 +178,7 @@ impl std::error::Error for IpcError {}
 mod tests {
     use super::*;
 
-    const ALL: [(ErrorCode, &str); 18] = [
+    const ALL: [(ErrorCode, &str); 25] = [
         (ErrorCode::Internal, "internal"),
         (ErrorCode::NotImplemented, "not_implemented"),
         (ErrorCode::InvalidInput, "invalid_input"),
@@ -174,6 +200,16 @@ mod tests {
             "invalid_activation_response",
         ),
         (ErrorCode::WrongComputer, "wrong_computer"),
+        (ErrorCode::DeletionDisabled, "deletion_disabled"),
+        (ErrorCode::KeepOneCopy, "keep_one_copy"),
+        (ErrorCode::Busy, "busy"),
+        (ErrorCode::RecordUnavailable, "record_unavailable"),
+        (ErrorCode::TooManyFiles, "too_many_files"),
+        (
+            ErrorCode::ReportsFolderUnavailable,
+            "reports_folder_unavailable",
+        ),
+        (ErrorCode::DeletionLogUnsaved, "deletion_log_unsaved"),
     ];
 
     #[test]

@@ -37,6 +37,7 @@
   };
 
   const $ = (id) => document.getElementById(id);
+  const DEL = window.cvDelete || null; // wire/results_delete.js (tick-boxes and delete pop-ups)
   const searchEl = $("search-input");
   const typeEl = $("filter-type");
   const locEl = $("filter-location");
@@ -155,7 +156,11 @@
     cards[2].textContent = cv.formatBytes(s.extra_bytes);
 
     const notes = noteRows(s);
+    const stale = $("results-notes");
+    if (stale && !notes.length) stale.remove();
     if (notes.length) {
+      const old = $("results-notes");
+      if (old) old.remove();
       const p = document.createElement("div");
       p.id = "results-notes";
       p.className = "flex flex-col gap-1";
@@ -182,6 +187,12 @@
     const notes = [];
     // Trial label: the totals above count only the groups kept (the first 50, A–Z).
     if (s.trial_limited) notes.push(noteRow(`<span><strong>Trial version:</strong> showing the first 50 duplicate groups (A–Z). The totals above count only these groups. <a href="activate_lifetime_licence.html" class="text-light-primary underline">Activate a licence</a> to see every duplicate.</span>`));
+    const del = s.deleted_files || 0;
+    if (del > 0) {
+      const when = s.last_deleted_at_utc ? new Date(s.last_deleted_at_utc) : null;
+      const day = when && !isNaN(when) ? ` on ${when.toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "";
+      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault CA${day}. They are listed in Deletion log.csv in the scan folder.`)}</span>`));
+    }
     const skipped = (s.skipped && s.skipped.count) || 0;
     if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
     const changed = s.changed_during_scan || 0;
@@ -250,6 +261,7 @@
     return {
       id: g.id, filename: g.name, ext, icon, iconColor,
       copies: g.copies,
+      sizeBytes: g.size_bytes,
       sizeLabel: `${cv.formatBytes(g.size_bytes)} per copy`,
       expanded: old ? old.expanded : true,
       files: g.files.map((f) => ({ id: f.id, path: String(f.path) })),
@@ -308,7 +320,7 @@
     nextBtn.classList.toggle("opacity-50", nextBtn.disabled);
   }
 
-  function rowHtml(f) {
+  function rowHtml(f, g) {
     const sel = selectedFileId === f.id;
     const gone = missingIds.has(f.id);
     return `
@@ -316,6 +328,7 @@
         class="path-row group pl-12 pr-gutter-lg py-3 flex items-start gap-gutter-sm cursor-pointer select-text transition-colors duration-state-change ${sel ? "bg-light-surface-variant border-l-4 border-l-light-primary" : "hover:bg-light-surface-container-low"}">
         <span class="material-symbols-outlined text-[18px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">folder</span>
         <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1">${esc(f.path).replace(/\\/g, "\\<wbr>")}</span>
+        ${DEL ? DEL.boxHtml(f, g) : ""}
         ${gone ? '<span class="missing-tag shrink-0 px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 font-label text-label-sm whitespace-nowrap">Moved or deleted</span>' : ""}
       </div>`;
   }
@@ -323,7 +336,7 @@
   function groupHtml(g) {
     const rows = g.expanded ? `
       <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface">
-        ${g.files.map(rowHtml).join("")}
+        ${g.files.map((f) => rowHtml(f, g)).join("")}
       </div>` : "";
     return `
       <div>
@@ -352,6 +365,7 @@
     container.innerHTML = DUPLICATE_GROUPS.length
       ? DUPLICATE_GROUPS.map(groupHtml).join("")
       : noMatchCard();
+    if (DEL) DEL.afterRender(DUPLICATE_GROUPS);
   };
 
   // ---- Filters, sort, paging --------------------------------------------------------------
@@ -429,6 +443,7 @@
   };
 
   container.addEventListener("click", (e) => {
+    if (e.target.closest(".cv-del-wrap")) return;
     const row = e.target.closest(".path-row");
     if (!row) return;
     // Highlight in place (re-rendering here would swallow the double-click).
@@ -439,11 +454,12 @@
     selectedFileId = Number(row.dataset.fileId);
   });
   container.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".cv-del-wrap")) return;
     const id = idOf(e.target);
     if (id !== null) revealFile(id);
   });
   container.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" || e.target.closest(".cv-del-wrap")) return;
     const row = e.target.closest(".path-row");
     if (row) revealFile(Number(row.dataset.fileId));
   });
@@ -469,40 +485,29 @@
     }
   };
 
-  // ---- Report menu: PDF and Excel ---------------------------------------------------------
+  // ---- Create Report ----------------------------------------------------------------------
+  // One click: the backend saves Summary report.pdf in the scan folder and opens the folder.
 
-  const LARGE_PDF_PAGES = 300;
   let reportBusy = false;
 
-  const reportCard = (kind, format, message) => {
-    const ok = kind === "ok";
-    const icon = ok ? "check_circle" : format === "PDF" ? "picture_as_pdf" : "table_view";
-    const title = ok ? "Report Generated Successfully" : `${format === "PDF" ? "PDF" : "Excel"} Report Generation Failed`;
-    const border = ok ? "border-light-secondary/40" : "border-red-200";
-    const badge = ok
-      ? "bg-light-secondary-container text-light-secondary"
-      : "bg-red-50 border border-red-200 text-red-700";
-    const buttons = ok
-      ? `<button type="button" data-report-act="open" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Open Folder</button>
-         <button type="button" data-report-act="done" class="h-9 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">Done</button>`
-      : `<button type="button" data-report-act="retry" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>
-         <button type="button" data-report-act="done" class="h-9 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">Close</button>`;
-    return `
-      <div class="w-full bg-light-surface border ${border} rounded-md shadow-lg p-gutter-lg flex items-start gap-gutter-md">
-        <div class="w-10 h-10 rounded-full ${badge} flex items-center justify-center shrink-0">
-          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">${icon}</span>
+  const failCard = (message) => `
+      <div class="w-full bg-light-surface border border-red-200 rounded-md shadow-lg p-gutter-lg flex items-start gap-gutter-md">
+        <div class="w-10 h-10 rounded-full bg-red-50 border border-red-200 text-red-700 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">picture_as_pdf</span>
         </div>
         <div class="flex-1 flex flex-col gap-gutter-sm min-w-0">
           <div class="flex flex-col gap-1">
-            <h2 class="font-headline text-title-md text-light-on-surface">${esc(title)}</h2>
+            <h2 class="font-headline text-title-md text-light-on-surface">Report could not be created</h2>
             <p class="font-body text-body-md text-light-on-surface-variant [overflow-wrap:anywhere]">${esc(message)}</p>
           </div>
-          <div class="flex flex-wrap items-center gap-gutter-sm pt-1">${buttons}</div>
+          <div class="flex flex-wrap items-center gap-gutter-sm pt-1">
+            <button type="button" data-report-act="retry" class="h-9 px-gutter-md rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Try Again</button>
+            <button type="button" data-report-act="done" class="h-9 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-sm">Close</button>
+          </div>
         </div>
       </div>`;
-  };
 
-  function showReportCard(kind, format, message) {
+  function showFailCard(message) {
     let host = $("report-state");
     if (!host) {
       host = document.createElement("div");
@@ -510,92 +515,139 @@
       host.setAttribute("role", "status");
       host.className = "fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[min(560px,92vw)]";
       document.body.appendChild(host);
-      host.addEventListener("click", async (e) => {
+      host.addEventListener("click", (e) => {
         const act = e.target.closest("[data-report-act]");
         if (!act) return;
-        const what = act.dataset.reportAct;
-        if (what === "open") {
-          try { await cv.invoke("reveal_last_report"); } catch (err) { showToast(String(err)); }
-        } else if (what === "retry") {
-          host.classList.add("hidden");
-          window.exportReport(host.dataset.format);
-        } else {
-          host.classList.add("hidden");
-        }
+        host.classList.add("hidden");
+        if (act.dataset.reportAct === "retry") window.createReport();
       });
     }
-    host.dataset.format = format;
-    host.innerHTML = reportCard(kind, format, message);
+    host.innerHTML = failCard(message);
     host.classList.remove("hidden");
   }
 
-  // Large PDF: ask in the app's own dialog (not the browser's confirm box).
-  // Resolves "PDF", "Excel", or null when cancelled.
-  function askLargePdf(pages) {
-    return new Promise((resolve) => {
-      const wrap = document.createElement("div");
-      wrap.setAttribute("role", "dialog");
-      wrap.setAttribute("aria-modal", "true");
-      wrap.className = "fixed inset-0 z-50 bg-light-on-surface/35 flex items-center justify-center p-gutter-md";
-      wrap.innerHTML = `
-        <div class="w-full max-w-[500px] bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
-          <div class="p-gutter-lg flex items-start gap-gutter-md">
-            <div class="w-10 h-10 rounded-full bg-light-surface-variant border border-light-outline-variant text-light-primary flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[22px]" aria-hidden="true">description</span>
-            </div>
-            <div class="flex flex-col gap-1.5">
-              <h2 class="font-headline text-title-md text-light-on-surface">This PDF will be about ${pages.toLocaleString(IN)} pages</h2>
-              <p class="font-body text-body-md text-light-on-surface-variant">A PDF this long can be slow to open and print. The Excel report has the same details and is easier to filter.</p>
-            </div>
-          </div>
-          <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end gap-gutter-sm">
-            <button type="button" data-v="" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Cancel</button>
-            <button type="button" data-v="PDF" class="h-10 px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md">Create PDF anyway</button>
-            <button type="button" data-v="Excel" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Create Excel instead</button>
-          </div>
-        </div>`;
-      const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); done(""); } };
-      function done(v) {
-        wrap.remove();
-        document.removeEventListener("keydown", onKey, true);
-        resolve(v || null);
-      }
-      wrap.querySelectorAll("button[data-v]").forEach((b) => b.addEventListener("click", () => done(b.dataset.v)));
-      document.addEventListener("keydown", onKey, true);
-      document.body.appendChild(wrap);
-      wrap.querySelector('button[data-v="Excel"]').focus();
-    });
+  // A longer toast than the page's usual one: it can carry the "folder was created again" line.
+  function longToast(msg) {
+    showToast(msg);
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => $("results-toast").classList.add("hidden"), 8000);
   }
 
-  window.exportReport = async function (format) {
-    $("report-menu").classList.add("hidden");
-    reportBtn.setAttribute("aria-expanded", "false");
-    if (format !== "Excel" && format !== "PDF") return;
+  // Picks another reports folder, saves it as the setting and tries the scan folder again.
+  // Resolves true when a folder was saved.
+  async function chooseNewReportFolder() {
+    for (;;) {
+      const found = await cv.pickReportFolder();
+      if (!found) return false;
+      if (!found.writable) {
+        showToast(`ClearVault can't save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+        return false;
+      }
+      let cloudOk = false;
+      if (found.in_cloud) {
+        const c = await cv.dialog({
+          title: "This folder is inside OneDrive",
+          message: "This folder is inside OneDrive. Reports will be uploaded to the cloud.",
+          icon: "cloud",
+          buttons: [{ value: "keep", label: "Keep" }, { value: "another", label: "Choose another", primary: true }],
+          focus: "another",
+        });
+        if (c === "another") continue;
+        if (c !== "keep") return false;
+        cloudOk = true;
+      }
+      await cv.saveReportFolder(found.path, cloudOk);
+      try { await cv.invoke("retry_scan_report"); } catch (e) { showToast(String(e)); return false; }
+      return true;
+    }
+  }
+
+  window.createReport = async function () {
     if (reportBusy) return;
+    reportBusy = true;
     const old = $("report-state");
     if (old) old.classList.add("hidden");
-    reportBusy = true;
     try {
-      if (format === "PDF") {
-        let pages = 0;
-        try { pages = await cv.invoke("estimate_pdf_pages", { source }); } catch (_) { /* no estimate: just go ahead */ }
-        if (pages > LARGE_PDF_PAGES) {
-          const choice = await askLargePdf(pages);
-          if (!choice) return;
-          format = choice;
-        }
-      }
       showToast("Creating report…");
-      const saved = await cv.invoke("export_report", { source, format: format === "PDF" ? "pdf" : "excel" });
-      $("results-toast").classList.add("hidden");
-      if (saved) showReportCard("ok", format, `Your duplicate-file report has been saved and is ready to share or review. ${saved}`);
+      let out;
+      try {
+        out = await cv.invoke("create_summary_report", { source });
+      } catch (e) {
+        if (!e || e.code !== "reports_folder_unavailable") throw e;
+        // The scan folder cannot be reached: save the reports in a folder the user picks.
+        const c = await cv.dialog({
+          title: "Report folder not available",
+          message: e.message,
+          icon: "warning",
+          buttons: [{ value: null, label: "Cancel" }, { value: "choose", label: "Choose folder", primary: true }],
+          focus: "choose",
+        });
+        if (c !== "choose") { $("results-toast").classList.add("hidden"); return; }
+        const folder = ((await cv.invoke("pick_folders", { title: "Choose a folder for the reports" })) || [])[0];
+        if (!folder) { $("results-toast").classList.add("hidden"); return; }
+        await cv.invoke("save_scan_report_to", { folder });
+        out = await cv.invoke("create_summary_report", { source });
+      }
+      const name = String(out.folder).split(/[\\/]/).filter(Boolean).pop() || out.folder;
+      longToast(`Summary report saved in ${name}.${out.message ? " " + out.message : ""}`);
     } catch (e) {
       $("results-toast").classList.add("hidden");
-      showReportCard("fail", format, (e && e.message) || String(e));
+      showFailCard((e && e.message) || String(e));
     } finally {
       reportBusy = false;
     }
   };
+
+  // Once per scan, when the page opens: say if the reports could not be saved, and warn once if
+  // the reports folder is inside OneDrive.
+  async function reportChecks(summary) {
+    const key = `cv-report-checks:${summary.scanned_at_utc}`;
+    if (sessionStorage.getItem(key)) return;
+    // The workbook is written after the results show, so a problem can be reported a while
+    // after this page opens: wait (bounded) until the workbook is there or a problem is known.
+    let problem = null;
+    for (let i = 0; i < 60; i++) {
+      try { problem = (await cv.invoke("scan_status")).report_problem; } catch (_) { /* no message */ }
+      if (problem) break;
+      try {
+        const st = await cv.invoke("get_report_state");
+        if (!st.has_scan || st.xlsx_present) break;
+      } catch (_) { break; }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    if (problem) {
+      const c = await cv.dialog({
+        title: "Reports not saved",
+        message: problem,
+        icon: "warning",
+        buttons: [{ value: "choose", label: "Choose folder…" }, { value: "ok", label: "OK", primary: true }],
+        focus: "ok",
+      });
+      if (c === "choose") {
+        try {
+          if (await chooseNewReportFolder()) showToast("Reports folder changed.");
+        } catch (e) { showToast(String(e)); }
+      }
+      return;
+    }
+    try {
+      const settings = await cv.invoke("get_settings");
+      if (settings.report_folder_cloud_ok) return;
+      const check = await cv.invoke("check_report_folder", {});
+      if (!check.in_cloud) return;
+      const c = await cv.dialog({
+        title: "The reports folder is inside OneDrive",
+        message: "This folder is inside OneDrive. Reports will be uploaded to the cloud.",
+        icon: "cloud",
+        buttons: [{ value: "keep", label: "Keep" }, { value: "another", label: "Choose another", primary: true }],
+        focus: "another",
+      });
+      if (c === "keep") await cv.saveReportFolder(settings.report_folder || null, true);
+      else if (c === "another" && (await chooseNewReportFolder())) showToast("Reports folder changed.");
+    } catch (e) { showToast(String(e)); }
+  }
 
   // ---- Start ------------------------------------------------------------------------------
 
@@ -618,6 +670,37 @@
     let opts = null;
     try { opts = await cv.invoke("get_filter_options", { source }); } catch (_) { /* filters fall back to "All" only */ }
     fillFilters(opts);
+    if (DEL) await DEL.init();
     fetchPage(true);
+    reportChecks(summary);
   })();
+
+  // After a delete run: new totals, filters and the current page. 0 groups shows the existing card.
+  window.cvResultsApi = {
+    async refreshAfterDelete() {
+      reportBtn.disabled = false;
+      reportBtn.classList.remove("opacity-50");
+      let summary = null;
+      try { summary = await cv.invoke("get_result_summary", { source }); } catch (e) { showToast(String(e)); }
+      if (!summary || !summary.groups) {
+        total = 0;
+        if (DEL) DEL.noGroups();
+        showState(summary ? noDuplicatesCard(summary) : noPreviousCard(), isHistory && !!summary);
+        return;
+      }
+      fillSummary(summary);
+      const keep = [typeEl.value, locEl.value, modifiedEl.value, sortEl.value];
+      let opts = null;
+      try { opts = await cv.invoke("get_filter_options", { source }); } catch (_) { /* keep the old lists */ }
+      if (opts) {
+        fillFilters(opts);
+        [typeEl, locEl, modifiedEl, sortEl].forEach((el, i) => {
+          el.value = keep[i];
+          if (el.value !== keep[i]) el.value = i === 3 ? "extra_space_desc" : "all";
+        });
+      }
+      await fetchPage(true);
+    },
+    disableReport,
+  };
 })();

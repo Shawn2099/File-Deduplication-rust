@@ -233,6 +233,22 @@ pub fn read_hklm_dword(subkey: &str, value: &str) -> Result<Option<u32>> {
     }
 }
 
+/// Reads a `REG_DWORD` under `HKEY_CURRENT_USER\<subkey>`. Same contract as
+/// [`read_hklm_dword`]: a missing key or value is `Ok(None)`, anything else that fails is
+/// `Err`. Owner: delete wrapper (Recycle Bin settings).
+pub fn read_hkcu_dword(subkey: &str, value: &str) -> Result<Option<u32>> {
+    match open(HKEY_CURRENT_USER, subkey)? {
+        Some(key) => key.dword(value),
+        None => Ok(None),
+    }
+}
+
+/// Whether `HKEY_CURRENT_USER\<subkey>` exists. `Ok(false)` only for "not found"; any other
+/// error is `Err`, so a key that cannot be opened is never mistaken for an absent one.
+pub fn hkcu_key_exists(subkey: &str) -> Result<bool> {
+    Ok(open(HKEY_CURRENT_USER, subkey)?.is_some())
+}
+
 /// Reads a `REG_SZ` (or `REG_EXPAND_SZ`, returned unexpanded) under
 /// `HKEY_LOCAL_MACHINE\<subkey>`; same contract as [`read_hklm_dword`]. Owner: WP2.A.
 pub fn read_hklm_string(subkey: &str, value: &str) -> Result<Option<String>> {

@@ -1,6 +1,6 @@
 [package]
 name = "clearvault-ca"
-version = "0.9.2"
+version = "0.9.4"
 edition = "2021"
 publish = false
 
@@ -26,10 +26,16 @@ tracing-appender = "0.2"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
+csv = "1"
+time = { version = "0.3", features = ["local-offset", "parsing"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 testkit = { path = "../crates/testkit" }
+calamine = "0.32"
+sha2 = "0.10"
+tempfile = "3"
+rusqlite.workspace = true
 
 [lints]
 workspace = true

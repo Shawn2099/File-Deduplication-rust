@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-delete-status-for"
+description = "Enables the get_delete_status_for command without any pre-configured scope."
+commands.allow = ["get_delete_status_for"]
+
+[[permission]]
+identifier = "deny-get-delete-status-for"
+description = "Denies the get_delete_status_for command without any pre-configured scope."
+commands.deny = ["get_delete_status_for"]
