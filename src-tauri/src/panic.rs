@@ -3,6 +3,7 @@
 //! error is ignored: the hook must never panic itself.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const KEEP: usize = 20;
@@ -261,6 +262,17 @@ fn write_note(info: &std::panic::PanicHookInfo<'_>) {
     prune(&dir, KEEP);
 }
 
+const FATAL_TEXT: &str = "ClearVault CA stopped unexpectedly and needs to close. Please restart the app. If this keeps happening, restart your computer, or reinstall ClearVault CA (this also repairs the Microsoft Edge WebView2 component it needs), and contact support.";
+
+/// Set once the fatal box has been shown, so nested panics never show it twice.
+static FATAL_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// Only a panic on the main thread shows the fatal box; worker-thread panics (scan thread
+/// etc.) are already handled as crashed scans.
+fn should_show_fatal(thread_name: Option<&str>) -> bool {
+    thread_name == Some("main")
+}
+
 /// Installs the hook, chaining the previous one so stderr output stays.
 pub fn install() {
     let previous = std::panic::take_hook();
@@ -268,6 +280,10 @@ pub fn install() {
         // A panic inside the note writer must not escape the hook.
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| write_note(info)));
         previous(info);
+        let name = std::thread::current().name().map(str::to_owned);
+        if should_show_fatal(name.as_deref()) && !FATAL_SHOWN.swap(true, Ordering::SeqCst) {
+            let _ = std::panic::catch_unwind(|| platform::fatal::show("ClearVault CA", FATAL_TEXT));
+        }
     }));
 }
 
@@ -284,6 +300,13 @@ mod tests {
         assert!(dir.starts_with(&local));
         assert!(!dir.to_string_lossy().contains("Roaming"));
         assert_eq!(logs_dir(), app_dir().map(|d| d.join("logs")));
+    }
+
+    #[test]
+    fn fatal_box_only_for_main_thread() {
+        assert!(should_show_fatal(Some("main")));
+        assert!(!should_show_fatal(Some("scan")));
+        assert!(!should_show_fatal(None));
     }
 
     #[test]
