@@ -206,7 +206,7 @@ Exit: no CSP violations; 200,000 benchmark passes; an injected panic never kills
 | Item | Who | State |
 |---|---|---|
 | LGPL-2.1: accepted by the user for V1 (2026-12-07); compliance statement in the notices points to the public source repo + 3-year written offer. The GitHub repo must stay public (or the offer honoured) | User | Done |
-| Production key pair: client runs `keygen-cli`, we embed the public key, build without `CLEARVAULT_ALLOW_TEST_KEY` | Client | **Blocker** |
+| Production key pair: generated 2026-12-07 with `keygen-cli generate-keys` into `Documents\ClearVault-Keys` on the dev PC (outside the repo); public key in `crates/licensing/keys/production_public_key.hex`; builds no longer use the test key. Owner must back up `private_key.hex` to two offline places | User | Done (backup: user) |
 | Code signing: not for V1 (no budget, user 2026-12-07). Installer is unsigned: SmartScreen shows "Windows protected your PC" (More info → Run anyway); write this in the install guide. Later: Azure Trusted Signing or SignPath Foundation (free for open source) | User | Accepted |
 | Support email and website in About | Client | Needed |
 | Server 2016 by RDP: trial screens, 2 scans then trial used, PDF, 1024×768 layout; 6.E load test | User | To do |

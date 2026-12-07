@@ -47,3 +47,9 @@ ui/dist/
 # Tauri / TS build output
 src-tauri/gen/schemas/
 ui/tsconfig.tsbuildinfo
+
+# Licensing secrets and customer files: never commit (repo is public)
+private_key.hex
+*.cvreq
+*.cvresp
+licence_register.csv
