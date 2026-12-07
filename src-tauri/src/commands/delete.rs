@@ -688,6 +688,7 @@ pub fn execute(inp: &RunInput, record: &mut RecordWriter) -> RunEnd {
     let mut pending_ids: Vec<u64> = Vec::new();
     let mut pending_recs: Vec<DeletionRecord> = Vec::new();
     let mut record_ok = true;
+    let mut written: usize = 0;
     let end = run(
         inp.req,
         inp.mode,
@@ -699,7 +700,15 @@ pub fn execute(inp: &RunInput, record: &mut RecordWriter) -> RunEnd {
         &mut |o: FileOutcome| {
             let hash = inp.hashes.get(&o.group_id).map_or("", String::as_str);
             let mut record_failed = false;
-            if record_ok && record.write(&o, hash, inp.mode).is_err() {
+            written += 1;
+            let write = |record: &mut RecordWriter| {
+                record.write(&o, hash, inp.mode)?;
+                if written.is_multiple_of(STORE_BATCH) {
+                    record.sync()?;
+                }
+                Ok::<(), std::io::Error>(())
+            };
+            if record_ok && write(record).is_err() {
                 // The record is the user's proof: stop after this file.
                 record_ok = false;
                 record_failed = true;
@@ -724,6 +733,9 @@ pub fn execute(inp: &RunInput, record: &mut RecordWriter) -> RunEnd {
         },
     );
     flush(inp.store, inp.run_id, &mut pending_ids, &mut pending_recs);
+    if record_ok {
+        let _ = record.sync();
+    }
     let mut d = inp.slot.lock();
     d.status.running = false;
     d.status.finished = true;

@@ -128,6 +128,13 @@ impl RecordWriter {
         &self.path
     }
 
+    /// Forces the rows written so far onto the disk (`flush` after each row survives a crash
+    /// of the app; this also survives a power cut). Called every batch and at the end.
+    pub fn sync(&mut self) -> io::Result<()> {
+        self.out.flush()?;
+        self.out.get_ref().sync_data()
+    }
+
     /// Writes one row and flushes it.
     pub fn write(&mut self, outcome: &FileOutcome, hash: &str, mode: Mode) -> io::Result<()> {
         let t = local_now();
@@ -287,6 +294,21 @@ mod tests {
             texts(&g, Mode::Recycle).1,
             "Gone, not confirmed in the Recycle Bin"
         );
+    }
+
+    #[test]
+    fn sync_keeps_rows_and_writing_continues() {
+        let d = dir("sync");
+        let mut w = RecordWriter::create(&d, "u", "p").unwrap();
+        w.write(&outcome(r"C:\a", FileResult::Recycled), "h", Mode::Recycle)
+            .unwrap();
+        w.sync().unwrap();
+        w.write(&outcome(r"C:\b", FileResult::Recycled), "h", Mode::Recycle)
+            .unwrap();
+        let (_, rows) = read_rows(w.path());
+        assert_eq!(rows.len(), 3);
+        drop(w);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
