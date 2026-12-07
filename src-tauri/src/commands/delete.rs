@@ -36,7 +36,8 @@ const STORE_BATCH: usize = 100;
 
 const MSG_PROTECTIONS_UNCONFIRMED_DELETE: &str =
     "ClearVault CA could not confirm which folders are protected, so nothing was deleted.";
-const MSG_STALE: &str = "These results have changed. Please reload the page and try again.";
+pub(crate) const MSG_STALE: &str =
+    "These results have changed. Please reload the page and try again.";
 const MSG_NO_BIN_SESSION: &str = "The Recycle Bin is not available, so nothing was deleted.";
 const MSG_NEEDS_CONFIRM: &str = "Please confirm the files to delete permanently.";
 
@@ -247,9 +248,13 @@ fn cached_protections(app: &AppHandle, volumes: &[PathBuf]) -> IpcResult<Arc<Pro
     Ok(set)
 }
 
-fn is_busy(shared: &Shared) -> bool {
+/// Whether a scan or delete runs, and the current scan generation (read together).
+fn busy_and_generation(shared: &Shared) -> (bool, u64) {
     let s = shared.lock();
-    s.status.state == "running" || s.delete_running
+    (
+        s.status.state == "running" || s.delete_running,
+        s.generation,
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -371,6 +376,8 @@ struct Prepared {
     loaded: Loaded,
     protections: ProtectionSet,
     preview: core_engine::delete::Preview,
+    /// The scan generation the snapshot was read under; `claim` refuses if it changed.
+    generation: u64,
 }
 
 /// The shared front half of `preview_delete` and `start_delete`: the setting (read fresh), busy,
@@ -382,7 +389,7 @@ fn prepare(
     confirmed: Option<&[u64]>,
 ) -> IpcResult<Prepared> {
     let settings = load_settings_strict(app)?;
-    let busy = is_busy(&app.state::<Shared>());
+    let (busy, generation) = busy_and_generation(&app.state::<Shared>());
     gate(settings.allow_file_deletion, busy, ids)?;
     if let Some(c) = confirmed {
         check_confirmation(ids, mode, c)?;
@@ -414,6 +421,7 @@ fn prepare(
         loaded,
         protections,
         preview,
+        generation,
     })
 }
 
@@ -477,23 +485,10 @@ fn start_delete_blocking(
     let run_id = new_run_id();
     let shared = app.state::<Shared>();
     let slot = app.state::<DeleteSlot>();
-    let cancel = slot.claim(&shared, &run_id, req.len() as u64)?;
+    let cancel = slot.claim(&shared, prepared.generation, &run_id, req.len() as u64)?;
     let guard = RunGuard { app: app.clone() };
 
-    let (user, pc) = platform::delete::account_names();
-    let writer = match records_dir()
-        .ok_or(())
-        .and_then(|d| RecordWriter::create(&d, &user, &pc).map_err(|_| ()))
-    {
-        Ok(w) => w,
-        Err(()) => {
-            guard.abort();
-            return Err(ErrorCode::RecordUnavailable.into());
-        }
-    };
-
-    crate::events::delete_started(req.len(), mode == DeleteMode::Recycle);
-    let (tx, rx) = std::sync::mpsc::channel::<bool>();
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), IpcError>>();
     let thread_app = app.clone();
     let thread_run_id = run_id.clone();
     let spawned = std::thread::Builder::new()
@@ -508,14 +503,29 @@ fn start_delete_blocking(
                     Err(e) => {
                         tracing::warn!("recycle session unavailable: {e}");
                         guard.abort();
-                        let _ = tx.send(false);
+                        let _ = tx.send(Err(IpcError::internal(MSG_NO_BIN_SESSION)));
                         return;
                     }
                 }
             } else {
                 None
             };
-            let _ = tx.send(true);
+            // The record is created only once the run can really start (no empty record for a
+            // run that never began), and before the first file is touched.
+            let (user, pc) = platform::delete::account_names();
+            let writer = match records_dir()
+                .ok_or(())
+                .and_then(|d| RecordWriter::create(&d, &user, &pc).map_err(|_| ()))
+            {
+                Ok(w) => w,
+                Err(()) => {
+                    guard.abort();
+                    let _ = tx.send(Err(ErrorCode::RecordUnavailable.into()));
+                    return;
+                }
+            };
+            crate::events::delete_started(req.len(), mode == DeleteMode::Recycle);
+            let _ = tx.send(Ok(()));
             let store = thread_app.state::<StoreHandle>();
             let slot = thread_app.state::<DeleteSlot>();
             let fs = RealFs {
@@ -546,8 +556,9 @@ fn start_delete_blocking(
         return Err(IpcError::internal(MSG_INTERNAL));
     }
     match rx.recv() {
-        Ok(true) => Ok(RunStarted { run_id }),
-        _ => Err(IpcError::internal(MSG_NO_BIN_SESSION)),
+        Ok(Ok(())) => Ok(RunStarted { run_id }),
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err(IpcError::internal(MSG_INTERNAL)),
     }
 }
 
@@ -900,25 +911,45 @@ mod tests {
         let slot = DeleteSlot::default();
         shared.lock().status.state = "running".into();
         assert_eq!(
-            slot.claim(&shared, "r", 1).unwrap_err().code,
+            slot.claim(&shared, 0, "r", 1).unwrap_err().code,
             ErrorCode::Busy
         );
         // A running delete blocks a second delete and a scan.
         let shared = Shared::default();
-        slot.claim(&shared, "r", 1).unwrap();
+        slot.claim(&shared, 0, "r", 1).unwrap();
         assert!(shared.lock().delete_running);
         assert_eq!(
-            slot.claim(&shared, "r2", 1).unwrap_err().code,
+            slot.claim(&shared, 0, "r2", 1).unwrap_err().code,
             ErrorCode::Busy
         );
         match crate::commands::scan::claim_scan_slot(&shared) {
             Err(e) => assert_eq!(e.code, ErrorCode::Busy),
             Ok(_) => panic!("a scan started during a delete"),
         }
-        assert!(is_busy(&shared));
+        assert!(busy_and_generation(&shared).0);
         // Once the delete ends, a scan can start.
         shared.lock().delete_running = false;
         assert!(crate::commands::scan::claim_scan_slot(&shared).is_ok());
+    }
+
+    #[test]
+    fn a_scan_between_check_and_start_makes_the_request_stale() {
+        // The request was checked at generation 0; a scan then ran (and finished) and replaced
+        // the snapshot, so the checked groups no longer describe it.
+        let shared = Shared::default();
+        let slot = DeleteSlot::default();
+        let (busy, checked_at) = busy_and_generation(&shared);
+        assert!(!busy);
+        let (generation, _, _) = crate::commands::scan::claim_scan_slot(&shared).unwrap();
+        shared.lock().status.state = "completed".into();
+        let e = slot.claim(&shared, checked_at, "r", 1).unwrap_err();
+        assert_eq!(e.code, ErrorCode::InvalidInput);
+        assert_eq!(e.message, MSG_STALE);
+        assert!(!shared.lock().delete_running);
+        assert!(!slot.lock().status.running);
+        // Checked against the current generation, it starts.
+        slot.claim(&shared, generation, "r", 1).unwrap();
+        assert!(shared.lock().delete_running);
     }
 
     #[test]
@@ -944,7 +975,7 @@ mod tests {
         let mut rec = RecordWriter::create(&dir, "u", "pc").unwrap();
         let shared = Shared::default();
         let slot = DeleteSlot::default();
-        let cancel = slot.claim(&shared, "run1", req.len() as u64).unwrap();
+        let cancel = slot.claim(&shared, 0, "run1", req.len() as u64).unwrap();
         let prot = ProtectionSet::from_entries(vec![]);
         let confirmed = HashSet::new();
         let end = execute(
@@ -1015,7 +1046,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut rec = RecordWriter::create(&dir, "u", "pc").unwrap();
         let (shared, slot) = (Shared::default(), DeleteSlot::default());
-        let cancel = slot.claim(&shared, "r", 2).unwrap();
+        let cancel = slot.claim(&shared, 0, "r", 2).unwrap();
         let prot = ProtectionSet::from_entries(vec![]);
         let confirmed: HashSet<u64> = [a].into_iter().collect();
         execute(
@@ -1110,7 +1141,7 @@ mod tests {
         let loaded = load_groups(&h.lock(), &[victim]).unwrap();
         let mut rec = RecordWriter::create(&dir.join("rec"), "u", "pc").unwrap();
         let (shared, slot) = (Shared::default(), DeleteSlot::default());
-        let cancel = slot.claim(&shared, "r", 1).unwrap();
+        let cancel = slot.claim(&shared, 0, "r", 1).unwrap();
         // Protections of the temp folder's own volume are not needed: the set is empty.
         let prot = ProtectionSet::from_entries(vec![]);
         let confirmed: HashSet<u64> = [victim].into_iter().collect();

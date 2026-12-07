@@ -126,15 +126,24 @@ impl DeleteSlot {
 
     /// Claims the slot for a new run unless a scan or another delete is active. The scan slot's
     /// lock is held while the flag is set, so this and `claim_scan_slot` exclude each other.
+    /// `generation` is the scan generation the request was checked against: if a scan ran and
+    /// replaced the snapshot since, the checked groups are stale and the run does not start.
     pub fn claim(
         &self,
         shared: &Shared,
+        generation: u64,
         run_id: &str,
         total: u64,
     ) -> Result<Arc<AtomicBool>, IpcError> {
         let mut scan = shared.lock();
         if scan.status.state == "running" || scan.delete_running {
             return Err(IpcError::from_code(crate::error::ErrorCode::Busy));
+        }
+        if scan.generation != generation {
+            return Err(IpcError::new(
+                crate::error::ErrorCode::InvalidInput,
+                crate::commands::delete::MSG_STALE,
+            ));
         }
         scan.delete_running = true;
         let cancel = Arc::new(AtomicBool::new(false));
