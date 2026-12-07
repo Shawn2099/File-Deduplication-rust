@@ -224,7 +224,8 @@ fn delete_identity_hard_link_equal_copy_different_attributes_only() {
         (ia.volume_serial, ia.file_id),
         (ic.volume_serial, ic.file_id)
     );
-    assert!(!ia.is_reparse_point && !ia.is_link && !ia.is_read_only);
+    assert!(!ia.is_reparse_point && !ia.is_link && !ia.is_read_only && !ia.is_directory);
+    assert!(identity(&std::env::temp_dir()).unwrap().is_directory);
 
     // Regression check (chunk 0.5): identity works with an attributes-only handle (it never
     // opens the file for reading) and gives a real, non-zero id.

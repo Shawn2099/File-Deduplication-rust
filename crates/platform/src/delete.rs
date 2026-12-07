@@ -291,9 +291,19 @@ pub struct FileIdentity {
     pub volume_serial: u64,
     pub file_id: [u8; 16],
     pub is_reparse_point: bool,
-    /// A symbolic link or mount point (other reparse tags are allowed by the plan).
+    /// A symbolic link, mount point or any other name-surrogate reparse point
+    /// ([`reparse_tag_is_link`]). Other reparse tags are allowed by the plan.
     pub is_link: bool,
+    /// The path is a directory (never deleted).
+    pub is_directory: bool,
     pub is_read_only: bool,
+}
+
+/// Reparse tag bit 29 (`IsReparseTagNameSurrogate`): the point stands for another file system
+/// entity. True for symbolic links (0xA000000C), mount points (0xA0000003) and any other
+/// name-surrogate tag; false for cloud files, deduplication and WOF tags.
+pub fn reparse_tag_is_link(tag: u32) -> bool {
+    tag & 0x2000_0000 != 0
 }
 
 /// Result of a permanent delete.
@@ -326,8 +336,8 @@ mod win {
     use windows::Win32::Storage::FileSystem::{
         CreateFileW, DeleteFileW, FileAttributeTagInfo, FileIdInfo, GetFileInformationByHandleEx,
         GetVolumeNameForVolumeMountPointW, GetVolumePathNameW, FILE_ATTRIBUTE_TAG_INFO,
-        FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE,
-        FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO,
+        FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoUninitialize, IBindCtx, CLSCTX_ALL,
@@ -347,8 +357,7 @@ mod win {
 
     const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
-    const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
+    const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
     const ERROR_FILENAME_EXCED_RANGE: u32 = 206;
     const ERROR_INVALID_PARAMETER: u32 = 87;
 
@@ -422,7 +431,8 @@ mod win {
                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                 None,
                 OPEN_EXISTING,
-                FILE_FLAG_OPEN_REPARSE_POINT,
+                // Backup semantics only lets a directory be opened (to say it is one).
+                FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
                 None,
             )
         };
@@ -462,11 +472,8 @@ mod win {
             volume_serial: id.VolumeSerialNumber,
             file_id: id.FileId.Identifier,
             is_reparse_point,
-            is_link: is_reparse_point
-                && matches!(
-                    tag.ReparseTag,
-                    IO_REPARSE_TAG_SYMLINK | IO_REPARSE_TAG_MOUNT_POINT
-                ),
+            is_link: is_reparse_point && reparse_tag_is_link(tag.ReparseTag),
+            is_directory: tag.FileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0,
             is_read_only: tag.FileAttributes & FILE_ATTRIBUTE_READONLY != 0,
         })
     }
@@ -882,6 +889,17 @@ mod other {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn name_surrogate_tags_are_links() {
+        assert!(reparse_tag_is_link(0xA000_000C)); // symbolic link
+        assert!(reparse_tag_is_link(0xA000_0003)); // mount point / junction
+        assert!(reparse_tag_is_link(0x2000_0000)); // any other name surrogate
+        assert!(!reparse_tag_is_link(0x9000_001A)); // cloud files
+        assert!(!reparse_tag_is_link(0x8000_0017)); // WOF
+        assert!(!reparse_tag_is_link(0x8000_0013)); // deduplication
+        assert!(!reparse_tag_is_link(0));
+    }
 
     #[test]
     fn size_fits_bin_half_cap_rule() {

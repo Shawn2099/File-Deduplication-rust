@@ -174,27 +174,47 @@ fn access_form(path: &Path) -> PathBuf {
 /// True when the file is still a regular file with the size and modified time the engine saw.
 /// Any error (missing, locked, access denied) counts as changed: fail closed.
 fn unchanged(file: &DuplicateFile) -> bool {
-    let Ok(meta) = std::fs::symlink_metadata(access_form(&file.path)) else {
-        return false;
+    matches_snapshot(
+        &file.path,
+        file.size_bytes,
+        file.modified_timestamp,
+        file.modified_nanos,
+    ) == Ok(true)
+}
+
+/// The one "same file as the snapshot" rule, shared by the post-scan check and the delete
+/// re-check. `Ok(true)` only for a regular file (never a directory or a link: it uses
+/// `symlink_metadata`) whose size equals `size` and whose modified time, in whole seconds
+/// since the epoch (truncated), equals `modified_secs`; the sub-second part is compared too
+/// when `nanos` is given. `Err(Missing)` when the path does not exist; every other problem
+/// is `Ok(false)`, so the caller fails closed.
+pub fn matches_snapshot(
+    path: &Path,
+    size: u64,
+    modified_secs: Option<i64>,
+    nanos: Option<u32>,
+) -> Result<bool, crate::delete::Missing> {
+    let meta = match std::fs::symlink_metadata(access_form(path)) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(crate::delete::Missing),
+        Err(_) => return Ok(false),
     };
-    if !meta.is_file() || meta.len() != file.size_bytes {
-        return false;
+    if !meta.is_file() || meta.len() != size {
+        return Ok(false);
     }
     let Some(modified) = meta
         .modified()
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
     else {
-        return false;
+        return Ok(false);
     };
     // Whole seconds as the engine saw them, and the sub-second part when it was recorded:
     // a save within the same second still counts as a change.
     let secs = i64::try_from(modified.as_secs()).ok();
-    secs.is_some()
-        && secs == file.modified_timestamp
-        && file
-            .modified_nanos
-            .is_none_or(|nanos| nanos == modified.subsec_nanos())
+    Ok(secs.is_some()
+        && secs == modified_secs
+        && nanos.is_none_or(|n| n == modified.subsec_nanos()))
 }
 
 /// Re-reads size and modified time of every file in `result` and drops rows that no longer
