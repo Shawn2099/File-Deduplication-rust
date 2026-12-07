@@ -37,6 +37,7 @@
   };
 
   const $ = (id) => document.getElementById(id);
+  const DEL = window.cvDelete || null; // wire/results_delete.js (tick-boxes and delete pop-ups)
   const searchEl = $("search-input");
   const typeEl = $("filter-type");
   const locEl = $("filter-location");
@@ -155,7 +156,11 @@
     cards[2].textContent = cv.formatBytes(s.extra_bytes);
 
     const notes = noteRows(s);
+    const stale = $("results-notes");
+    if (stale && !notes.length) stale.remove();
     if (notes.length) {
+      const old = $("results-notes");
+      if (old) old.remove();
       const p = document.createElement("div");
       p.id = "results-notes";
       p.className = "flex flex-col gap-1";
@@ -182,6 +187,12 @@
     const notes = [];
     // Trial label: the totals above count only the groups kept (the first 50, A–Z).
     if (s.trial_limited) notes.push(noteRow(`<span><strong>Trial version:</strong> showing the first 50 duplicate groups (A–Z). The totals above count only these groups. <a href="activate_lifetime_licence.html" class="text-light-primary underline">Activate a licence</a> to see every duplicate.</span>`));
+    const del = s.deleted_files || 0;
+    if (del > 0) {
+      const when = s.last_deleted_at_utc ? new Date(s.last_deleted_at_utc) : null;
+      const day = when && !isNaN(when) ? ` on ${when.toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "";
+      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault CA${day}. They are listed in the report and the deletion record.`)}</span>`));
+    }
     const skipped = (s.skipped && s.skipped.count) || 0;
     if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
     const changed = s.changed_during_scan || 0;
@@ -250,6 +261,7 @@
     return {
       id: g.id, filename: g.name, ext, icon, iconColor,
       copies: g.copies,
+      sizeBytes: g.size_bytes,
       sizeLabel: `${cv.formatBytes(g.size_bytes)} per copy`,
       expanded: old ? old.expanded : true,
       files: g.files.map((f) => ({ id: f.id, path: String(f.path) })),
@@ -308,7 +320,7 @@
     nextBtn.classList.toggle("opacity-50", nextBtn.disabled);
   }
 
-  function rowHtml(f) {
+  function rowHtml(f, g) {
     const sel = selectedFileId === f.id;
     const gone = missingIds.has(f.id);
     return `
@@ -316,6 +328,7 @@
         class="path-row group pl-12 pr-gutter-lg py-3 flex items-start gap-gutter-sm cursor-pointer select-text transition-colors duration-state-change ${sel ? "bg-light-surface-variant border-l-4 border-l-light-primary" : "hover:bg-light-surface-container-low"}">
         <span class="material-symbols-outlined text-[18px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">folder</span>
         <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1">${esc(f.path).replace(/\\/g, "\\<wbr>")}</span>
+        ${DEL ? DEL.boxHtml(f, g) : ""}
         ${gone ? '<span class="missing-tag shrink-0 px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 font-label text-label-sm whitespace-nowrap">Moved or deleted</span>' : ""}
       </div>`;
   }
@@ -323,7 +336,7 @@
   function groupHtml(g) {
     const rows = g.expanded ? `
       <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface">
-        ${g.files.map(rowHtml).join("")}
+        ${g.files.map((f) => rowHtml(f, g)).join("")}
       </div>` : "";
     return `
       <div>
@@ -352,6 +365,7 @@
     container.innerHTML = DUPLICATE_GROUPS.length
       ? DUPLICATE_GROUPS.map(groupHtml).join("")
       : noMatchCard();
+    if (DEL) DEL.afterRender(DUPLICATE_GROUPS);
   };
 
   // ---- Filters, sort, paging --------------------------------------------------------------
@@ -429,6 +443,7 @@
   };
 
   container.addEventListener("click", (e) => {
+    if (e.target.closest(".cv-del-wrap")) return;
     const row = e.target.closest(".path-row");
     if (!row) return;
     // Highlight in place (re-rendering here would swallow the double-click).
@@ -439,11 +454,12 @@
     selectedFileId = Number(row.dataset.fileId);
   });
   container.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".cv-del-wrap")) return;
     const id = idOf(e.target);
     if (id !== null) revealFile(id);
   });
   container.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" || e.target.closest(".cv-del-wrap")) return;
     const row = e.target.closest(".path-row");
     if (row) revealFile(Number(row.dataset.fileId));
   });
@@ -618,6 +634,36 @@
     let opts = null;
     try { opts = await cv.invoke("get_filter_options", { source }); } catch (_) { /* filters fall back to "All" only */ }
     fillFilters(opts);
+    if (DEL) await DEL.init();
     fetchPage(true);
   })();
+
+  // After a delete run: new totals, filters and the current page. 0 groups shows the existing card.
+  window.cvResultsApi = {
+    async refreshAfterDelete() {
+      reportBtn.disabled = false;
+      reportBtn.classList.remove("opacity-50");
+      let summary = null;
+      try { summary = await cv.invoke("get_result_summary", { source }); } catch (e) { showToast(String(e)); }
+      if (!summary || !summary.groups) {
+        total = 0;
+        if (DEL) DEL.noGroups();
+        showState(summary ? noDuplicatesCard(summary) : noPreviousCard(), isHistory && !!summary);
+        return;
+      }
+      fillSummary(summary);
+      const keep = [typeEl.value, locEl.value, modifiedEl.value, sortEl.value];
+      let opts = null;
+      try { opts = await cv.invoke("get_filter_options", { source }); } catch (_) { /* keep the old lists */ }
+      if (opts) {
+        fillFilters(opts);
+        [typeEl, locEl, modifiedEl, sortEl].forEach((el, i) => {
+          el.value = keep[i];
+          if (el.value !== keep[i]) el.value = i === 3 ? "extra_space_desc" : "all";
+        });
+      }
+      await fetchPage(true);
+    },
+    disableReport,
+  };
 })();
