@@ -14,7 +14,7 @@
 6. Start **ClearVault CA** from the Start menu or the desktop shortcut.
 
 ## Trial
-The trial allows 2 scans. Each trial scan shows up to 50 duplicate groups. To keep using the app, buy a licence and activate it (Licence → Activation Request).
+The trial allows 2 scans. Each trial scan shows up to 50 duplicate groups. To keep using the app, buy a licence and activate it (Menu → Licence Management → Activate Licence: save the request file, email it to support@innoviztatechnologies.com, then import the reply).
 
 ## Updating
 Install the new version over the old one. Settings, saved results and the trial or licence are kept.

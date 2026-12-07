@@ -323,6 +323,7 @@ This register records the decisions added or clarified after the original PRD.
 | Keyboard support | Tab, Enter, Escape where appropriate, and visible focus states |
 | Developer identity | Innovizta Technologies |
 | Customer report identity | Organisation name entered during licence activation |
+| Licence activation (V1) | One page, three steps: your details, save the request file and email it to support@innoviztatechnologies.com, import the reply (file or pasted text). The page remembers a saved request across restarts. Replaces the PRD 4.4 two-stage screen, Copy Code and the online-activation dialogs |
 
 ---
 

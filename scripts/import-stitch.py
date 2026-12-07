@@ -26,10 +26,15 @@ LINKS = {
     "SettingsReportPreferences": "settings_report_preferences",
     "LicenceActive": "licence_management",
     "LicenceActivate": "activate_lifetime_licence",
-    "OfflineActivation": "offline_activation",
+    "OfflineActivation": "activate_lifetime_licence",
     "AboutClearVault": "about_clearvault",
     "TrialWelcome": "trial_welcome",
 }
+
+# Pages removed by Beta 3 C2 (one-page activation); do not recreate them on a re-run.
+SKIP = {"offline_activation", "dialog_activation_request_ready", "dialog_activation_successful",
+        "dialog_invalid_activation_response", "dialog_invalid_licence_key",
+        "dialog_licence_already_activated", "dialog_no_internet_connection"}
 
 WINDOW_DROP = {
     "max-w-[1160px]", "h-[860px]", "max-h-[calc(1024px-3rem)]", "min-h-[680px]",
@@ -74,7 +79,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for page in sorted(SRC.iterdir()):
         src = page / "code.html"
-        if not src.exists():
+        if page.name in SKIP or not src.exists():
             continue
         dest = OUT / f"{page.name}.html"
         if dest.exists() and not FORCE:
