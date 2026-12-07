@@ -30,3 +30,6 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 testkit = { path = "../crates/testkit" }
+
+[lints]
+workspace = true

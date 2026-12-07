@@ -10,3 +10,6 @@ description = "Test fixtures for ClearVault CA: temp-dir file trees with a SHA-2
 [dependencies]
 sha2 = "0.10"
 tempfile = "3"
+
+[lints]
+workspace = true

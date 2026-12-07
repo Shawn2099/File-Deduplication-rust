@@ -4,6 +4,7 @@
 //! manifest (content hash, size and modified time of every file it wrote). After a scan,
 //! [`Fixture::verify_unchanged`] proves the scan changed nothing. Fixtures never touch the
 //! developer's real files and delete themselves when dropped.
+#![allow(clippy::unwrap_used, clippy::expect_used)] // test/dev code only
 
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
