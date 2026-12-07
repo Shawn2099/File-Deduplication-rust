@@ -38,7 +38,7 @@ fn main() {
             "start_delete",
             "delete_status",
             "cancel_delete",
-            "open_deletion_records",
+            "sync_deletion_log",
         ]));
     if let Err(e) = tauri_build::try_build(attrs) {
         panic!("tauri build failed: {e:#}");

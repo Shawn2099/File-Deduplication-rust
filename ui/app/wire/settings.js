@@ -161,9 +161,9 @@
 
   window.saveSettings = () => persist("Settings saved");
 
-  // The records folder is created and opened by the backend command added with the deletion record.
+  // The reports folder is created and opened by the backend command open_reports_folder.
   window.openDeletionRecords = () => {
-    cv.invoke("open_deletion_records").catch(() => showToast("Could not open the deletion records folder."));
+    cv.invoke("open_reports_folder", { scan: false }).catch(() => showToast("Could not open the reports folder."));
   };
 
   const originalRestore = window.confirmRestoreDefaults;

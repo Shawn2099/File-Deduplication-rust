@@ -50,6 +50,6 @@
     "allow-start-delete",
     "allow-delete-status",
     "allow-cancel-delete",
-    "allow-open-deletion-records"
+    "allow-sync-deletion-log"
   ]
 }

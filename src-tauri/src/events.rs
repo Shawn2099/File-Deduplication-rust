@@ -273,13 +273,18 @@ pub fn delete_started(files: usize, recycle: bool) {
 
 pub fn format_delete_finished(s: &crate::state::DeleteStatus) -> String {
     format!(
-        "delete_finished recycled={} permanent={} skipped={} stopped={} halted={}",
-        s.recycled, s.deleted, s.skipped, s.stopped, s.halted
+        "delete_finished recycled={} permanent={} skipped={} stopped={} halted={} log_pending={}",
+        s.recycled, s.deleted, s.skipped, s.stopped, s.halted, s.log_pending
     )
 }
 
 pub fn delete_finished(s: &crate::state::DeleteStatus) {
     tracing::info!("{}", format_delete_finished(s));
+}
+
+/// "Start scan without saving": counts only, never a path.
+pub fn deletion_log_discarded(rows: u64) {
+    tracing::info!("deletion_log_discarded rows={rows}");
 }
 
 pub fn exit_while_scanning() {
@@ -417,7 +422,7 @@ mod tests {
         };
         assert_eq!(
             format_delete_finished(&s),
-            "delete_finished recycled=2 permanent=1 skipped=4 stopped=true halted=false"
+            "delete_finished recycled=2 permanent=1 skipped=4 stopped=true halted=false log_pending=false"
         );
     }
 

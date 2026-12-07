@@ -3,7 +3,7 @@
 //! The UI is the Stitch HTML in ui/app/; pages call commands with `window.__TAURI__.core.invoke`.
 
 pub mod commands;
-pub mod deletion_record;
+pub mod deletion_log;
 pub mod error;
 pub mod events;
 pub mod logging;
@@ -98,7 +98,7 @@ pub fn run_with_services(services: AppServices) {
             commands::delete::start_delete,
             commands::delete::delete_status,
             commands::delete::cancel_delete,
-            commands::delete::open_deletion_records,
+            commands::report::sync_deletion_log,
         ])
         .build(tauri::generate_context!());
     let app = match app {
@@ -117,6 +117,14 @@ pub fn run_with_services(services: AppServices) {
         if let tauri::RunEvent::Exit = event {
             state::shutdown_scan(app, state::SHUTDOWN_GRACE);
             state::shutdown_delete(app, state::SHUTDOWN_GRACE);
+            // Best effort: bring Deletion log.csv up to date. Never waits for a writer (a
+            // long workbook write must not hang the exit) and ignores every error.
+            let lock = tauri::Manager::state::<reports::ReportLock>(app);
+            let guard = lock.try_lock();
+            if let Some(guard) = guard {
+                let _ =
+                    reports::with_app_ctx(app, |ctx| deletion_log::sync_deletion_log(ctx, &guard));
+            }
         }
     });
 }

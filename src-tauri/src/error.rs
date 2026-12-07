@@ -33,6 +33,7 @@ pub enum ErrorCode {
     RecordUnavailable,
     TooManyFiles,
     ReportsFolderUnavailable,
+    DeletionLogUnsaved,
 }
 
 pub const MSG_INTERNAL: &str = "Something went wrong. Please try again.";
@@ -71,6 +72,8 @@ pub const MSG_RECORD_UNAVAILABLE: &str =
 pub const MSG_TOO_MANY_FILES: &str = "At most 100,000 files per delete. Untick some files.";
 pub const MSG_REPORTS_FOLDER_UNAVAILABLE: &str =
     "The reports folder could not be used. Choose another folder and try again.";
+pub const MSG_DELETION_LOG_UNSAVED: &str =
+    "The deletion log for your previous scan could not be saved. Choose another folder to save it, or start the new scan without saving it.";
 pub const MSG_INVALID_ORGANISATION: &str =
     "Please enter your organisation name (up to 120 characters, without the | character).";
 pub const MSG_LICENCE_NOT_SAVED: &str =
@@ -120,6 +123,7 @@ impl ErrorCode {
             Self::RecordUnavailable => MSG_RECORD_UNAVAILABLE,
             Self::TooManyFiles => MSG_TOO_MANY_FILES,
             Self::ReportsFolderUnavailable => MSG_REPORTS_FOLDER_UNAVAILABLE,
+            Self::DeletionLogUnsaved => MSG_DELETION_LOG_UNSAVED,
         }
     }
 }
@@ -174,7 +178,7 @@ impl std::error::Error for IpcError {}
 mod tests {
     use super::*;
 
-    const ALL: [(ErrorCode, &str); 24] = [
+    const ALL: [(ErrorCode, &str); 25] = [
         (ErrorCode::Internal, "internal"),
         (ErrorCode::NotImplemented, "not_implemented"),
         (ErrorCode::InvalidInput, "invalid_input"),
@@ -205,6 +209,7 @@ mod tests {
             ErrorCode::ReportsFolderUnavailable,
             "reports_folder_unavailable",
         ),
+        (ErrorCode::DeletionLogUnsaved, "deletion_log_unsaved"),
     ];
 
     #[test]

@@ -6,8 +6,9 @@
 //! Recycle Bin). The store lock is held only while a batch of finished files is removed from
 //! the snapshot, never across a file operation.
 
-use crate::deletion_record::{records_dir, RecordWriter};
+use crate::deletion_log::RunLog;
 use crate::error::{ErrorCode, IpcError, IpcResult, MSG_INTERNAL, MSG_PROTECTIONS_UNCONFIRMED};
+use crate::reports::{self, Ctx, ReportLock};
 use crate::state::{
     data_dir, load_settings_strict, DeleteSlot, DeleteState, DeleteStatus, OutcomeView,
     ProtectionCache, Shared,
@@ -511,44 +512,40 @@ fn start_delete_blocking(
             } else {
                 None
             };
-            // The record is created only once the run can really start (no empty record for a
-            // run that never began), and before the first file is touched.
+            // Nothing about the scan folder or the CSV can refuse or stop a delete: the log is
+            // prepared on this thread, after the caller has been told the run started.
             let (user, pc) = platform::delete::account_names();
-            let writer = match records_dir()
-                .ok_or(())
-                .and_then(|d| RecordWriter::create(&d, &user, &pc).map_err(|_| ()))
-            {
-                Ok(w) => w,
-                Err(()) => {
-                    guard.abort();
-                    let _ = tx.send(Err(ErrorCode::RecordUnavailable.into()));
-                    return;
-                }
-            };
             crate::events::delete_started(req.len(), mode == DeleteMode::Recycle);
             let _ = tx.send(Ok(()));
             let store = thread_app.state::<StoreHandle>();
             let slot = thread_app.state::<DeleteSlot>();
+            let lock = thread_app.state::<ReportLock>();
             let fs = RealFs {
                 session: session.as_ref(),
             };
-            let mut writer = writer;
-            execute(
-                &RunInput {
-                    run_id: &thread_run_id,
-                    req: &req,
-                    mode: mode.into(),
-                    confirmed: &confirmed,
-                    groups: &prepared.loaded.groups,
-                    hashes: &prepared.loaded.hashes,
-                    protections: &prepared.protections,
-                    fs: &fs,
-                    store: &store,
-                    slot: &slot,
-                    cancel: &cancel,
-                },
-                &mut writer,
-            );
+            reports::with_app_ctx(&thread_app, |ctx| {
+                let log = RunLog::start(ctx, &lock);
+                execute(
+                    &RunInput {
+                        run_id: &thread_run_id,
+                        req: &req,
+                        mode: mode.into(),
+                        confirmed: &confirmed,
+                        groups: &prepared.loaded.groups,
+                        hashes: &prepared.loaded.hashes,
+                        protections: &prepared.protections,
+                        fs: &fs,
+                        store: &store,
+                        slot: &slot,
+                        cancel: &cancel,
+                        ctx,
+                        lock: &lock,
+                        user: &user,
+                        pc: &pc,
+                    },
+                    log,
+                )
+            });
             drop(guard);
         });
     if spawned.is_err() {
@@ -608,6 +605,12 @@ pub struct RunInput<'a> {
     pub store: &'a StoreHandle,
     pub slot: &'a DeleteSlot,
     pub cancel: &'a AtomicBool,
+    /// The report folder and the store, for the deletion log.
+    pub ctx: &'a Ctx<'a>,
+    pub lock: &'a ReportLock,
+    /// Windows user and PC name, written to every log row.
+    pub user: &'a str,
+    pub pc: &'a str,
 }
 
 fn utc_now() -> String {
@@ -623,17 +626,36 @@ fn utc_now() -> String {
     )
 }
 
-/// The snapshot row and record for a file that is really gone, `None` for a skipped one.
-fn store_record(o: &FileOutcome, hash: &str) -> Option<DeletionRecord> {
-    let (method, result) = match o.result {
-        FileResult::Recycled => ("recycle", "recycled"),
-        FileResult::DeletedPermanently => ("permanent", "deleted"),
-        FileResult::DeletedPermanentlyByWindows => ("recycle", "deleted_permanently_by_windows"),
-        FileResult::GoneUnconfirmed => ("recycle", "deleted_unconfirmed"),
-        FileResult::Skipped(_) => return None,
+/// The deletion log row for one outcome, skipped and failed files included. The database
+/// holds exactly what the CSV shows (`deletion_log::row_cells`).
+fn to_record(
+    o: &FileOutcome,
+    hash: &str,
+    mode: Mode,
+    run_id: &str,
+    user: &str,
+    pc: &str,
+) -> DeletionRecord {
+    let attempted = if mode == Mode::Recycle {
+        "recycle"
+    } else {
+        "permanent"
     };
-    Some(DeletionRecord {
+    let (method, result, reason) = match &o.result {
+        FileResult::Recycled => ("recycle", "recycled", None),
+        FileResult::DeletedPermanently => ("permanent", "deleted", None),
+        FileResult::DeletedPermanentlyByWindows => {
+            ("recycle", "deleted_permanently_by_windows", None)
+        }
+        FileResult::GoneUnconfirmed => ("recycle", "deleted_unconfirmed", None),
+        FileResult::Skipped(Reason::NotAttempted) => {
+            (attempted, "not_attempted", Some(Reason::NotAttempted))
+        }
+        FileResult::Skipped(r) => (attempted, "skipped", Some(*r)),
+    };
+    DeletionRecord {
         at_utc: utc_now(),
+        at_local: reports::local_stamp(),
         path: o.path.to_string_lossy().into_owned(),
         size_bytes: o.size,
         hash: hash.to_owned(),
@@ -644,8 +666,15 @@ fn store_record(o: &FileOutcome, hash: &str) -> Option<DeletionRecord> {
             .unwrap_or_default(),
         method: method.into(),
         result: result.into(),
-        ..Default::default()
-    })
+        run_id: run_id.to_owned(),
+        reason: reason.map(|r| r.code().to_owned()).unwrap_or_default(),
+        os_code: o
+            .os_code
+            .map(|c| format!("0x{:08X}", c as u32))
+            .unwrap_or_default(),
+        windows_user: user.to_owned(),
+        pc_name: pc.to_owned(),
+    }
 }
 
 fn view(o: &FileOutcome) -> OutcomeView {
@@ -668,29 +697,28 @@ fn view(o: &FileOutcome) -> OutcomeView {
     }
 }
 
-/// Takes a batch of finished files out of the snapshot. A failed batch stays pending and is
-/// tried again with the next one; the deletion record holds the truth either way.
-fn flush(store: &StoreHandle, run_id: &str, ids: &mut Vec<u64>, recs: &mut Vec<DeletionRecord>) {
+/// Takes a batch of finished files out of the live results. Their log rows are already in the
+/// database; a failed batch stays pending and is tried again with the next one.
+fn flush(store: &StoreHandle, ids: &mut Vec<u64>) {
     if ids.is_empty() {
         return;
     }
-    let done = store.lock().remove_files(run_id, ids, recs);
+    let done = store.lock().remove_rows(ids);
     match done {
-        Ok(()) => {
-            ids.clear();
-            recs.clear();
-        }
+        Ok(()) => ids.clear(),
         Err(e) => tracing::warn!("delete store update failed: {e}"),
     }
 }
 
-/// Runs the delete and keeps the slot, the record and the snapshot up to date. Returns how it
+/// Runs the delete and keeps the slot, the log and the snapshot up to date. Returns how it
 /// ended. Everything touching a file goes through `inp.fs`.
-pub fn execute(inp: &RunInput, record: &mut RecordWriter) -> RunEnd {
+///
+/// For every outcome the database row comes first (a database failure stops the run after
+/// that file), then the CSV row (a CSV failure only marks the CSV pending and never stops
+/// the run). The live results are updated every `STORE_BATCH` files and at the end.
+pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
     let mut pending_ids: Vec<u64> = Vec::new();
-    let mut pending_recs: Vec<DeletionRecord> = Vec::new();
-    let mut record_ok = true;
-    let mut written: usize = 0;
+    let mut handled: usize = 0;
     let end = run(
         inp.req,
         inp.mode,
@@ -701,27 +729,25 @@ pub fn execute(inp: &RunInput, record: &mut RecordWriter) -> RunEnd {
         inp.cancel,
         &mut |o: FileOutcome| {
             let hash = inp.hashes.get(&o.group_id).map_or("", String::as_str);
+            let rec = to_record(&o, hash, inp.mode, inp.run_id, inp.user, inp.pc);
+            handled += 1;
             let mut record_failed = false;
-            written += 1;
-            let write = |record: &mut RecordWriter| {
-                record.write(&o, hash, inp.mode)?;
-                if written.is_multiple_of(STORE_BATCH) {
-                    record.sync()?;
+            let appended = inp.store.lock().append_deletion(&rec);
+            match appended {
+                Ok(id) => log.write(id, &rec),
+                Err(e) => {
+                    // The database is the user's proof: stop after this file.
+                    tracing::warn!("deletion log row not saved: {e}");
+                    record_failed = true;
+                    inp.cancel.store(true, Ordering::Relaxed);
                 }
-                Ok::<(), std::io::Error>(())
-            };
-            if record_ok && write(record).is_err() {
-                // The record is the user's proof: stop after this file.
-                record_ok = false;
-                record_failed = true;
-                inp.cancel.store(true, Ordering::Relaxed);
             }
-            if let Some(r) = store_record(&o, hash) {
+            if rec.is_gone() {
                 pending_ids.push(o.id);
-                pending_recs.push(r);
-                if pending_ids.len() >= STORE_BATCH {
-                    flush(inp.store, inp.run_id, &mut pending_ids, &mut pending_recs);
-                }
+            }
+            if pending_ids.len() >= STORE_BATCH || handled.is_multiple_of(STORE_BATCH) {
+                flush(inp.store, &mut pending_ids);
+                log.checkpoint(inp.store);
             }
             let mut d = inp.slot.lock();
             d.status.done += 1;
@@ -734,22 +760,33 @@ pub fn execute(inp: &RunInput, record: &mut RecordWriter) -> RunEnd {
             d.outcomes.push(view(&o));
         },
     );
-    flush(inp.store, inp.run_id, &mut pending_ids, &mut pending_recs);
-    if record_ok {
-        let _ = record.sync();
-    }
+    flush(inp.store, &mut pending_ids);
+    log.checkpoint(inp.store);
+    let log_pending = log.is_pending();
+    let log_message = log.finish(inp.ctx, inp.lock);
+    let scan_folder = inp
+        .store
+        .lock()
+        .scan_facts()
+        .ok()
+        .flatten()
+        .and_then(|f| f.report_dir)
+        .map(|p| p.to_string_lossy().into_owned());
     let mut d = inp.slot.lock();
     d.status.running = false;
     d.status.finished = true;
     d.status.halted = end == RunEnd::HaltedUnexpectedPermanent;
     d.status.stopped = end == RunEnd::Stopped;
+    d.status.log_pending = log_pending;
+    d.status.log_message = log_message;
+    d.status.scan_folder = scan_folder;
     d.status.outcomes = Some(std::mem::take(&mut d.outcomes));
     crate::events::delete_finished(&d.status);
     end
 }
 
 // ---------------------------------------------------------------------------
-// delete_status / cancel_delete / open_deletion_records
+// delete_status / cancel_delete
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
@@ -762,14 +799,6 @@ pub fn cancel_delete(slot: State<'_, DeleteSlot>) {
     if let Some(flag) = &slot.lock().cancel {
         flag.store(true, Ordering::Relaxed);
     }
-}
-
-#[tauri::command(async)]
-pub fn open_deletion_records() -> IpcResult<()> {
-    let fail = || IpcError::internal("Could not open the deletion records folder.");
-    let dir = records_dir().ok_or_else(fail)?;
-    std::fs::create_dir_all(&dir).map_err(|_| fail())?;
-    platform::shell::open(&dir).map_err(|_| fail())
 }
 
 #[cfg(test)]
@@ -966,65 +995,239 @@ mod tests {
         assert!(shared.lock().delete_running);
     }
 
-    #[test]
-    fn run_updates_store_record_and_status_and_halts_cleanly() {
-        let h = store_with(vec![
+    // ---- run-level tests: database first, CSV second --------------------------------
+
+    use crate::state::DeleteStatus;
+    use reporting::folder::{Fs as FolderFs, WriteProblem};
+
+    /// A folder file system where nothing exists.
+    struct FakeFolderFs;
+
+    impl FolderFs for FakeFolderFs {
+        fn is_dir(&self, _: &Path) -> bool {
+            false
+        }
+        fn check_writable(&self, _: &Path) -> Result<(), WriteProblem> {
+            Err(WriteProblem::Missing)
+        }
+    }
+
+    /// Counts the calls that touch a file.
+    struct Counting {
+        touched: std::sync::atomic::AtomicUsize,
+    }
+
+    impl DeleteFs for Counting {
+        fn same_size_and_mtime(&self, p: &Path, s: u64, m: i64) -> Result<bool, Missing> {
+            Fake.same_size_and_mtime(p, s, m)
+        }
+        fn identity(&self, p: &Path) -> Option<FileIdentity> {
+            Fake.identity(p)
+        }
+        fn bin_check(&self, p: &Path, s: u64) -> BinCheck {
+            Fake.bin_check(p, s)
+        }
+        fn recycle(&self, p: &Path) -> RecycleOutcome {
+            self.touched.fetch_add(1, Ordering::SeqCst);
+            Fake.recycle(p)
+        }
+        fn delete_permanently(&self, p: &Path) -> PermanentOutcome {
+            self.touched.fetch_add(1, Ordering::SeqCst);
+            Fake.delete_permanently(p)
+        }
+    }
+
+    struct Env {
+        tmp: tempfile::TempDir,
+        parent: PathBuf,
+        lock: ReportLock,
+    }
+
+    impl Env {
+        fn new() -> Self {
+            let tmp = tempfile::tempdir().unwrap();
+            let parent = tmp.path().join("ClearVault Reports");
+            Self {
+                tmp,
+                parent,
+                lock: ReportLock::default(),
+            }
+        }
+
+        fn ctx<'a>(&'a self, h: &'a StoreHandle, fs: &'a dyn FolderFs) -> Ctx<'a> {
+            Ctx {
+                store: h,
+                fs,
+                parent: &self.parent,
+                org_label: "TRIAL VERSION",
+            }
+        }
+    }
+
+    fn id_of(h: &StoreHandle, name: &str) -> u64 {
+        all_ids(h).iter().find(|f| f.2.ends_with(name)).unwrap().0
+    }
+
+    /// One delete run through the real `RunLog` and `execute`; returns how it ended and the
+    /// final status.
+    #[allow(clippy::too_many_arguments)]
+    fn run_it(
+        h: &StoreHandle,
+        env: &Env,
+        folder_fs: &dyn FolderFs,
+        dfs: &dyn DeleteFs,
+        req: &[u64],
+        mode: Mode,
+        confirmed: &[u64],
+        prot: &ProtectionSet,
+        run_id: &str,
+    ) -> (RunEnd, DeleteStatus) {
+        let loaded = load_groups(&h.lock(), req).unwrap();
+        let (shared, slot) = (Shared::default(), DeleteSlot::default());
+        let cancel = slot.claim(&shared, 0, run_id, req.len() as u64).unwrap();
+        let confirmed: HashSet<u64> = confirmed.iter().copied().collect();
+        let ctx = env.ctx(h, folder_fs);
+        let log = RunLog::start(&ctx, &env.lock);
+        let end = execute(
+            &RunInput {
+                run_id,
+                req,
+                mode,
+                confirmed: &confirmed,
+                groups: &loaded.groups,
+                hashes: &loaded.hashes,
+                protections: prot,
+                fs: dfs,
+                store: h,
+                slot: &slot,
+                cancel: &cancel,
+                ctx: &ctx,
+                lock: &env.lock,
+                user: "me",
+                pc: "pc",
+            },
+            log,
+        );
+        let status = slot.lock().status.clone();
+        (end, status)
+    }
+
+    fn real() -> reporting::folder::RealFs {
+        reporting::folder::RealFs
+    }
+
+    fn no_protections() -> ProtectionSet {
+        ProtectionSet::from_entries(vec![])
+    }
+
+    fn csv_path(h: &StoreHandle) -> PathBuf {
+        h.lock().scan_facts().unwrap().unwrap().log_path.unwrap()
+    }
+
+    fn csv_rows(path: &Path) -> Vec<Vec<String>> {
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(&bytes[..3], &[0xEF, 0xBB, 0xBF]);
+        csv::ReaderBuilder::new()
+            .has_headers(false)
+            .from_reader(&bytes[3..])
+            .records()
+            .map(|r| r.unwrap().iter().map(str::to_owned).collect())
+            .collect()
+    }
+
+    fn four_groups() -> StoreHandle {
+        store_with(vec![
             group(
                 "h1",
                 &[r"C:\d\a.txt", r"C:\d\b.txt", r"C:\d\c.txt", r"C:\d\d.txt"],
             ),
             group("h2", &[r"C:\e\x.txt", r"C:\e\y.txt"]),
             group("h3", &[r"C:\f\z.txt", r"C:\f\w.txt"]),
-        ]);
+        ])
+    }
+
+    /// Removes a folder whose workbook is read-only.
+    #[allow(clippy::permissions_set_readonly_false)] // Windows-only test cleanup
+    fn remove_all(dir: &Path) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let mut p = e.metadata().unwrap().permissions();
+            p.set_readonly(false);
+            let _ = std::fs::set_permissions(e.path(), p);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn listing(dir: &Path) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(p) = stack.pop() {
+            for e in std::fs::read_dir(&p).unwrap().flatten() {
+                out.push(format!(
+                    "{}:{}",
+                    e.path().display(),
+                    e.metadata().unwrap().len()
+                ));
+                if e.path().is_dir() {
+                    stack.push(e.path());
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    fn scan_for_discard() -> ScanResult {
+        let g = group("h9", &[r"C:\n\a.txt", r"C:\n\b.txt"]);
+        let t = domain::group_totals(std::slice::from_ref(&g));
+        ScanResult {
+            scan_id: "s2".into(),
+            completed_at_utc: "2026-12-08T12:00:00Z".into(),
+            scanned_roots: vec![PathBuf::from(r"C:\")],
+            total_files_scanned: 2,
+            total_groups: t.total_groups,
+            extra_copies: t.extra_copies,
+            extra_copies_bytes: t.extra_copies_bytes,
+            trial_limited: false,
+            groups: vec![g],
+        }
+    }
+
+    #[test]
+    fn run_updates_store_log_and_status_and_halts_cleanly() {
+        let h = four_groups();
+        let env = Env::new();
         let before = h.lock().summary().unwrap().unwrap();
-        let files = all_ids(&h);
-        let id = |name: &str| files.iter().find(|f| f.2.ends_with(name)).unwrap().0;
-        // Group order is by group id; within a group by path.
-        let req = [id("a.txt"), id("b.txt"), id("x.txt"), id("w.txt")];
+        let req = [
+            id_of(&h, "a.txt"),
+            id_of(&h, "b.txt"),
+            id_of(&h, "x.txt"),
+            id_of(&h, "w.txt"),
+        ];
         let loaded = load_groups(&h.lock(), &req).unwrap();
         check_groups(&req, &loaded.groups).unwrap();
-
-        let dir = std::env::temp_dir().join(format!("clearvault-run-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut rec = RecordWriter::create(&dir, "u", "pc").unwrap();
-        let shared = Shared::default();
-        let slot = DeleteSlot::default();
-        let cancel = slot.claim(&shared, 0, "run1", req.len() as u64).unwrap();
-        let prot = ProtectionSet::from_entries(vec![]);
-        let confirmed = HashSet::new();
-        let end = execute(
-            &RunInput {
-                run_id: "run1",
-                req: &req,
-                mode: Mode::Recycle,
-                confirmed: &confirmed,
-                groups: &loaded.groups,
-                hashes: &loaded.hashes,
-                protections: &prot,
-                fs: &Fake,
-                store: &h,
-                slot: &slot,
-                cancel: &cancel,
-            },
-            &mut rec,
+        let (end, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &req,
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
         );
         assert_eq!(end, RunEnd::HaltedUnexpectedPermanent);
-
-        let s = slot.lock().status.clone();
         assert!(s.finished && !s.running && s.halted && !s.stopped);
         assert_eq!((s.done, s.recycled, s.deleted, s.skipped), (4, 2, 1, 1));
-        let outcomes = s.outcomes.unwrap();
+        assert!(!s.log_pending && s.log_message.is_none());
+        let outcomes = s.outcomes.clone().unwrap();
         assert_eq!(outcomes.len(), 4);
         assert_eq!(outcomes[3].reason.as_deref(), Some("not_attempted"));
         assert!(outcomes[3].try_again);
 
-        // a, b (recycled) and x (deleted by Windows) left the snapshot and were recorded; the
-        // file that was never attempted (w) stayed. Group 2 had two copies, so it is gone.
+        // a, b (recycled) and x (deleted by Windows) left the snapshot; w, never attempted,
+        // stayed. Group 2 had two copies, so it is gone.
         let del = h.lock().deletions().unwrap();
-        assert_eq!(del.len(), 3);
-        assert!(del
-            .iter()
-            .all(|d| d.hash.starts_with('h') || d.hash.is_empty()));
         assert_eq!(
             del.iter().map(|d| d.result.as_str()).collect::<Vec<_>>(),
             ["recycled", "recycled", "deleted_permanently_by_windows"]
@@ -1033,17 +1236,449 @@ mod tests {
         assert_eq!(after.groups, before.groups - 1);
         assert_eq!(after.deleted_files, 3);
         let left = all_ids(&h);
-        assert!(left.iter().any(|f| f.0 == id("w.txt")));
+        assert!(left.iter().any(|f| f.2.ends_with("w.txt")));
         assert!(!left
             .iter()
-            .any(|f| f.0 == id("a.txt") || f.0 == id("x.txt")));
+            .any(|f| f.2.ends_with("a.txt") || f.2.ends_with("x.txt")));
 
-        // One CSV row per requested file, skips included.
-        let text = std::fs::read_to_string(rec.path()).unwrap();
-        assert_eq!(text.trim_start_matches('\u{feff}').lines().count(), 5);
+        // The database holds one row per requested file, skips included, and so does the CSV.
+        let counts = h.lock().deletion_counts().unwrap();
+        assert_eq!(
+            (counts.recycled, counts.by_windows, counts.not_attempted),
+            (2, 1, 1)
+        );
+        assert_eq!(counts.rows, 4);
+        let path = csv_path(&h);
+        assert_eq!(csv_rows(&path).len(), 5);
+        let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("Deleted permanently by Windows"));
         assert!(text.contains("Stopped before this file"));
-        let _ = std::fs::remove_dir_all(&dir);
+        let facts = h.lock().scan_facts().unwrap().unwrap();
+        assert_eq!(facts.log_bytes, std::fs::metadata(&path).unwrap().len());
+        assert_eq!(
+            s.scan_folder.as_deref(),
+            facts.report_dir.as_deref().and_then(Path::to_str)
+        );
+    }
+
+    #[test]
+    fn three_outcomes_three_rows_and_a_second_run_appends() {
+        let h = four_groups();
+        let env = Env::new();
+        let (a, z, b) = (id_of(&h, "a.txt"), id_of(&h, "z.txt"), id_of(&h, "b.txt"));
+        // z sits in a protected folder, so it is skipped.
+        let prot = ProtectionSet::from_entries(vec![(
+            PathBuf::from(r"C:\f"),
+            core_engine::protections::ProtectionReason::Protected,
+        )]);
+        let (_, s1) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a, z],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run1",
+        );
+        assert_eq!((s1.recycled, s1.skipped), (1, 1));
+        let path = csv_path(&h);
+        let first = std::fs::read(&path).unwrap();
+        let created = std::fs::metadata(&path).unwrap().created().ok();
+
+        let (_, s2) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[b],
+            Mode::Permanent,
+            &[b],
+            &prot,
+            "run2",
+        );
+        assert_eq!(s2.deleted, 1);
+        let counts = h.lock().deletion_counts().unwrap();
+        assert_eq!(
+            (counts.recycled, counts.permanent, counts.skipped),
+            (1, 1, 1)
+        );
+        let rows = csv_rows(&path);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[1][11], "run1");
+        assert_eq!(rows[3][11], "run2");
+        assert_eq!(rows[3][4], "Permanent");
+        assert_eq!(rows[2][5], "Skipped");
+        // Appended, not rewritten: the first bytes and the creation time are unchanged.
+        let all = std::fs::read(&path).unwrap();
+        assert!(all.starts_with(&first));
+        assert_eq!(std::fs::metadata(&path).unwrap().created().ok(), created);
+        let facts = h.lock().scan_facts().unwrap().unwrap();
+        assert_eq!(facts.log_bytes, all.len() as u64);
+        assert_eq!(facts.log_last_id, 3);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_csv_open_in_excel_never_stops_a_run_and_is_caught_up_afterwards() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let h = four_groups();
+        let env = Env::new();
+        let prot = no_protections();
+        let (a, b, c) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"), id_of(&h, "c.txt"));
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run1",
+        );
+        let path = csv_path(&h);
+        let excel = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .unwrap();
+        let (end, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[b, c],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run2",
+        );
+        // The run completed and every row is in the database.
+        assert_eq!(end, RunEnd::Finished);
+        assert_eq!((s.done, s.recycled), (2, 2));
+        assert!(!s.record_failed);
+        assert!(s.log_pending);
+        assert_eq!(
+            s.log_message.as_deref(),
+            Some(crate::deletion_log::MSG_LOCKED)
+        );
+        assert_eq!(h.lock().deletion_counts().unwrap().rows, 3);
+        assert_eq!(csv_rows(&path).len(), 2);
+
+        // Once Excel lets go, the CSV is caught up and equals the database.
+        drop(excel);
+        let rfs = real();
+        let ctx = env.ctx(&h, &rfs);
+        let g = env.lock.lock();
+        assert_eq!(
+            crate::deletion_log::sync_deletion_log(&ctx, &g),
+            crate::deletion_log::LogStatus::Synced { recreated: false }
+        );
+        assert_eq!(csv_rows(&path).len(), 4);
+        let rebuilt = env.tmp.path().join("rebuilt.csv");
+        crate::deletion_log::rebuild(&rebuilt, &h).unwrap();
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            std::fs::read(&rebuilt).unwrap()
+        );
+    }
+
+    #[test]
+    fn b1_a_present_folder_gets_a_normal_append_and_no_message() {
+        let h = four_groups();
+        let env = Env::new();
+        let prot = no_protections();
+        let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run1",
+        );
+        let (_, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[b],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run2",
+        );
+        assert!(s.log_message.is_none() && !s.log_pending);
+        assert_eq!(csv_rows(&csv_path(&h)).len(), 3);
+    }
+
+    #[test]
+    fn b2_a_deleted_scan_folder_is_created_again_during_a_run() {
+        let h = four_groups();
+        let env = Env::new();
+        let prot = no_protections();
+        let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run1",
+        );
+        let dir = h.lock().scan_facts().unwrap().unwrap().report_dir.unwrap();
+        remove_all(&dir);
+
+        let (end, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[b],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run2",
+        );
+        assert_eq!(end, RunEnd::Finished);
+        assert_eq!(s.recycled, 1);
+        assert!(!s.log_pending);
+        let msg = s.log_message.unwrap();
+        assert!(msg.starts_with("The report folder was missing, so it was created again: "));
+        assert!(msg.contains(&*dir.to_string_lossy()));
+        // The same path again, the whole CSV from the database, and the workbook.
+        assert!(dir.join("Scan result.xlsx").is_file());
+        assert_eq!(csv_rows(&dir.join("Deletion log.csv")).len(), 3);
+        assert_eq!(h.lock().deletion_counts().unwrap().rows, 2);
+    }
+
+    #[test]
+    fn b3_an_unreachable_location_keeps_the_rows_and_never_fails_the_delete() {
+        let h = four_groups();
+        let env = Env::new();
+        let prot = no_protections();
+        let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run1",
+        );
+        let dir = h.lock().scan_facts().unwrap().unwrap().report_dir.unwrap();
+        let before = listing(env.tmp.path());
+        let (end, s) = run_it(
+            &h,
+            &env,
+            &FakeFolderFs,
+            &Fake,
+            &[b],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run2",
+        );
+        assert_eq!(end, RunEnd::Finished);
+        assert_eq!(s.recycled, 1);
+        assert!(!s.record_failed && s.log_pending);
+        assert_eq!(
+            s.log_message.as_deref(),
+            Some(crate::deletion_log::MSG_LATER)
+        );
+        assert_eq!(h.lock().deletion_counts().unwrap().rows, 2);
+        // Nothing was written anywhere, in the scan folder or beside it.
+        assert_eq!(listing(env.tmp.path()), before);
+        assert!(dir.is_dir());
+    }
+
+    #[test]
+    fn b3_at_the_next_scan_asks_and_each_way_out_works() {
+        use crate::deletion_log::{sync_deletion_log, LogStatus};
+        let h = four_groups();
+        let env = Env::new();
+        let prot = no_protections();
+        let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a, b],
+            Mode::Recycle,
+            &[],
+            &prot,
+            "run1",
+        );
+        let dir = h.lock().scan_facts().unwrap().unwrap().report_dir.unwrap();
+        // A row the CSV has not seen yet.
+        let extra = to_record(
+            &FileOutcome {
+                id: 0,
+                group_id: 1,
+                path: PathBuf::from(r"C:\d\c.txt"),
+                size: 10,
+                kept_path: None,
+                result: FileResult::Skipped(Reason::InUse),
+                os_code: None,
+            },
+            "h1",
+            Mode::Recycle,
+            "run1",
+            "me",
+            "pc",
+        );
+        h.lock().append_deletion(&extra).unwrap();
+
+        // Reachable folder, out-of-date CSV: it is completed first, then the scan may start.
+        let rfs = real();
+        let ctx = env.ctx(&h, &rfs);
+        {
+            let g = env.lock.lock();
+            assert_eq!(
+                sync_deletion_log(&ctx, &g),
+                LogStatus::Synced { recreated: false }
+            );
+            assert_eq!(csv_rows(&dir.join("Deletion log.csv")).len(), 4);
+        }
+
+        // Another row, and the location goes away: the gate answers `Unavailable` and
+        // touches nothing (snapshot, rows, files).
+        h.lock().append_deletion(&extra).unwrap();
+        let rows_before = h.lock().deletion_counts().unwrap();
+        let summary_before = h.lock().summary().unwrap();
+        let on_disk = listing(env.tmp.path());
+        let gone_ctx = env.ctx(&h, &FakeFolderFs);
+        let status = {
+            let g = env.lock.lock();
+            sync_deletion_log(&gone_ctx, &g)
+        };
+        match &status {
+            LogStatus::Unavailable(path, _) => {
+                assert_eq!(path, &dir);
+                let e = crate::commands::scan::deletion_log_unsaved(path, false);
+                assert_eq!(e.code, ErrorCode::DeletionLogUnsaved);
+                assert!(e.message.contains(&*dir.to_string_lossy()));
+                assert!(e.message.contains("Choose another folder"));
+                assert!(e.message.contains("without saving"));
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(h.lock().deletion_counts().unwrap(), rows_before);
+        assert_eq!(h.lock().summary().unwrap(), summary_before);
+        assert_eq!(listing(env.tmp.path()), on_disk);
+
+        // [Choose folder]: the CSV (every row) and the workbook land in the chosen folder.
+        let chosen = env.tmp.path().join("chosen");
+        std::fs::create_dir_all(&chosen).unwrap();
+        {
+            let g = env.lock.lock();
+            crate::reports::save_scan_report_to(&ctx, &g, &chosen).unwrap();
+        }
+        assert!(chosen.join("Scan result.xlsx").is_file());
+        assert_eq!(csv_rows(&chosen.join("Deletion log.csv")).len(), 5);
+        {
+            // The old folder is still out of reach, but the log is saved in the new one.
+            let g = env.lock.lock();
+            assert_eq!(
+                sync_deletion_log(&ctx, &g),
+                LogStatus::Synced { recreated: false }
+            );
+        }
+        // The scan can now replace the snapshot, and the log table starts empty.
+        h.lock().replace_snapshot(&scan_for_discard()).unwrap();
+        assert_eq!(h.lock().deletion_counts().unwrap().rows, 0);
+    }
+
+    #[test]
+    fn start_without_saving_writes_nothing_to_disk() {
+        let h = four_groups();
+        let env = Env::new();
+        let a = id_of(&h, "a.txt");
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+        );
+        let before = listing(env.tmp.path());
+        // "Start scan without saving": the gate is skipped and only a counts-only line is
+        // written to the diagnostic log; the new snapshot clears the table.
+        crate::events::deletion_log_discarded(h.lock().deletion_counts().unwrap().rows);
+        h.lock().replace_snapshot(&scan_for_discard()).unwrap();
+        assert_eq!(h.lock().deletion_counts().unwrap().rows, 0);
+        assert_eq!(listing(env.tmp.path()), before);
+    }
+
+    #[test]
+    fn a_failed_database_write_stops_the_run_after_that_file() {
+        let dbdir = tempfile::tempdir().unwrap();
+        let db = dbdir.path().join("snap.sqlite3");
+        let groups = vec![group(
+            "h1",
+            &[r"C:\d\a.txt", r"C:\d\b.txt", r"C:\d\c.txt", r"C:\d\d.txt"],
+        )];
+        let t = domain::group_totals(&groups);
+        let mut st = storage::Store::open(&db).unwrap();
+        st.replace_snapshot(&ScanResult {
+            scan_id: "s".into(),
+            completed_at_utc: "2026-12-07T00:00:00Z".into(),
+            scanned_roots: vec![PathBuf::from(r"C:\")],
+            total_files_scanned: 4,
+            total_groups: t.total_groups,
+            extra_copies: t.extra_copies,
+            extra_copies_bytes: t.extra_copies_bytes,
+            trial_limited: false,
+            groups,
+        })
+        .unwrap();
+        let h = StoreHandle(Mutex::new(st));
+        // Another connection makes every log insert fail.
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .execute_batch(
+                "CREATE TRIGGER boom BEFORE INSERT ON deletion \
+                 BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+            )
+            .unwrap();
+        let env = Env::new();
+        let req = [id_of(&h, "a.txt"), id_of(&h, "b.txt"), id_of(&h, "c.txt")];
+        let counting = Counting {
+            touched: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let (end, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &counting,
+            &req,
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+        );
+        assert_eq!(end, RunEnd::Stopped);
+        assert!(s.record_failed && s.stopped);
+        // Only the file whose row failed was touched; the rest were not attempted.
+        assert_eq!(counting.touched.load(Ordering::SeqCst), 1);
+        assert_eq!((s.recycled, s.skipped), (1, 2));
+        assert_eq!(h.lock().deletion_counts().unwrap().rows, 0);
     }
 
     #[test]
@@ -1052,34 +1687,20 @@ mod tests {
             "h",
             &[r"C:\d\a.txt", r"C:\d\b.txt", r"C:\d\c.txt"],
         )]);
+        let env = Env::new();
         let files = all_ids(&h);
         let (a, b) = (files[0].0, files[1].0);
-        let req = [a, b];
-        let loaded = load_groups(&h.lock(), &req).unwrap();
-        let dir = std::env::temp_dir().join(format!("clearvault-perm-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut rec = RecordWriter::create(&dir, "u", "pc").unwrap();
-        let (shared, slot) = (Shared::default(), DeleteSlot::default());
-        let cancel = slot.claim(&shared, 0, "r", 2).unwrap();
-        let prot = ProtectionSet::from_entries(vec![]);
-        let confirmed: HashSet<u64> = [a].into_iter().collect();
-        execute(
-            &RunInput {
-                run_id: "r",
-                req: &req,
-                mode: Mode::Permanent,
-                confirmed: &confirmed,
-                groups: &loaded.groups,
-                hashes: &loaded.hashes,
-                protections: &prot,
-                fs: &Fake,
-                store: &h,
-                slot: &slot,
-                cancel: &cancel,
-            },
-            &mut rec,
+        let (_, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &Fake,
+            &[a, b],
+            Mode::Permanent,
+            &[a],
+            &no_protections(),
+            "r",
         );
-        let s = slot.lock().status.clone();
         assert_eq!((s.deleted, s.skipped), (1, 1));
         let del = h.lock().deletions().unwrap();
         assert_eq!(del.len(), 1);
@@ -1087,29 +1708,48 @@ mod tests {
             (del[0].method.as_str(), del[0].result.as_str()),
             ("permanent", "deleted")
         );
-        let text = std::fs::read_to_string(rec.path()).unwrap();
+        // The unconfirmed file is in the log as skipped, with its own reason.
+        let counts = h.lock().deletion_counts().unwrap();
+        assert_eq!(
+            (counts.permanent, counts.skipped, counts.not_attempted),
+            (1, 1, 0)
+        );
+        let text = std::fs::read_to_string(csv_path(&h)).unwrap();
         assert!(text.contains("Not confirmed"));
         assert!(!text.contains("Stopped before this file"));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn only_deleted_outcomes_reach_the_store() {
-        for r in [
-            FileResult::Skipped(Reason::InUse),
-            FileResult::Skipped(Reason::NotAttempted),
-        ] {
-            let o = FileOutcome {
-                id: 1,
-                group_id: 1,
-                path: PathBuf::from(r"C:\a"),
-                size: 1,
-                kept_path: None,
-                result: r,
-                os_code: None,
-            };
-            assert!(store_record(&o, "h").is_none());
-        }
+    fn records_keep_skips_and_codes() {
+        let skipped = FileOutcome {
+            id: 1,
+            group_id: 1,
+            path: PathBuf::from(r"C:\a"),
+            size: 1,
+            kept_path: None,
+            result: FileResult::Skipped(Reason::InUse),
+            os_code: Some(i64::from(0x8027_0027_u32 as i32)),
+        };
+        let r = to_record(&skipped, "h", Mode::Permanent, "run", "u", "p");
+        assert!(!r.is_gone());
+        assert_eq!(
+            (r.result.as_str(), r.method.as_str(), r.reason.as_str()),
+            ("skipped", "permanent", "in_use")
+        );
+        assert_eq!(r.os_code, "0x80270027");
+        let mut stopped = skipped.clone();
+        stopped.result = FileResult::Skipped(Reason::NotAttempted);
+        assert_eq!(
+            to_record(&stopped, "h", Mode::Recycle, "run", "u", "p").result,
+            "not_attempted"
+        );
+        let mut gone = skipped;
+        gone.result = FileResult::Recycled;
+        let r = to_record(&gone, "h", Mode::Recycle, "run", "u", "p");
+        assert!(r.is_gone());
+        assert_eq!((r.method.as_str(), r.reason.as_str()), ("recycle", ""));
+        assert_eq!(r.run_id, "run");
+        assert_eq!(r.at_local.len(), 19);
     }
 
     #[test]
@@ -1150,34 +1790,109 @@ mod tests {
             modified_nanos: None,
         };
         let h = store_with(vec![DuplicateGroup::new("hh", 4, vec![mk(&a), mk(&b)])]);
+        let env = Env::new();
         let files = all_ids(&h);
         let victim = files.iter().find(|f| f.2 == a).unwrap().0;
-        let loaded = load_groups(&h.lock(), &[victim]).unwrap();
-        let mut rec = RecordWriter::create(&dir.join("rec"), "u", "pc").unwrap();
-        let (shared, slot) = (Shared::default(), DeleteSlot::default());
-        let cancel = slot.claim(&shared, 0, "r", 1).unwrap();
         // Protections of the temp folder's own volume are not needed: the set is empty.
-        let prot = ProtectionSet::from_entries(vec![]);
-        let confirmed: HashSet<u64> = [victim].into_iter().collect();
-        execute(
-            &RunInput {
-                run_id: "r",
-                req: &[victim],
-                mode: Mode::Permanent,
-                confirmed: &confirmed,
-                groups: &loaded.groups,
-                hashes: &loaded.hashes,
-                protections: &prot,
-                fs: &RealFs { session: None },
-                store: &h,
-                slot: &slot,
-                cancel: &cancel,
-            },
-            &mut rec,
+        let (_, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &RealFs { session: None },
+            &[victim],
+            Mode::Permanent,
+            &[victim],
+            &no_protections(),
+            "r",
         );
         assert!(!a.exists());
         assert!(b.exists());
-        assert_eq!(slot.lock().status.deleted, 1);
+        assert_eq!(s.deleted, 1);
+        assert_eq!(csv_rows(&csv_path(&h)).len(), 2);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Dev timing (D3): 1,000 real temp files deleted permanently with a file-backed store,
+    /// so every log row is a real committed transaction. Run with
+    /// `-- --ignored --nocapture delete_1000_files_timing`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "timing test, run explicitly"]
+    fn delete_1000_files_timing() {
+        use std::time::UNIX_EPOCH;
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("files");
+        std::fs::create_dir_all(&data).unwrap();
+        let mtime = |p: &Path| {
+            std::fs::metadata(p)
+                .unwrap()
+                .modified()
+                .unwrap()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs() as i64
+        };
+        let keep = data.join("keep.bin");
+        std::fs::write(&keep, b"same").unwrap();
+        let mut files = vec![keep.clone()];
+        for i in 0..1000 {
+            let p = data.join(format!("dup{i}.bin"));
+            std::fs::write(&p, b"same").unwrap();
+            files.push(p);
+        }
+        let mk = |p: &PathBuf| DuplicateFile {
+            path: p.clone(),
+            file_name: p.file_name().unwrap().to_string_lossy().into_owned(),
+            extension: "bin".into(),
+            size_bytes: 4,
+            modified_timestamp: Some(mtime(p)),
+            modified_nanos: None,
+        };
+        let g = DuplicateGroup::new("hh", 4, files.iter().map(mk).collect());
+        let t = domain::group_totals(std::slice::from_ref(&g));
+        let mut st = storage::Store::open(&tmp.path().join("snap.sqlite3")).unwrap();
+        st.replace_snapshot(&ScanResult {
+            scan_id: "s".into(),
+            completed_at_utc: "2026-12-07T00:00:00Z".into(),
+            scanned_roots: vec![data.clone()],
+            total_files_scanned: 1001,
+            total_groups: t.total_groups,
+            extra_copies: t.extra_copies,
+            extra_copies_bytes: t.extra_copies_bytes,
+            trial_limited: false,
+            groups: vec![g],
+        })
+        .unwrap();
+        let h = StoreHandle(Mutex::new(st));
+        let env = Env::new();
+        let ids: Vec<u64> = h
+            .lock()
+            .group_files(&[1])
+            .unwrap()
+            .into_iter()
+            .filter(|d| d.path != keep)
+            .map(|d| d.id)
+            .collect();
+        assert_eq!(ids.len(), 1000);
+        let started = Instant::now();
+        let (_, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &RealFs { session: None },
+            &ids,
+            Mode::Permanent,
+            &ids,
+            &no_protections(),
+            "timing",
+        );
+        let took = started.elapsed();
+        println!(
+            "DELETE_1000 deleted={} time={took:?} per_file={:.2}ms",
+            s.deleted,
+            took.as_secs_f64()
+        );
+        assert_eq!(s.deleted, 1000);
+        assert_eq!(csv_rows(&csv_path(&h)).len(), 1001);
     }
 }

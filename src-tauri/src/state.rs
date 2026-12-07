@@ -106,6 +106,13 @@ pub struct DeleteStatus {
     pub stopped: bool,
     /// The deletion record could not be written, so the run stopped after that file.
     pub record_failed: bool,
+    /// `Deletion log.csv` is behind the database (open in Excel, folder out of reach); it is
+    /// brought up to date later.
+    pub log_pending: bool,
+    /// The one line the result screen shows about the log or the report folder, if any.
+    pub log_message: Option<String>,
+    /// The scan folder (for the "Open folder" button), once there is one.
+    pub scan_folder: Option<String>,
     pub finished: bool,
     /// Present only when finished.
     pub outcomes: Option<Vec<OutcomeView>>,

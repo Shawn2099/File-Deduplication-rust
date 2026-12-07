@@ -35,6 +35,7 @@ testkit = { path = "../crates/testkit" }
 calamine = "0.32"
 sha2 = "0.10"
 tempfile = "3"
+rusqlite.workspace = true
 
 [lints]
 workspace = true

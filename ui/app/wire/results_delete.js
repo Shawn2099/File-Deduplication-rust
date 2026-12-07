@@ -680,7 +680,7 @@
       buttons, focus: "done", escape: null,
     });
     wire(card, {
-      record: async () => { try { await cv.invoke("open_deletion_records"); } catch (e) { showToast(String(e)); } },
+      record: async () => { try { await cv.invoke("open_reports_folder", { scan: true }); } catch (e) { showToast(String(e)); } },
       again: async () => { flowToken++; await refreshPage(); preview(again, lastMode); },
       perm: async () => { flowToken++; await refreshPage(); preview(refused, "permanent"); },
       done: finish,

@@ -331,15 +331,19 @@ pub fn check_scan_request(roots: &[String]) -> IpcResult<()> {
 }
 
 #[tauri::command]
-pub async fn start_scan(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
-    let result = start_scan_inner(app, roots).await;
+pub async fn start_scan(
+    app: AppHandle,
+    roots: Vec<String>,
+    discard_log: Option<bool>,
+) -> IpcResult<()> {
+    let result = start_scan_inner(app, roots, discard_log.unwrap_or(false)).await;
     if let Err(e) = &result {
         crate::events::scan_not_started(&e.code);
     }
     result
 }
 
-async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
+async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool) -> IpcResult<()> {
     check_scan_request(&roots)?;
     // Trial used up (or an unusable licence): no scan, whatever else is wrong with the request.
     let licensing = app.state::<AppServices>().licensing.clone();
@@ -368,6 +372,14 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
         tauri::async_runtime::spawn_blocking(move || claim_scan_slot(&claim_app.state::<Shared>()))
             .await
             .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))??;
+
+    // The deletion log of the previous scan must be complete before the new scan can replace
+    // it. From here no delete can start, so what is complete now stays complete. Only the
+    // user's explicit "Start scan without saving" skips this.
+    if let Err(e) = deletion_log_gate(&app, discard_log).await {
+        release_after_failed_prepare(&app.state::<Shared>(), generation, previous);
+        return Err(e);
+    }
 
     // Protections and roots are resolved together (a typed root can be an alias of another
     // volume), and every scan root must be readable, before anything starts. Listing a
@@ -574,6 +586,49 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>) -> IpcResult<()> {
         }
     });
     Ok(())
+}
+
+/// The next-scan gate: makes sure `Deletion log.csv` holds every row of the previous scan.
+/// `deletion_log_unsaved` (with the path) when it cannot be written; `discard` skips the check
+/// and writes one counts-only line to the diagnostic log (D11).
+async fn deletion_log_gate(app: &AppHandle, discard: bool) -> IpcResult<()> {
+    use crate::deletion_log::{sync_deletion_log, LogStatus};
+    let gate_app = app.clone();
+    let status = tauri::async_runtime::spawn_blocking(move || {
+        if discard {
+            let rows = gate_app
+                .state::<StoreHandle>()
+                .lock()
+                .deletion_counts()
+                .map_or(0, |c| c.rows);
+            if rows > 0 {
+                crate::events::deletion_log_discarded(rows);
+            }
+            return LogStatus::NothingToDo;
+        }
+        let lock = gate_app.state::<crate::reports::ReportLock>();
+        let guard = lock.lock();
+        crate::reports::with_app_ctx(&gate_app, |ctx| sync_deletion_log(ctx, &guard))
+    })
+    .await
+    .map_err(|_| IpcError::internal(MSG_SCAN_FAILED))?;
+    match status {
+        LogStatus::NothingToDo | LogStatus::Synced { .. } => Ok(()),
+        LogStatus::Locked(path) => Err(deletion_log_unsaved(&path, true)),
+        LogStatus::Unavailable(path, _) => Err(deletion_log_unsaved(&path, false)),
+    }
+}
+
+/// The question the user answers with "Choose folder" or "Start scan without saving".
+pub fn deletion_log_unsaved(path: &std::path::Path, locked: bool) -> IpcError {
+    let mut message = format!(
+        "The deletion log for your previous scan can't be saved to {}. Choose another folder to save it, or start the new scan without saving it.",
+        path.display()
+    );
+    if locked {
+        message.push_str(" If Deletion log.csv is open in Excel, close it and try again.");
+    }
+    IpcError::new(ErrorCode::DeletionLogUnsaved, message)
 }
 
 /// Writes the scan folder and `Scan result.xlsx` on a normal-priority thread of its own (never

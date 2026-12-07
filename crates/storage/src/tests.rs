@@ -6,6 +6,35 @@ use domain::{
 use std::time::Instant;
 use tempfile::TempDir;
 
+/// The earlier `remove_files` API as a test helper: log rows first (each its own
+/// transaction, as a delete run does), then the rows leave the live results.
+trait RemoveFiles {
+    fn remove_files(
+        &mut self,
+        run_id: &str,
+        ids: &[u64],
+        records: &[DeletionRecord],
+    ) -> Result<(), StorageError>;
+}
+
+impl RemoveFiles for Store {
+    fn remove_files(
+        &mut self,
+        run_id: &str,
+        ids: &[u64],
+        records: &[DeletionRecord],
+    ) -> Result<(), StorageError> {
+        for rec in records {
+            let mut rec = rec.clone();
+            if rec.run_id.is_empty() {
+                rec.run_id = run_id.to_owned();
+            }
+            self.append_deletion(&rec)?;
+        }
+        self.remove_rows(ids)
+    }
+}
+
 fn file(path: &str, size: u64) -> DuplicateFile {
     let p = PathBuf::from(path);
     DuplicateFile {
@@ -1239,25 +1268,6 @@ fn remove_files_ignores_unknown_ids() {
     let before = s.query_groups(&query()).unwrap();
     s.remove_files("r", &[999_999, u64::MAX], &[]).unwrap();
     assert_eq!(s.query_groups(&query()).unwrap(), before);
-}
-
-#[test]
-fn remove_files_rolls_back_on_error() {
-    let mut s = loaded(&sample());
-    let before = s.query_groups(&query()).unwrap();
-    let summary = s.summary().unwrap();
-    let ids = ids_of(&s, "alpha.PDF");
-    s.conn
-        .execute_batch(
-            "CREATE TRIGGER boom BEFORE UPDATE ON grp BEGIN SELECT RAISE(ABORT, 'boom'); END;",
-        )
-        .unwrap();
-    assert!(s
-        .remove_files("r", &ids[..1], &[rec(r"C:\x\alpha.PDF", "k")])
-        .is_err());
-    assert_eq!(s.query_groups(&query()).unwrap(), before);
-    assert_eq!(s.summary().unwrap(), summary);
-    assert!(s.deletions().unwrap().is_empty());
 }
 
 #[test]

@@ -275,6 +275,66 @@ pub async fn open_reports_folder(app: AppHandle, scan: bool) -> IpcResult<()> {
     .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
 }
 
+/// The answer of `sync_deletion_log`.
+#[derive(Serialize)]
+pub struct LogSyncView {
+    /// `nothing`, `synced`, `locked`, `unavailable` or `busy` (a delete is running).
+    pub status: &'static str,
+    pub message: Option<String>,
+    pub folder: Option<String>,
+}
+
+/// Makes sure `Deletion log.csv` is complete (the Results page asks when it gets focus, and
+/// Create Report asks before it writes). Does nothing while a delete runs: that run holds the
+/// file open and brings it up to date itself.
+#[tauri::command]
+pub async fn sync_deletion_log(app: AppHandle) -> IpcResult<LogSyncView> {
+    use crate::deletion_log::{self, LogStatus};
+    if scan_or_delete_running(&app) {
+        return Ok(LogSyncView {
+            status: "busy",
+            message: None,
+            folder: None,
+        });
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let lock = app.state::<ReportLock>();
+        let guard = lock.lock();
+        let status =
+            reports::with_app_ctx(&app, |ctx| deletion_log::sync_deletion_log(ctx, &guard));
+        let folder = app
+            .state::<crate::store::StoreHandle>()
+            .lock()
+            .scan_facts()
+            .ok()
+            .flatten()
+            .and_then(|f| f.report_dir)
+            .map(|p| p.to_string_lossy().into_owned());
+        let (status, message) = match status {
+            LogStatus::NothingToDo => ("nothing", None),
+            LogStatus::Synced { recreated: true } => (
+                "synced",
+                folder.as_ref().map(|f| {
+                    format!("The report folder was missing, so it was created again: {f}.")
+                }),
+            ),
+            LogStatus::Synced { recreated: false } => ("synced", None),
+            LogStatus::Locked(_) => ("locked", Some(deletion_log::MSG_LOCKED.to_owned())),
+            LogStatus::Unavailable(path, _) => (
+                "unavailable",
+                Some(crate::commands::scan::deletion_log_unsaved(&path, false).message),
+            ),
+        };
+        Ok(LogSyncView {
+            status,
+            message,
+            folder,
+        })
+    })
+    .await
+    .map_err(|_| IpcError::from_code(ErrorCode::Internal))?
+}
+
 /// Tries the scan folder again (after the user picked another reports folder in Settings).
 #[tauri::command]
 pub async fn retry_scan_report(app: AppHandle) -> IpcResult<FolderView> {

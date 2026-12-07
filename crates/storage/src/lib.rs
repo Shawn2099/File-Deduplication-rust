@@ -617,28 +617,6 @@ impl Store {
         Ok(out)
     }
 
-    /// Takes deleted files out of the live results and records them, in ONE transaction. A thin
-    /// wrapper over [`Store::append_deletion`] and [`Store::remove_rows`]; `run_id` fills any
-    /// record that has none. Unknown ids are ignored.
-    pub fn remove_files(
-        &mut self,
-        run_id: &str,
-        ids: &[u64],
-        records: &[DeletionRecord],
-    ) -> Result<(), StorageError> {
-        let tx = self.conn.transaction()?;
-        for rec in records {
-            let mut rec = rec.clone();
-            if rec.run_id.is_empty() {
-                rec.run_id = run_id.to_owned();
-            }
-            Self::insert_deletion(&tx, &rec)?;
-        }
-        Self::remove_rows_tx(&tx, ids)?;
-        tx.commit()?;
-        Ok(())
-    }
-
     /// Takes files out of the live results in ONE transaction. Each file row is copied to
     /// `file_removed` first; every touched group is recomputed (copies, extra bytes, newest
     /// modified, display name) and a group left with fewer than 2 files is dropped (its last

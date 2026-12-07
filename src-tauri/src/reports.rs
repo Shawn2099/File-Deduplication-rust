@@ -162,6 +162,20 @@ fn local_from_rfc3339(text: &str) -> time::OffsetDateTime {
         .to_offset(local_offset())
 }
 
+/// Now as the CSV shows it: local time, `YYYY-MM-DD HH:MM:SS`.
+pub fn local_stamp() -> String {
+    let t = time::OffsetDateTime::now_utc().to_offset(local_offset());
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        t.year(),
+        u8::from(t.month()),
+        t.day(),
+        t.hour(),
+        t.minute(),
+        t.second()
+    )
+}
+
 fn now_text() -> String {
     Clock::local().date_time(time::OffsetDateTime::now_utc().unix_timestamp())
 }
@@ -329,7 +343,7 @@ fn write_xlsx(
 /// (2).xlsx` and so on if the name is taken. The scan's folder becomes this folder.
 pub fn save_scan_report_to(
     ctx: &Ctx,
-    _g: &ReportGuard,
+    g: &ReportGuard,
     folder: &Path,
 ) -> Result<FolderOk, ReportProblem> {
     if !usable_parent(folder) || !ctx.fs.is_dir(folder) {
@@ -351,6 +365,21 @@ pub fn save_scan_report_to(
         .map_err(store_failed)?
         .map(|x| x.scanned_at_utc)
         .ok_or(ReportProblem::NoScan)?;
+    // The deletion log first: it is the part that is lost if this fails. Nothing else has
+    // changed yet when it does.
+    match crate::deletion_log::save_log_to(ctx, g, folder) {
+        crate::deletion_log::LogStatus::NothingToDo
+        | crate::deletion_log::LogStatus::Synced { .. } => {}
+        crate::deletion_log::LogStatus::Locked(path) => {
+            return Err(ReportProblem::Unavailable {
+                path,
+                reason: "the file is open in another program".into(),
+            })
+        }
+        crate::deletion_log::LogStatus::Unavailable(path, reason) => {
+            return Err(ReportProblem::Unavailable { path, reason })
+        }
+    }
     let had_report = ctx
         .store
         .lock()
