@@ -6,7 +6,7 @@
 //! * Release build of the app (feature `release-guard`) with neither: the build fails.
 use std::{env, fs, path::Path};
 
-const TEST_KEY_HEX: &str = "6cfd89f46ed68ab67f544f74a066138f52d5c13d7e547e663cdf59e4fc7f19d0";
+const TEST_KEY_HEX: &str = "c220b11025c097625a1f8f23282eb2d5b803538905f0fa1018cc40a72f2670b7";
 
 fn main() {
     let manifest = env::var("CARGO_MANIFEST_DIR")

@@ -41,7 +41,13 @@ mod tests {
         assert_eq!(embedded == test_signing_key().verifying_key(), IS_TEST_KEY);
         assert_eq!(key_fingerprint().unwrap().len(), 16);
         if IS_TEST_KEY {
-            assert_eq!(fingerprint_of(&embedded), "633a94549d0b976f");
+            assert_eq!(fingerprint_of(&embedded), "c398a6b125d7339c");
         }
+    }
+
+    #[test]
+    fn build_script_test_key_matches_the_test_label() {
+        let hex = hex::encode(test_signing_key().verifying_key().to_bytes());
+        assert!(include_str!("../build.rs").contains(&format!("\"{hex}\"")));
     }
 }
