@@ -1,8 +1,46 @@
-# ClearVault CA — Beta 6 fixes and V1 release (0.9.6 RC → 1.0.0)
+# ClearVault (formerly ClearVault CA) — Beta 6 fixes, demo 0.9.5 and V1 release (0.9.6 RC → 1.0.0)
 
 2026-12-09 (Wed). This is a plan only; none of it is built yet.
 
 **Priority change (user, Wed evening): a DEMO build for a client on Thu 2026-12-10 comes first.** It holds everything the user sees (section 0). The activation code (chunk A) waits until after the demo.
+
+## Review notes (Opus reviewer, Wed night)
+
+The plan was checked against the code at `a02ec2e`. These are the changes, and why.
+
+1. **The file was damaged by the edit made outside the planner.** In chunk D step 3, `target\release\bundle` had become a carriage return, then `elease`, a backspace and `undle`: the `\r` and `\b` were read as escape codes. It is fixed. The rest of the fa493ad → a02ec2e diff is consistent: 0.9.5 became 0.9.6 everywhere, and the MSI name `ClearVault-CA_` became `ClearVault_`. Nothing else slipped in.
+2. **Rename (chunk B) is now decisive.** The 0.9.4 install on this PC is `C:\Program Files\ClearVault CA\clearvault-ca.exe`. So:
+   - the install folder, shortcuts, Apps & features name and MSI name come from `productName`;
+   - the exe name comes from the Cargo package name (`clearvault-ca`), not from `productName`;
+   - per-user data comes from the identifier, which is hard-coded in `panic.rs` (`IDENTIFIER`);
+   - the single-instance lock also uses the identifier.
+
+   Changing only `productName` therefore keeps all data. **Do not add `mainBinaryName`.** `TEST_KEY_LABEL` (`licensing/src/test_keys.rs`) is hashed into the test signing key, so it is added to the keep list. The grep check is scoped to what ships; as written, it could never pass, because it hit the Stitch mockups, Cargo descriptions and test data. The identifier baseline is recorded: **35** lines outside `docs/plan`.
+3. **Chunk 1 (#20) fixes.**
+   - `RunInput` is also built in `src-tauri/examples/reports_e2e.rs`; without it in the list, `clippy --all-targets` fails.
+   - The probe now takes the root string, so the per-root cache is simple.
+   - The test helper keeps its signature.
+   - A fake for a missing file is specified.
+   - D1 wrongly said a row that stays shows the amber tag; that tag only comes from a failed reveal.
+   - "Do not remove before the run ends" contradicted the existing 100-file batching. The rows now leave exactly as deleted rows do.
+   - Checked: `summary().deleted_files` and the PDF counts read `deletion WHERE GONE_SQL`, not `file_removed`, so D2 holds.
+4. **Chunk 2 (search) is split** into 2a (V7, backfill, rule, query: the speed and the rule) and 2b (why it matched, `FileRow`). If 2b slips, the demo still has the new rule and the speed.
+   - The `\\?\` long form must be folded (`\\?\unc\…`), because it is compared with `path_lower`. Do not copy `contains_path`, whose UNC long form is wrong.
+   - `folder_key` never returns an empty string.
+   - Once 0.9.5 is installed anywhere, **V7 is frozen**; later changes need V8.
+5. **Real user data is protected (new step 0 in section 0).** Dev builds use the same `%LOCALAPPDATA%\com.innovizta.clearvault-ca` folder (a 243 MB `snapshot.sqlite3` on this PC), the same ProgramData licence and the same registry key as the installed 0.9.4. The first dev build after chunk 2a migrates the real database to V7, which 0.9.4 cannot open. So everything is backed up first, and the 0.9.4 state is restored before chunk D's upgrade test. Otherwise that test proves nothing about the backfill.
+6. **The demo tier is trimmed and re-ordered** by value and risk (section 0):
+   - The cheap, visible chunks (B, 5, 4) go first.
+   - #20 (chunk 1) is last before the sweep. It ships in the demo only if its Opus safety review has passed by the cut line.
+   - `RecordUnavailable` removal (#8), keygen text and docs renaming move to the RC, because they are not visible to the client.
+   - The "dev-build pass of every C row" becomes the demo click path. The full C-row pass stays in the RC.
+7. **Smaller fixes.**
+   - `cargo test … report error` was rejected by cargo; it is now `-- report error`.
+   - The sweep and chunk D now say 0.9.5 and use today's activation flow, not chunk A's.
+   - The chunk 11 and chunk 13 timings no longer contradict section 0.
+   - Disk: 6.2 GB is free, so `target\debug` is deleted first.
+   - Checked, and true: Restore Defaults does reset the reports folder and Allow deleting files (`wire/settings.js`), so the new dialog text is correct.
+8. **Open questions are resolved** with the user's defaults (section 6). None blocks the demo.
 
 **Goal.** Ship one release candidate, **0.9.6**, to testers by **Fri 2026-12-11**. If testers find nothing, release the same code as **V1 (1.0.0)** by **Sun 2026-12-13**. The user's one requirement: **everything we ship must work.**
 
@@ -22,7 +60,7 @@
 - **Opus** writes a short brief before each chunk and reviews the result.
 - **Sonnet** builds one chunk at a time.
 - **Haiku** runs the chunk's verification commands and reports the output, including printed timings.
-- **Extra safety review:** chunk 1 changes what a delete run takes out of the results. It gets an Opus safety review before chunk 2 starts.
+- **Extra safety review:** chunk 1 changes what a delete run takes out of the results. It gets an Opus safety review; in the demo tier it ships only if that review passed by the cut line (section 0).
 
 **Branch**
 - `feat/beta6-tester-fixes`, off `main`.
@@ -32,7 +70,7 @@
 **Disk**
 - Release profile only. Build only the crates a chunk touches (`-p <crate>`).
 - `--workspace` runs only in chunks 9 and 12.
-- If free space drops below 2 GB, delete `target\debug` (never `target\release`) and tell the user.
+- Only 6.2 GB was free on Wed, so chunk S deletes `target\debug` first. If free space later drops below 2 GB, delete `target\debug` again (never `target\release`) and tell the user. After each MSI build, delete `target\release\bundle`.
 
 **General rules**
 - Keep it simple; do not over-engineer.
@@ -50,33 +88,65 @@
 
 ## 0. Tiers (read this first)
 
-**The order below replaces the run order in section 3.** Each tier is built in this order. If time runs out, the tail of the tier is cut, never the head.
+**The order below replaces the run order in section 3.** Each tier is built in this order. If time runs out, the tail of the tier is cut, never the head. Chunks S, 9 and D are never cut.
 
-### DEMO BUILD (Thu 2026-12-10): what the user sees
+### DEMO BUILD 0.9.5 (Thu 2026-12-10): what the client sees
 
-| Order | Chunk | Why it is in the demo |
-|---|---|---|
-| 1 | 0: baseline timings (10 min) | Needed to prove that search got faster |
-| 2 | B: rename to "ClearVault" | The name is on every screen and report |
-| 3 | 2: search rule and speed (storage) | Faster search, new rule (#23, #24) |
-| 4 | 3: search UI | Hint, "in folder" tag, highlight |
-| 5 | 4: instant expand/collapse | Visible speed (#24) |
-| 6 | 7: plain one-page PDF | Reports (#22, #17.5) |
-| 7 | 6: plain report errors | Reports (#7); `RecordUnavailable` removed with it (#8) |
-| 8 | 5: button label, Settings text, toast, Restore dialog | #21, #17 items 2–4 |
-| 9 | 1: missing files leave the results | #20 (with its safety review) |
-| 10 | 9: function sweep (automated part) + **dev-build pass of the C rows**, then 11: fixes | Every visible feature and filter works |
-| 11 | 13: visible UI/UX cleanup, time-boxed to 1 hour | Polish seen in the sweep |
-| 12 | **D: demo installer** | Below |
+| Order | Chunk | Why it is in the demo | Rough time |
+|---|---|---|---|
+| 1 | **S: protect real data, free disk** (below) | Dev builds use the same data as the installed 0.9.4 | 15 min |
+| 2 | 0: baseline timings | Needed to prove that search got faster | 10 min |
+| 3 | B: rename to "ClearVault" (**demo part**: shipped surfaces only) | The name is on every screen, dialog and report | 1 h |
+| 4 | 5: button label, Settings text, toast, Restore dialog | #21, #17 items 2–4; cheap and visible | 45 min |
+| 5 | 4: instant expand/collapse | Visible speed (#24); UI only, low risk | 45 min |
+| 6 | 2a: search rule and speed (storage V7, backfill, query) | New rule and faster search (#23, #24) | 2.5 h |
+| 7 | 2b: why each copy matched (`FileRow` flags) | Feeds the "in folder" tag and the highlight | 1.5 h |
+| 8 | 3: search UI | Hint text, plus the tag and highlight if 2b is done | 1 h |
+| 9 | 7: plain one-page PDF | Reports (#22, #17.5) | 2 h |
+| 10 | 6: plain report errors (**#7 mapping only**) | Reports (#7). The `RecordUnavailable` removal (#8) moves to the RC | 30 min |
+| 11 | 1: missing files leave the results | #20. **It ships in the demo only if its Opus safety review has passed by the cut line**; otherwise it moves to the RC whole | 1.5 h + review |
+| 12 | 9 (demo part) + 11: automated checks, demo click path on the dev build, then fixes | "Everything we provide must work" | 1.5 h + fixes |
+| 13 | 13: visible UI/UX cleanup, time-boxed to 1 hour | Polish seen in the click path | 1 h |
+| 14 | **D: demo installer** (below) | | 1.5 h |
 
-**Cut line:** Thu 13:00. Whatever has not started by then is left out of the demo and moves to the RC tier. Chunks 9 and D are never cut. Chunk D starts no later than Thu 15:00.
+**Rules**
+- **Cut line: Thu 13:00.** A chunk that has not started by then moves to the RC. A chunk that has started but is not green by 14:30 is reverted (`git revert`), and it moves to the RC.
+- Chunk D starts no later than **Thu 15:00**.
+- Chunk 3 depends on 2a. If 2b was cut, chunk 3 ships only the hint text; the tag and highlight move to the RC.
+- **Chunk 9 (demo part):**
+  - Haiku runs chunk 9 commands 1–3, 7 and 8.
+  - Then Claude runs the **demo click path** on the dev build at 1024×768. These are the steps of chunk D step 5 that do not need the installer.
+  - The full pass of every C row stays in the RC (chunk 12).
+- Commit messages in the demo tier say "Refs #N", except where a chunk fully closes an issue.
 
-### RC (Fri 2026-12-11)
-- **A:** activation code (with its safety review).
+### Chunk S — Protect real data and free disk (Haiku, before any dev build)
+
+The dev build (`cargo build --release -p clearvault-ca`) is the real app. It opens the same files as the installed 0.9.4:
+- `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings and a 243 MB `snapshot.sqlite3`);
+- `%ProgramData%\ClearVaultCA` (licence and trial);
+- `HKCU\Software\ClearVaultCA`.
+
+From chunk 2a on, the first dev-build start migrates that database to V7, and 0.9.4 can no longer open it. A dev-build scan also replaces Previous Scan Results.
+
+1. Close ClearVault. Delete `target\debug`; never `target\release`. Report the free space; it was 6.2 GB on Wed.
+2. Make a backup folder outside the repo: `C:\Users\malliath\Desktop\deduplication CA\backup-0.9.4\`. Copy into it:
+   - `%LOCALAPPDATA%\com.innovizta.clearvault-ca\snapshot.sqlite3` and `settings.json`;
+   - the whole `%ProgramData%\ClearVaultCA` folder;
+   - `reg export HKCU\Software\ClearVaultCA backup-0.9.4\hkcu.reg`.
+3. Record the file sizes and the SHA-256 of `snapshot.sqlite3` in the chunk report. Do not open, print or commit the licence file. The backup is never committed.
+
+### RC 0.9.6 (Fri 2026-12-11)
+- **A:** activation code, with its safety review.
+- **B (RC part):**
+  - keygen-cli and keygen-web text;
+  - README, AGENTS.md, INSTALL.md, LICENSING_GUIDE.md and KEYGEN_WEB.md;
+  - Cargo `description`s, doc comments, `deny.toml` and `capabilities/default.json`;
+  - run `node scripts/gen-notices.mjs` for real.
+- **6 (RC part):** remove `RecordUnavailable` (#8).
 - **8:** #17 item 1.
-- **10:** installer-name script (#10), if not already done in D, and the #16 check.
+- **10:** installer-name script (#10) and the #16 check.
 - Anything cut from the demo.
-- **12:** RC **0.9.6**, published as a pre-release.
+- **12:** RC **0.9.6**, including the full C-row click-through, published as a pre-release after the user says go.
 
 ### Later
 - **Path A** to 1.0.0 (Sun), or **path B**, RC2 0.9.7 (section 5).
@@ -84,19 +154,53 @@
 
 ### Chunk D — Demo installer 0.9.5 (Thu)
 
-1. Version 0.9.4 → **0.9.5** in the three version files, then `cargo update -w --offline`.
-2. Haiku runs the chunk 9 commands 1–3 and 7–8 (fmt, clippy, tests, `check-ui-actions`, wording grep), plus the chunk B name grep.
-3. Run `cd ui && npm run tauri build`. Then copy the MSI to `dist\ClearVault_0.9.5_x64.msi`, with `scripts/release-msi.mjs` if chunk 10's script exists, otherwise by hand. Delete `target
-eleaseundle`.
-4. **Claude smoke test of the installed MSI on this PC:**
-   - it upgrades over 0.9.4 (the chunk B upgrade test);
-   - About says ClearVault 0.9.5;
-   - scan a demo folder; search by name, folder and pasted path; expand/collapse; filters and sorts;
-   - delete to the Recycle Bin; Create Report; open the PDF;
-   - Settings, including Restore Defaults.
-5. Give the user the MSI path and a one-paragraph "what's new" for the demo. **No GitHub release and no tag** (it is not the RC). The branch is not pushed unless the user asks.
+1. Version 0.9.4 → **0.9.5** in the three version files: `Cargo.toml` `[workspace.package]`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`. Then run `cargo update -w --offline`. `git diff Cargo.lock` must show only the workspace crates' version lines. Commit "Demo build 0.9.5".
+2. Haiku runs:
+   - chunk 9 commands 1–3, 7 and 8 (fmt, clippy, tests, `check-ui-actions`, wording grep);
+   - the chunk B demo grep and the identifier count (35).
+3. **Restore the real 0.9.4 state** so the upgrade test is real:
+   - close every ClearVault window;
+   - copy `snapshot.sqlite3`, `settings.json` and the ProgramData files back from `backup-0.9.4\`;
+   - `reg import backup-0.9.4\hkcu.reg`;
+   - check that the SHA-256 of `snapshot.sqlite3` equals the one recorded in chunk S;
+   - start the installed 0.9.4 once. Previous Scan Results opens. Close it.
+4. Build:
+   - `cd ui && npm run tauri build`;
+   - copy `target\release\bundle\msi\ClearVault_0.9.5_x64_en-US.msi` to `C:\Users\malliath\Desktop\deduplication CA\installers\ClearVault_0.9.5_x64.msi`, outside the repo, next to the saved `ClearVault CA_0.9.4_x64_en-US.msi` (chunk 10's script and `dist\` come in the RC);
+   - print its SHA-256 (`Get-FileHash`);
+   - delete `target\release\bundle`.
+5. **Claude smoke test of the installed MSI on this PC (1024×768):**
+   - **Upgrade over 0.9.4:**
+     - Apps & features shows one entry, "ClearVault", version 0.9.5;
+     - `C:\Program Files\ClearVault CA` is gone, and `C:\Program Files\ClearVault\clearvault-ca.exe` exists;
+     - the Start menu and the desktop show "ClearVault" only;
+     - the licence is still active (Licence Management);
+     - the settings are unchanged;
+     - Previous Scan Results opens the old scan, and a folder search on it works. This proves the V7 backfill on the real 243 MB database. Note how long the first start takes.
+   - About says "ClearVault 0.9.5". No screen, dialog, window title or report says "ClearVault CA".
+   - On the demo folder:
+     - scan it;
+     - search by part of a name, by a whole folder name and by a pasted path in quotes; `fin` does not match the folder `Finance`; check the tag and the highlight;
+     - expand/collapse one group and all groups;
+     - each filter and each sort;
+     - delete to the Recycle Bin. If chunk 1 shipped: delete one copy by hand in Explorer first, then tick it with another copy; after the run the missing copy is gone from the list;
+     - Open Reports Folder;
+     - Create Report, then open the PDF: one page, plain, named "ClearVault";
+     - Settings: the new texts, and the Restore Defaults dialog on one line per button.
+   - Every failure is fixed (chunk 11 rules) and the MSI rebuilt, or it is reported to the user with a workaround for the demo.
+6. Give the user:
+   - the MSI path and its SHA-256;
+   - a one-paragraph "what's new" for the demo;
+   - the list of anything that moved to the RC;
+   - one line: "The scan you ran for the smoke test replaced Previous Scan Results; the old one is in `backup-0.9.4`."
 
-**Demo data:** use a prepared test folder, never client files. Suggested: a folder with a few hundred duplicates across `Finance`, `Clients3` and folder names with spaces, so the search tags show well.
+   **No GitHub release, no tag, no push** (it is not the RC).
+
+**Demo data:**
+- Use a prepared test folder, never client files: `C:\Users\malliath\Desktop\deduplication CA\demo-data\`, outside the repo.
+- Make a few hundred duplicates (copies of the repo's own `docs` files are fine) across `Finance`, `Finance2`, `Clients\2023`, `Clients3` and a folder with spaces (`Al Shab Group`), so the search tags show well.
+- Include a few `budget*.xlsx` copies. Make sure no file name contains `fin`, so the "`fin` finds nothing" check means something.
+- Never use system folders.
 
 ---
 
@@ -106,7 +210,7 @@ eleaseundle`.
 
 | # | Issue | Decision |
 |---|---|---|
-| U1 | #20 | A file found missing during a delete run (skip reason `Missing`, "Moved or deleted since the scan") leaves the live results **after the run**, together with the deleted files. A group left with fewer than 2 copies disappears, and the totals and counts update. Its deletion log row stays exactly as it is (skipped, missing). This applies to Current and Previous Scan Results, which share the same page code and the same snapshot. |
+| U1 | #20 | A file found missing during a delete run (skip reason `Missing`, "Moved or deleted since the scan") leaves the live results in the same way and at the same time as the deleted files (the existing 100-file batches and the end of the run; the page refreshes after the run). A group left with fewer than 2 copies disappears, and the totals and counts update. Its deletion log row stays exactly as it is (skipped, missing). This applies to Current and Previous Scan Results, which share the same page code and the same snapshot. |
 | U2 | #21 | The **Open folder** button in the "Deleting finished" dialog becomes **"Open Reports Folder"**. It still opens the scan's reports folder. Diagnostic logs stay in Settings only, and the Settings text says so. |
 | U3 | #22, #17.5 | `Summary report.pdf` is written for non-technical readers. Key numbers come first: groups found, extra copies, space used by extra copies, and what was deleted. Headings are plain and sentences are short. The report says where the full lists are (`Scan result.xlsx`, `Deletion log.csv`). A report with deletions fits on one page where possible, and the closing paragraph never sits alone on page 2. |
 | U4 | #17.1–4 | Minimal fixes (item 1: see D5). |
@@ -120,7 +224,7 @@ eleaseundle`.
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **A missing file leaves the results only when its drive or share root can be reached now.** "Reachable" means `drive_of(path)` plus `\` is a directory. If the root cannot be reached (USB unplugged, share offline), the row stays and shows the existing amber "Moved or deleted" tag. | Rust maps `ERROR_PATH_NOT_FOUND` (3) to `NotFound`, and `matches_snapshot` returns `Missing` for it. An unplugged USB drive letter gives exactly that error, so without this guard, unplugging a stick and deleting would wipe all its copies from the results. **Flag for the owner; it does not block the plan.** |
+| D1 | **A missing file leaves the results only when its drive or share root can be reached now.** "Reachable" means `drive_of(path)` plus `\` is a directory. If the root cannot be reached (USB unplugged, share offline), the row simply stays in the results; the delete result screen has already listed it as "Moved or deleted since the scan". No UI change. Accepted side effect: if another stick is plugged in under the same letter, the missing rows leave; nothing on disk is touched. | Rust maps `ERROR_PATH_NOT_FOUND` (3) to `NotFound`, and `matches_snapshot` returns `Missing` for it. An unplugged USB drive letter gives exactly that error, so without this guard, unplugging a stick and deleting would wipe all its copies from the results. **Confirmed by the user's default (section 6).** |
 | D2 | **`is_gone()` and `GONE_SQL` do not change.** A new predicate in `delete.rs` decides which rows leave the results. | `is_gone` feeds the deletion counts, `summary().deleted_files` and the PDF. A missing file was not deleted by ClearVault and must not be counted as deleted. |
 | D3 | **Storage V7** adds `file.name_lower`, `file.folder_lower` and an index on `file.path_lower`. Existing saved scans are backfilled once in Rust after the migration, not in SQL. | SQLite `lower()` is ASCII-only, while every `*_lower` column is folded in Rust (`paths::fold`). The backfill is idempotent (`WHERE folder_lower = ''`; even a file in a root folder gets `\`), so a crash between the migration and the backfill is harmless. |
 | D4 | **The reason a copy matched is worked out in Rust from the search rule's own parser.** It is computed only for the copies on the page and returned on `FileRow` (`name_match`, `folder_match`). The UI never re-implements the rule. | It is one rule in one place. A test checks that it agrees with the SQL. |
@@ -128,12 +232,12 @@ eleaseundle`.
 | D6 | **#17 item 2:** the results toast sits just above the footer. JS sets its `bottom` from the footer's height when it is shown. | The footer wraps at 1024×768, so no fixed `bottom-*` class is safe. This needs no new Tailwind class. |
 | D7 | **#7:** only `ReportProblem::Unavailable` maps to `reports_folder_unavailable` (Choose folder). `ReportProblem::Failed` maps to `export_failed`, the plain failure card with Try Again. `sync_deletion_log` keeps its mapping (B3 before a scan). | This is the issue's expected behaviour, with the smallest change. |
 | D8 | **#10:** the build output name is kept. A Node script `scripts/release-msi.mjs` copies `target\release\bundle\msi\ClearVault_<v>_x64_en-US.msi` (named after `productName`, chunk B) to `dist\ClearVault_<v>_x64.msi`, which is the name in the install guide. | Tauri 2 offers no reliable MSI file-name setting. The builder confirms this in the Tauri 2 schema first; if a supported setting exists, use it instead. The script uses Node built-ins only, like the existing scripts. |
+| D9 | **Versions:** demo = **0.9.5** (Thursday, not published), RC = **0.9.6**, any RC2 = **0.9.7**, final = **1.0.0**. No `-rc` suffix. | WiX MSI versions must be numeric. Each step is a higher version, so each installs over the last. |
 | D10 | **One activation code.** The app shows the Computer ID; the customer emails it with the licence key and the firm name; we reply with one code `CV1-…`, which is pasted into one box. The code carries the same signed `ActivationResponse` fields in a compact binary form, written in Crockford base32 with a length field and a 4-byte check. Old `.cvresp` JSON pasted into the same box still works. | This is the user's request. The signature, the machine check and the stored licence file are unchanged, so activated beta installs keep working, and the security is the same. |
 | D11 | The code stores `issued_at_utc` and the organisation as UTF-8 text with lengths, not as re-formatted values. | The signature is over these exact strings. Any re-formatting would break verification. |
 | D12 | The request and response file steps leave the app: the two request commands and the response-file picker are removed. `keygen-cli` and `keygen-web` still read `.cvreq` files and still write `.cvresp` and the register. | No code that nothing uses is left in the app, and the vendor tools stay backward-compatible. |
-| D13 | **Rename to "ClearVault"** in everything the user sees, including `productName`, which sets the install folder, the shortcuts and the MSI name. | The per-user data folder comes from `identifier`, and the trial and licence live in `%ProgramData%\ClearVaultCA` and `HKCU\Software\ClearVaultCA`. Those stay, so no data moves. The same `upgradeCode` makes the 0.9.6 MSI a major upgrade that removes the old "ClearVault CA" folder and shortcut. |
-| D14 | Internal identifiers stay: `identifier`, `upgradeCode`, the ProgramData, registry and Local AppData names, `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, the `CVCA-` key prefix, crate and file names, and the repo. | Changing any of them would lose the trial count, licences or settings, or invalidate keys already sold. |
-| D9 | **Versions:** demo = **0.9.5** (Thursday, not published), RC = **0.9.6**, any RC2 = **0.9.7**, final = **1.0.0**. No `-rc` suffix. | WiX MSI versions must be numeric. Each step is a higher version, so each installs over the last. |
+| D13 | **Rename to "ClearVault"** in everything the user sees, including `productName`, which sets the install folder (`C:\Program Files\ClearVault`), the Start menu and desktop shortcuts, the Apps & features name, the exe's version-info description and the MSI name. The exe stays `clearvault-ca.exe` (Cargo package name); **do not add `mainBinaryName`**. | Verified on this PC: 0.9.4 is installed as `C:\Program Files\ClearVault CA\clearvault-ca.exe`, so the folder follows `productName` and the exe does not. The per-user data folder is `panic::IDENTIFIER` (`com.innovizta.clearvault-ca`, which matches `identifier`, with a test). WebView2 data sits inside it, and the single-instance lock uses `identifier`. The trial and licence live in `%ProgramData%\ClearVaultCA` and `HKCU\Software\ClearVaultCA`. All of them stay, so no data moves. The same `upgradeCode` makes the 0.9.5 MSI a major upgrade, which removes the old "ClearVault CA" folder and shortcuts; the ProgramData folder is kept because it is not empty, as in earlier upgrades. |
+| D14 | Internal identifiers stay: `identifier`, `panic::IDENTIFIER`, `upgradeCode`, the WiX ids (`ClearVaultCADataFolder` …), the ProgramData, registry and Local AppData names, `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, the `CVCA-` key prefix, **`TEST_KEY_LABEL`** (its text is hashed into the test signing key), the Cargo package and exe name `clearvault-ca`, crate and file names (`dialog_close_clearvault_ca.html` …), and the repo. | Changing any of them would lose the trial count, licences or settings, or invalidate keys already sold. |
 
 ---
 
@@ -153,11 +257,11 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 | `Empty` | Nothing usable is left. This covers `""`, `\`, `\\\` and spaces. | No search filter is applied, the same as an empty box. | `\` |
 | `Text(t)` | The text has no `\`. | `instr(f.name_lower, t) > 0` (part of the file name), **or** `instr(f.folder_lower, '\'‖t‖'\') > 0` (a whole folder name). | `fin` matches `final.pdf` but not a folder `Finance` |
 | `Segments(s)` | The text has a `\`, but does not start with `X:` or `\\`. Leading, trailing and doubled `\` are dropped. The segments are joined as `\a\b\`. | `instr(f.folder_lower ‖ f.name_lower ‖ '\', '\a\b\') > 0`. This covers whole consecutive folders anywhere in the path, **and** folders followed by the exact file name. | `Clients\2023`, `finance\report.xlsx` |
-| `Path(p)` | The text starts with a drive (`X:`) or `\\server`. Drop a trailing `\`. `X:` alone or `X:foo` becomes `X:\…`. `\\` with no server is `Empty`. | `f.path_lower = p` (the full file path), **or** `f.path_lower >= p‖'\' AND f.path_lower < p‖']'` (this folder or any folder below it). Both are checked again with the `\\?\` long form (`\\?\X:\…`, `\\?\UNC\server\…`), as `contains_path` does. | `"D:\FY 2526\Finance\"` |
+| `Path(p)` | The text starts with a drive (`X:`) or `\\server`. Drop a trailing `\`. `X:` alone or `X:foo` becomes `X:\…`. `\\` with no server is `Empty`. | `f.path_lower = p` (the full file path), **or** `f.path_lower >= p‖'\' AND f.path_lower < p‖']'` (this folder or any folder below it). Both are checked again with the `\\?\` long form, **folded** like `path_lower`: `\\?\x:\…`, and `\\?\unc\server\…` for `\\server\…`. Do not copy `contains_path`: for a UNC path it builds `\\?\\\server…`, which is wrong. | `"D:\FY 2526\Finance\"` |
 
 **Notes**
 - `]` is the byte after `\`, so the range stops `…\finance` from matching `…\finance2`. SQLite's default BINARY collation compares UTF-8 bytes, so the prefix test is exact.
-- `folder_lower` is the fold of the folder part, with the root removed: no drive, no `\\server\share`, no `\\?\` or `\\?\UNC\`. It is wrapped in `\` at both ends. For example, `D:\FY 2526\Al Shab Group\Finance\a.xlsx` gives `\fy 2526\al shab group\finance\`, and a file at a root gives `\`. `name_lower` is the fold of `file_name`.
+- `folder_lower` is the fold of the folder part, with the root removed: no drive, no `\\server\share`, no `\\?\` or `\\?\UNC\`. It is wrapped in `\` at both ends. For example, `D:\FY 2526\Al Shab Group\Finance\a.xlsx` gives `\fy 2526\al shab group\finance\`, and a file at a root gives `\`. `folder_key` **never returns an empty string**, whatever the input; the backfill relies on this. `name_lower` is the fold of `file_name`.
 - **Paths are matched as scanned.** A mapped drive and its UNC path are different text. The install guide says so (chunk 12).
 - **Wildcards stay literal.** `instr` and the range compare need no escaping. In SQL, the needle is always a bound parameter.
 
@@ -165,14 +269,15 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 - Each kind becomes `grp.id IN (SELECT group_id FROM file f WHERE <kind condition>)`, not a correlated `EXISTS`. The file table is scanned once (or, for `Path`, range-seeked on the new index).
 - The count and the page use the same `where_clause`, so "matching N groups" and the list agree by construction.
-- Keep the current correlated form only if the chunk 2 timing shows `IN` to be slower. Record both times.
+- Keep the current correlated form only if the chunk 2a timing shows `IN` to be slower. Record both times.
 
 ### 2.3 Why a copy matched (D4)
 
 - `search::explain(&Kind, file_name, path) -> (name_match: bool, folder_match: Option<String>)` runs in Rust for each file row on the page.
   - `Text`: `name_match` when the folded name contains `t`. `folder_match` is the first folder segment whose fold equals `t`, **in its original case** from the path.
   - `Segments`: `folder_match` is the matching run of folder segments in original case, joined with `\`. When the run ends with the file name, `name_match = true` and the label is only the folder part.
-  - `Path`: an exact file match gives `name_match = true`. A match below the folder gives `folder_match` = the last segment of the pasted folder, in the copy's original case.
+  - `Path`: an exact file match gives `name_match = true`. A match below the folder gives `folder_match` = the last segment of the pasted folder, in the copy's original case. A pasted drive or share root (`D:\`) gives no label.
+  - `explain` first strips the `\\?\` and `\\?\UNC\` prefixes from `path` (`domain::display_path`), so long-form paths are explained like the others.
 - `domain::FileRow` gains `#[serde(default)] pub name_match: bool` and `#[serde(default, skip_serializing_if = "Option::is_none")] pub folder_match: Option<String>`.
 - The UI only shows these flags (chunk 3). An empty search gives `false` and `None`.
 
@@ -180,21 +285,22 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 ## 3. Chunks
 
-**Must-have for the RC: chunks 0, 1, A, B, 2–12 and D. The run order is in section 0** (demo tier first). Chunk B goes before chunks 3, 5 and 7 because it touches the same pages and PDF code.
-**Nice-to-have: chunk 13.** Do it only if chunks 0–12 are green before Friday 12:00.
-**Order:** by risk and value. If time runs out, stop after the last finished must-have, then do chunk 12.
+**Must-have for the RC: chunks S, 0, 1, A, B, 2a, 2b and 3–12, plus D for the demo. The run order and the cut rules are in section 0, which overrides anything here.** Chunk B goes before chunks 3, 5 and 7 because it touches the same pages and PDF code.
+**Chunk 13** is in the demo tier, time-boxed to 1 hour. In the RC, it is done only if everything else is green before Friday 12:00.
 
 | # | Chunk | Issues | Builds | Review | RC |
 |---|---|---|---|---|---|
+| S | Protect real data, free disk | — | none | — | must (demo) |
 | 0 | Baseline timings | #24 | storage (tests only) | — | must |
 | 1 | Missing files leave the results after a delete run | #20 | clearvault-ca | Opus + **safety** | must |
 | A | One activation code (Computer ID + code box; keygen output) | user request | domain, licensing, keygen-cli, keygen-web, clearvault-ca, UI | Opus + **safety** (licensing) | must |
-| B | Rename to "ClearVault" where the user sees it; internal identifiers kept | user request | clearvault-ca, reporting, keygen-web, UI, MSI | Opus | must |
-| 2 | Search rule: storage V7, parser, query, why-matched | #23, #24 | domain, storage | Opus | must |
+| B | Rename to "ClearVault" where the user sees it; internal identifiers kept. Demo part: what ships. RC part: vendor tools, docs, notices | user request | clearvault-ca, reporting, UI, MSI (RC part: keygen-cli, keygen-web) | Opus | must |
+| 2a | Search rule: storage V7, backfill, parser, query | #23, #24 | storage | Opus | must |
+| 2b | Why each copy matched: `explain`, `FileRow` flags | #23 | domain, storage | Opus | must |
 | 3 | Search UI: hint, "in folder" tag, name highlight | #23 | UI | Opus | must |
 | 4 | Expand/collapse without re-rendering | #24 | UI | Opus | must |
 | 5 | Small UI fixes: button label, Settings text, toast, Restore dialog | #21, #17.2–4 | UI | Opus | must |
-| 6 | Report errors: plain error unless the folder is unreachable; remove `RecordUnavailable` | #7, #8 | clearvault-ca, UI | Opus | must |
+| 6 | Report errors: plain error unless the folder is unreachable (demo); remove `RecordUnavailable` (RC part) | #7, #8 | clearvault-ca | Opus | must |
 | 7 | Plain one-page `Summary report.pdf` | #22, #17.5 | reporting | Opus | must |
 | 8 | Offer the chosen folder as the reports folder | #17.1 | UI | Opus | must |
 | 9 | Full function sweep: automated part | all | workspace | Opus | must |
@@ -220,9 +326,9 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 - `cargo test --release -p storage two_hundred_thousand_files_queries_are_fast -- --nocapture`
 - `cargo test --release -p storage twenty_thousand_groups_first_page_is_fast -- --nocapture`
 
-**Output.** Paste the printed lines ("200k search-only page", "search+filters page", the write time and the remove time) into the chunk 2 brief.
+**Output.** Paste the printed lines ("200k search-only page", "search+filters page", the write time and the remove time) into the chunk 2a brief.
 
-**Acceptance.** The numbers are recorded in the commit message of chunk 2.
+**Acceptance.** The numbers are recorded in the commit message of chunk 2a.
 
 ---
 
@@ -230,17 +336,33 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 **Goal.** U1 with the D1 guard. "Fixes #20".
 
+**How it works today (read first):** `execute` in `src-tauri/src/commands/delete.rs` (about line 719) pushes `o.id` to `pending_ids` when `rec.is_gone()`. `flush` calls `store.remove_rows` every `STORE_BATCH` (100) files and at the end. `remove_rows` moves the rows to `file_removed`, drops groups below 2 copies and recomputes the totals. The UI refetches after the run (`refreshAfterDelete`). A missing file comes from `core_engine::delete::verify` → `Reason::Missing`, or from a delete call failing with Windows error 2 or 3 (`platform::delete`, `FailureKind::Missing`).
+
 **Files**
 - `src-tauri/src/commands/delete.rs`
-  - `RunInput` gains `pub volume_present: &'a dyn Fn(&Path) -> bool`.
-    - Production (`start_delete_blocking`, about line 529) passes `&platform_volume_present`. That is a new fn: `domain::drive_of(path)`; empty means `false`; otherwise `Path::new(&format!("{root}\\")).is_dir()`.
-    - The test helper `run_it` takes a parameter for it (default `&|_| true`).
-  - New `fn leaves_results(rec: &DeletionRecord, o: &FileOutcome, present: &mut dyn FnMut(&Path) -> bool) -> bool`: `rec.is_gone() || (matches!(o.result, FileResult::Skipped(Reason::Missing)) && present(&o.path))`.
-  - In `execute`, cache `present` per root in a `HashMap<String, bool>` for the run, so a dead share is asked once.
-  - Replace `if rec.is_gone() { pending_ids.push(o.id) }` with `if leaves_results(...)`. Nothing else in `execute` changes. The CSV row, the database row and the status counters stay as they are.
-- No change to `crates/domain` (`is_gone`), to `storage` (`remove_rows` already drops groups below 2 copies and recomputes the totals), or to the UI (`refreshAfterDelete` already refetches the summary, the filters and the page).
+  - `RunInput` gains `pub root_present: &'a dyn Fn(&str) -> bool`. It takes a root as `domain::drive_of` returns it: `D:` or `\\server\share`.
+    - New fn `platform_root_present(root: &str) -> bool { Path::new(&format!("{root}\\")).is_dir() }`.
+    - Production (`start_delete_blocking`, the `RunInput` literal at about line 529) passes `&platform_root_present`.
+  - **`src-tauri/examples/reports_e2e.rs`** (the `RunInput` literal at about line 282) passes `&|_| true`. Without it, `clippy --all-targets` fails.
+  - In `execute`, add `let mut roots: HashMap<String, bool> = HashMap::new();`. Then replace `if rec.is_gone() {` with `if rec.is_gone() || missing_and_reachable(&o, &mut roots, inp.root_present) {`. The new fn:
+    ```rust
+    /// A file the run found missing leaves the results only when its drive or share can be
+    /// reached now (D1): an unplugged USB stick also reports "path not found".
+    fn missing_and_reachable(o: &FileOutcome, roots: &mut HashMap<String, bool>, present: &dyn Fn(&str) -> bool) -> bool {
+        if !matches!(o.result, FileResult::Skipped(Reason::Missing)) { return false; }
+        let root = domain::drive_of(&o.path.to_string_lossy());
+        if root.is_empty() { return false; }
+        *roots.entry(root).or_insert_with_key(|r| present(r))
+    }
+    ```
+    The root is probed once per run, so a dead share costs one timeout.
+  - Nothing else in `execute` changes: the batching, the CSV row, the database row and the status counters stay as they are. A missing file leaves at exactly the moment a deleted file would.
+- No change to `crates/domain` (`is_gone`), to `storage` or to the UI.
 
-**Tests** (`delete.rs` tests, with the existing `Fake`/`Counting` helpers and `four_groups()`):
+**Tests** (`delete.rs` tests)
+- Add a fake `MissingFs { missing: &'static str }` that delegates to `Fake`, except `same_size_and_mtime`, which returns `Err(Missing)` when `p.ends_with(self.missing)`.
+- Split `run_it` into `run_it_with(.., root_present: &dyn Fn(&str) -> bool)`. `run_it` calls it with `&|_| true`, so the existing callers do not change.
+
 1. **A missing file in a 3-copy group**, plus one recycled file elsewhere, after a run:
    - the missing file's id is no longer in `query_groups`;
    - its group now shows 2 copies;
@@ -251,26 +373,34 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
    - its log row is `skipped` / `missing` in the database and the CSV;
    - `scan_facts().found_*` is unchanged;
    - `load_scan_result_at_scan()` still equals the original.
-2. **A missing file in a 2-copy group:** the group is gone, and `total_groups` dropped by 1.
-3. **Root not present** (`volume_present = |_| false`): the missing file stays in the results, and its log row is still written.
-4. **Other skip reasons** (in use, changed since the scan, keep one copy): they stay in the results.
-5. **`records_keep_skips_and_codes`** still passes unchanged.
+2. **A missing file in a 2-copy group:** the group is gone, and `total_groups` dropped by 1. The other copy is untouched: `Counting` shows no call for it.
+3. **Root not present** (`root_present = &|_| false`): the missing file stays in the results, and its log row is still written.
+4. **The probe is called once per root:** count the calls with a `Cell` over two missing files on the same root.
+5. **Other skip reasons** (in use, changed since the scan, keep one copy): they stay in the results.
+6. **`records_keep_skips_and_codes`** still passes unchanged.
 
 **Verification**
-- `cargo clippy -p clearvault-ca --all-targets -- -D warnings`
+- `cargo clippy -p clearvault-ca --all-targets -- -D warnings` (this builds the examples)
 - `cargo test --release -p clearvault-ca delete`
 - `cargo test --release -p clearvault-ca deletion_log`
 
-**Manual check (dev build)**
+**Manual check (dev build, demo folder only)**
 1. Scan a test folder with 3 copies of a file.
 2. Delete one copy in Explorer.
-3. In the app, tick it and run a delete. The result screen says "Moved or deleted since the scan".
-4. After **Done**, the row is gone and the group shows 2 copies.
+3. In the app, tick it plus one other copy, and run a delete. The result screen says "Moved or deleted since the scan" for the first one.
+4. After **Done**, the row is gone and the group shows 1 copy left, so it is gone too. Repeat with only the missing copy ticked: the group then shows 2 copies.
 5. Repeat on Previous Scan Results.
+
+**Safety review (Opus) before the commit is accepted:**
+- `is_gone`, `GONE_SQL`, the counts and the CSV text are untouched.
+- Only `Skipped(Missing)` is added.
+- No file system call other than the root `is_dir` probe was added.
+- An unreachable or empty root keeps the row.
 
 **Do not**
 - Do not change `is_gone`, `GONE_SQL`, the CSV text or the counts in the PDF.
-- Do not remove a missing file during preview or before the run ends.
+- Do not remove a missing file during preview.
+- Do not show any new UI.
 
 ---
 
@@ -359,72 +489,89 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 ### Chunk B — Rename to "ClearVault" everywhere the user can see it
 
-**Goal.** D13 and D14. Upgrades keep the trial count, licence, settings and saved results.
+**Goal.** D13 and D14. Upgrades keep the trial count, licence, settings and saved results. The **demo part** is everything that ships in the MSI or that the client sees. The **RC part** is vendor tools, docs, notices regeneration and code comments.
 
-**What drives what (verified in the code):**
+**What drives what (verified on this PC and in the code):**
 
 | Item | Driven by | Action |
 |---|---|---|
-| Per-user data `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results, WebView2 data) | `identifier` (`panic.rs:10`, `state.rs:214`) | **Keep** |
+| Per-user data `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results, WebView2 data) | `panic::IDENTIFIER` (hard-coded; a test checks it equals `identifier`); used by `state::data_dir` | **Keep** |
+| Single-instance lock | `identifier` (tauri-plugin-single-instance) | **Keep** |
 | `%ProgramData%\ClearVaultCA` (trial, licence) | `licensing::default_state_dir`, `wix/programdata.wxs` | **Keep** |
 | `HKCU\Software\ClearVaultCA` (trial mirror); `HKLM\SOFTWARE\Innovizta\ClearVaultCA` (protection flag) | `store.rs`, `registry.rs`, `protections.rs` | **Keep** |
-| `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, `CVCA-` keys | `licensing` | **Keep** |
-| MSI upgrade | `bundle.windows.wix.upgradeCode` | **Keep** |
+| `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, `CVCA-` keys, `TEST_KEY_LABEL` | `licensing` | **Keep** |
+| MSI upgrade | `bundle.windows.wix.upgradeCode`, WiX ids | **Keep** |
+| The exe `clearvault-ca.exe` | Cargo package name (0.9.4 installs `C:\Program Files\ClearVault CA\clearvault-ca.exe`) | **Keep.** Do **not** add `mainBinaryName`. |
 | Crate names, `dialog_close_clearvault_ca.html` and other file names, the repo | — | **Keep** |
-| Install folder `C:\Program Files\<productName>`, Start menu / desktop shortcut, Apps & features name, MSI file name, exe version info | `productName` | **Change to "ClearVault".** The major upgrade (same `upgradeCode`) removes the old folder and shortcut. |
-| Window title | `app.windows[0].title` and each page's `<title>` / title bar | Change |
+| Install folder `C:\Program Files\<productName>`, Start menu and desktop shortcut, Apps & features name, MSI file name, the exe's version-info description | `productName` | **Change to "ClearVault".** The major upgrade (same `upgradeCode`) removes the old folder and shortcuts. |
+| Window title | `app.windows[0].title` and each page's `<title>` and title bar | Change |
 
-**Files**
-- **`src-tauri/tauri.conf.json`:** `productName` and `title` → `"ClearVault"`. Do **not** touch `identifier` or `upgradeCode`.
-  - Check whether Tauri 2 names the installed exe after `productName` (look in `C:\Program Files\ClearVault CA\` on this PC's 0.9.4 install).
-  - If it does, set `"mainBinaryName": "ClearVault"` only if the schema supports it, so the name is fixed and does not change by accident later. Nothing in the code depends on the exe name: grep for `.exe` in `src-tauri/src` and `crates` to confirm.
-- **`src-tauri/wix/programdata.wxs`:** the Windows-version message text only; the IDs stay.
+**Files (demo part)**
+- **`src-tauri/tauri.conf.json`:** `productName` and `app.windows[0].title` → `"ClearVault"`. Touch nothing else.
+- **`src-tauri/wix/programdata.wxs`:** the `Condition Message` text only. The ids and the GUID stay.
 - **User-visible text:**
-  - all `ui/app/*.html`: `<title>`, the title bar, headings, body text, About;
+  - every `ui/app/*.html`: the `<title>`, the title bar, headings, body text and About;
   - `ui/app/wire/*.js` messages;
-  - `src-tauri/src/error.rs`, `panic.rs` and `main.rs`/`lib.rs` messages, the fatal-start and crash texts;
-  - `crates/reporting`: the PDF title or footer, the XLSX text and document properties, and the CSV header (if any), with their tests;
-  - `crates/keygen-web/ui/index.html` and `src/main.rs`, where the text is about the customer's app;
-  - `scripts/gen-notices.mjs`, the notices header.
+  - `src-tauri/src`:
+    - the `error.rs` messages;
+    - the `panic.rs` crash note and `FATAL_TEXT`;
+    - the fatal-start dialogs in `lib.rs` and `main.rs`;
+    - `commands/delete.rs` (`MSG_…protected`), `commands/files.rs` and `commands/diagnostics.rs`;
+  - `crates/reporting/src`:
+    - `pdf/layout.rs`: the header, the title and the closing text;
+    - `pdf/mod.rs`: the footer and the PDF `creator`;
+    - `excel.rs`: the titles and "ClearVault version";
+    - the tests that assert these strings, including `scan_tests.rs`.
 
-  Use the list from `git grep -n -I -i "clearvault ca"`; about 40 files.
-- Do not rename the `CVCA-` key prefix: it is printed on licences already sold.
+    Chunk 7 rewrites `layout.rs` afterwards, so a plain replacement is enough here.
+  - **The notices:** in `scripts/gen-notices.mjs`, `THIRD_PARTY_NOTICES.md` and the shipped `ui/app/third_party_notices.txt`, replace "ClearVault CA" with "ClearVault" in the same lines, by hand. Do not run the generator now: it needs `cargo-about`. The RC regenerates the notices, and the result must equal the hand edit.
+- Wording: "ClearVault CA's own code" becomes "ClearVault's own code". Check that no sentence reads badly, for example a doubled "ClearVault — ClearVault" in `<title>`. In that case keep only the page name plus "— ClearVault".
 
-**Check (Haiku runs; it must give nothing)**
-```
-git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" ":!docs/prd" ":!*.lock" | grep -v -i "formerly clearvault ca"
-```
-- `docs/plan` and `docs/prd` are history and are not changed.
-- Identifiers have no space (`ClearVaultCA`, `clearvault-ca`, `CLEARVAULT_CA_V1`), so the check does not hit them.
-- `formerly ClearVault CA` is allowed only in INSTALL.md and the release notes (chunk 12).
-- Also run `git grep -n "ClearVaultCA\|clearvault-ca\|CLEARVAULT_CA_V1\|CLEARVAULT_MACHINE_V2\|1a83bf6a-4e13-584a-8a23-eba10ab37532"` before and after. **The counts must be equal** (nothing internal was renamed).
+**Files (RC part, Friday)**
+- `crates/keygen-cli`, `crates/keygen-web` (`ui/index.html`, `ui/app.js`, `src/main.rs`, `src/lib.rs`). Chunk A rewrites these texts anyway.
+- `README.md`, `AGENTS.md`, `docs/INSTALL.md`, `docs/LICENSING_GUIDE.md` and `docs/KEYGEN_WEB.md`. Each gets one line: "ClearVault was formerly called ClearVault CA."
+- Cargo `description`s, `//!` doc comments, `deny.toml` and `src-tauri/capabilities/default.json` (`description`).
+- `node scripts/gen-notices.mjs` (chunk 12).
+
+**Never changed:**
+- `docs/plan`, `docs/prd` and the Stitch mockups in `docs/ui` (history);
+- `crates/licensing/src/test_keys.rs` (`TEST_KEY_LABEL`);
+- the test payload in `crates/core-engine/src/engine.rs`.
+
+**Checks (Haiku runs them; record the output)**
+1. **Demo grep: it must give nothing.**
+   ```
+   git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- ui/app src-tauri/src src-tauri/wix src-tauri/tauri.conf.json crates/reporting/src scripts THIRD_PARTY_NOTICES.md
+   ```
+2. **RC grep** (chunk 12): the same check over the whole tree, minus `docs/plan`, `docs/prd`, `docs/ui`, `*.lock`, `crates/licensing/src/test_keys.rs` and `crates/core-engine/src/engine.rs`. Lines containing "formerly called ClearVault CA" are allowed.
+3. **Identifier count:** before and after, `git grep -n "ClearVaultCA\|clearvault-ca\|CLEARVAULT_CA_V1\|CLEARVAULT_MACHINE_V2\|1a83bf6a-4e13-584a-8a23-eba10ab37532" -- . ":!docs/plan" | wc -l`. It must stay **35**, the value measured at `a02ec2e`.
+4. `git diff src-tauri/tauri.conf.json` shows only the two `"ClearVault"` lines.
 
 **Tests**
-- Update the string asserts in `reporting`, the `error.rs` message tests, `keygen-web` and `panic.rs`.
-- `cargo test --release -p reporting -p keygen-web -p clearvault-ca`.
-- **Upgrade test (chunk 12 step 3 and user test 1):**
-  - before: on 0.9.4, note the trial count or licence ID, a setting, and the saved results;
-  - install the 0.9.6 MSI;
-  - after:
-    - Apps & features shows one entry, "ClearVault 0.9.6";
-    - `C:\Program Files\ClearVault CA` is gone;
-    - the Start menu shows "ClearVault" only;
-    - the trial count or licence ID, the setting and Previous Scan Results are the same.
+- Update the string asserts in `reporting` and in the `error.rs` and `panic.rs` tests.
+- `cargo test --release -p reporting -p clearvault-ca`.
+- **Upgrade test:** chunk D step 5 for the demo, and chunk 12 plus user test 1 for the RC.
 
 **Verification**
-- `cargo clippy -p reporting -p keygen-web -p clearvault-ca --all-targets -- -D warnings`
+- `cargo clippy -p reporting -p clearvault-ca --all-targets -- -D warnings`
 - the tests above;
 - `node scripts/check-ui-actions.mjs`;
-- the grep check;
-- `cd ui && npm run build:css` (in case text length changes a class; the CSS is expected to be unchanged).
+- the checks above;
+- `cd ui && npm run build:css`. The CSS should not change; if it does, commit it.
+- **Dev build:** open About, Settings, the results page and a dialog. The title bar and the text say "ClearVault".
 
-**Do not** change any identifier in the first five rows of the table.
+**Do not**
+- Do not change anything in the "Keep" rows.
+- Do not set `mainBinaryName`.
+- Do not rename files.
 
 ---
 
-### Chunk 2 — Search rule in storage (#23, #24 part 2)
+### Chunk 2a — Search rule in storage (#23, #24 part 2)
 
-**Goal.** Section 2 in `storage` and `domain`, faster than the baseline, with full tests. "Fixes #23" goes with chunk 3; this commit says "Refs #23, Refs #24".
+**Goal.** Sections 2.1 and 2.2 in `storage`, faster than the baseline, with full tests. "Fixes #23" goes with chunk 3; this commit says "Refs #23, Refs #24". **Chunk 2b** (section 2.3: `explain` and the `FileRow` flags) is a separate commit right after it, described at the end of this chunk.
+
+**V7 is permanent once 0.9.5 is installed anywhere** (the demo PC). Any later change to these columns is a new V8; V7 is never edited after chunk D.
 
 **Files**
 - `crates/storage/src/schema.rs`, **V7**. Append it; never edit V1–V6.
@@ -433,15 +580,15 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
   ALTER TABLE file ADD COLUMN folder_lower TEXT NOT NULL DEFAULT '';
   CREATE INDEX idx_file_path_lower ON file (path_lower);
   ```
-- `crates/storage/src/search.rs` (new): `Kind`, `parse(&str) -> Kind`, `folder_key(path: &str) -> String` (D3 / section 2.1), `sql(&Kind) -> (String, Vec<Value>)` giving the `grp.id IN (…)` clause, and `explain(&Kind, file_name, path)`. Unit tests for `parse` and `folder_key` live in this file.
+- `crates/storage/src/search.rs` (new): `Kind`, `parse(&str) -> Kind`, `folder_key(path: &str) -> String` (D3 / section 2.1) and `sql(&Kind) -> (String, Vec<Value>)`, which gives the `grp.id IN (…)` clause. Add `mod search;` to `lib.rs`. Unit tests for `parse` and `folder_key` live in this file, including a `\\?\UNC\…` path and a path with no `\`; `folder_key` is never empty.
 - `crates/storage/src/lib.rs`
   - `write_snapshot`: `ins_file` also writes `name_lower = fold(&f.file_name)` and `folder_lower = search::folder_key(&path)`.
   - `open_connection` and `open_in_memory`: after `migrate`, call the new `backfill_search_columns(&mut conn)`. In one transaction it selects `id, file_name, path FROM file WHERE folder_lower = ''` and updates both columns, computed in Rust. With nothing to do, it costs one scan.
+  - A backfill error is returned like a migration error. The transaction rolls back, nothing is half-written, and `store::init` falls back to memory as it does today. It must never be treated as corruption: no quarantine.
   - `file_removed` and `remove_rows` are unchanged: their column lists are explicit.
 - `crates/storage/src/query.rs`
   - `where_clause` uses `search::sql` in place of the current `instr(name_lower …) OR EXISTS(path_lower)`.
-  - The page's file query stays as it is. After it, when the kind is not `Empty`, fill `name_match` and `folder_match` with `search::explain`.
-- `crates/domain/src/lib.rs`: the two `FileRow` fields (section 2.3). Fix the `FileRow` literals at about line 1348 and in `query.rs`.
+  - The page's file query stays as it is.
 
 **Tests** (`crates/storage/src/tests.rs` and `search.rs`)
 - **Rewrite `search_is_case_insensitive_on_name_and_path`** as `search_matches_names_whole_folders_and_paths`. Use a fixture whose file names cannot hit the folder needles by accident (for example `budget.xlsx`, `photo.jpg`, `notes.txt`; avoid names containing the folder text):
@@ -465,16 +612,12 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
   14. The paged groups' copies carry `files.len()` equal to `copies` (every copy is returned even when one matched).
 - **Update `search_treats_wildcards_and_quotes_literally`:** `\` now counts all groups (as `Empty`); `%`, `_`, `100__done`, `it's [odd]`, SQL injection and NUL behave as today.
 - **`search_handles_unicode_names` still passes.** Add `école` as a whole folder `ÉCOLE`.
-- **Why it matched:**
-  - `Text` sets `folder_match = "Finance"` (original case) on the copy in that folder and `None` on the other copy;
-  - a name hit sets `name_match`;
-  - `Path` with a full file path sets `name_match`.
-  - **Agreement:** over the sample fixture and every needle above, a group is returned if and only if at least one of its copies has `name_match || folder_match.is_some()`.
 - **The filter bar and the count agree:** for each needle, `total_matching` equals the number of groups collected by paging through with `limit = 2`.
 - **V6 → V7:** build a V6 database (`schema::migrate(&mut c, &MIGRATIONS[..6])`) with rows, then open it with `Store::open`. Afterwards:
   - `name_lower` and `folder_lower` equal what a fresh `write_snapshot` gives (compare row by row, including `ÉCOLE`);
   - search works;
-  - a second open does nothing.
+  - a second open does nothing;
+  - `\\?\` long-form paths in the V6 rows get the same `folder_lower` as their short form.
 - **Timing:** extend `two_hundred_thousand_files_queries_are_fast` with these needles, each printed and each under 1,000 ms in release:
   - a whole folder (`project42`);
   - a folder sequence (`documents\project42`);
@@ -482,6 +625,8 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
   - **no match** (`zzzz`), which is the worst case.
 
   Also print the write time, which goes up with the new index. Accept up to +30 % over the baseline.
+
+  Also print the **first-open time of a V6 database with 200k files** (the migration plus the backfill). Expect a few seconds, because the store opens before the window shows. Over 10 s in release goes to Opus before the commit.
 
 **Verification**
 - `cargo clippy -p domain -p storage --all-targets -- -D warnings`
@@ -499,6 +644,29 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 - Do not touch `file_removed` or `grp_removed`.
 - Do not change the sorts and the other filters.
 
+#### Chunk 2b — Why each copy matched (section 2.3)
+
+**Goal.** The flags behind chunk 3's tag and highlight. "Refs #23". This is a separate commit, so 2a can ship alone.
+
+**Files**
+- `crates/storage/src/search.rs`: `explain(&Kind, file_name: &str, path: &str) -> (bool, Option<String>)`, as in section 2.3.
+- `crates/domain/src/lib.rs`: the two `FileRow` fields (section 2.3). Fix the `FileRow` literals at about line 1348.
+- `crates/storage/src/query.rs`:
+  - `query_groups_at` already has the `Kind`, through `where_clause`; return it from there or parse once more;
+  - after the file query, when the kind is not `Empty`, fill `name_match` and `folder_match` for each `FileRow` (the literal at about line 197).
+
+**Tests**
+- `Text` sets `folder_match = "Finance"` (original case) on the copy in that folder, and `None` on the other copy.
+- A name hit sets `name_match`.
+- `Path` with a full file path sets `name_match`.
+- **Agreement:** over the chunk 2a fixture and every needle above, a group is returned if and only if at least one of its copies has `name_match || folder_match.is_some()`.
+- The 200k timing still passes (the flags cost at most 500 rows per page).
+
+**Verification**
+- `cargo clippy -p domain -p storage --all-targets -- -D warnings`
+- `cargo test --release -p domain -p storage`
+- `cargo check -p clearvault-ca -p reporting`
+
 ---
 
 ### Chunk 3 — Search UI (#23)
@@ -510,11 +678,12 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 - `ui/app/wire/results.js`
   - `toViewGroup` keeps `name_match` and `folder_match` for each file.
   - `rowHtml`:
-    - **Name match:** the file-name part of the path (after the last `\`) is wrapped in `<span class="font-semibold bg-amber-50 rounded px-0.5">`. It is built with `esc()` like the rest of the path.
+    - **Name match:** the file-name part of the path (after the last `\`) is wrapped in `<span class="font-semibold bg-amber-50 rounded px-0.5">`. Split the raw path at its last `\` first. Then `esc()` each part, and apply the existing `.replace(/\\/g, "\\<wbr>")` to the folder part only. Never insert HTML into an already-escaped string by searching it.
     - **Folder match:** a small chip after the path, `in folder <folder_match>`, styled like the existing `missing-tag` but neutral (`bg-light-surface-variant text-light-on-surface-variant`). The text goes through `esc()`. Long names truncate with a `title` holding the full text.
   - Do not touch the paging, the debounce or the count text. The count already comes from `total_matching`.
+- **If chunk 2b was cut:** do only the placeholder, and leave `rowHtml` alone.
 
-**Tests (click-path, dev build, the chunk 2 fixture copied to a temp folder and scanned)**
+**Tests (click-path, dev build, the chunk D demo folder, scanned)**
 - `budg` highlights the name in every copy.
 - `finance` shows "in folder Finance" only on the copies inside `Finance`.
 - Pasting a folder path with quotes works.
@@ -532,7 +701,7 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 
 ### Chunk 4 — Expand/collapse without re-rendering (#24 part 1)
 
-**Goal.** Toggling one group touches only that group. "Fixes #24", together with the chunk 2 numbers.
+**Goal.** Toggling one group touches only that group. "Fixes #24", together with the chunk 2a numbers.
 
 **Files: `ui/app/wire/results.js`**
 - `groupHtml`:
@@ -586,7 +755,7 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 
 ### Chunk 6 — Report errors (#7) and the unused error code (#8)
 
-**Goal.** "Fixes #7", "Fixes #8".
+**Goal.** Demo part: "Fixes #7". RC part: "Fixes #8", as a separate commit on Friday, because the client never sees it.
 
 **Files**
 - **`src-tauri/src/commands/report.rs`**
@@ -594,8 +763,8 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
     - `ReportProblem::Unavailable` → `ErrorCode::ReportsFolderUnavailable`;
     - `Failed(text)` → `failed(text)` (`ExportFailed`);
     - `NoScan` → `internal(MSG_NO_SCAN_RESULTS)`.
-  - `summary_error` and the callers at about lines 143, 266 and 293 then follow without change.
-- **`src-tauri/src/error.rs`:** remove `RecordUnavailable`, `MSG_RECORD_UNAVAILABLE` and its code mapping. Grep `record_unavailable` in `ui/app`; remove any handler.
+  - `summary_error` and the callers at about lines 143, 266 and 293 then follow without change. Checked: the only UI code that tests for `reports_folder_unavailable` is `createReport` (`results.js` about line 576). Any other code goes to the plain failure card, and `reportChecks` ignores errors from `get_report_state`.
+- **RC part, `src-tauri/src/error.rs`:** remove `RecordUnavailable`, `MSG_RECORD_UNAVAILABLE` and its code mapping. `ui/app` has no handler for it. The comment at `results_delete.js` about line 497 mentions `record_unavailable`; reword it, so the grep below comes back empty.
 - **UI:** none needed. `createReport` already shows the plain failure card for any code other than `reports_folder_unavailable`.
 
 **Tests (`report.rs` / `reports/tests.rs`)**
@@ -605,8 +774,8 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 
 **Verification**
 - `cargo clippy -p clearvault-ca --all-targets -- -D warnings`
-- `cargo test --release -p clearvault-ca report error`
-- `git grep -n -i "RecordUnavailable\|record_unavailable" src-tauri ui` gives nothing.
+- `cargo test --release -p clearvault-ca -- report error` (cargo takes one filter before `--`; libtest takes several after it)
+- RC part: `git grep -n -i "RecordUnavailable\|record_unavailable" src-tauri ui` gives nothing.
 
 ---
 
@@ -721,7 +890,7 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 | Scanning | 5 steps, never-backwards bar, time left, Cancel (confirm), menu locked, Alt+F4 asks | A (`progress` tests), C |
 | Scan end | Snapshot saved, failed / interrupted / drive disconnected / folder not accessible / no duplicates states, the snapshot kept on failure | A (`core-engine` safety, `storage`), C |
 | Results | Summary cards, skipped-files line, paging (Prev / Next, page text), 100 per page | A (`paging_bounds`), C |
-| Results | Search (all section 2 cases), "matching N groups" equals the list | A (chunk 2), C |
+| Results | Search (all section 2 cases), "matching N groups" equals the list | A (chunks 2a, 2b), C |
 | Results | Filters: category with counts, drive / location, last modified; Clear Filters (sort kept) | A (`filters_*`, `category_counts_*`, `last_modified_*`), C |
 | Results | Sorts: all 5 in the menu (8 in storage) | A (`every_sort_orders_with_stable_tiebreak`), C |
 | Results | Expand / collapse one and all | C (chunk 4) |
@@ -733,8 +902,8 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 | Reports | Errors: unreachable → Choose folder; other → plain card (#7) | A (chunk 6), C |
 | Previous Scan Results | Same page over the snapshot: all Results rows above, plus Create Report and delete | C (repeat the key Results steps) |
 | Settings | 4 protection switches (UAC once), performance Low / Balanced / High, Diagnostic Logging, Open Logs Folder, Export ZIP, Allow deleting files, excluded folders add / remove, reports folder Change… (writable, OneDrive), Save Changes, Restore Defaults (text, reset) | A (`settings` tests), C, U (UAC on a second admin account) |
-| Licence | Trial 2 scans, 50 groups A–Z, trial used page; activation page (Computer ID + Copy, activation code incl. old JSON, incomplete / invalid / wrong-computer errors), Licence Management; keygen-cli and keygen-web code output | A (`licensing`, `keygen-cli` round trip), C (with a test key on a dev build only), U (real key on a clean PC) |
-| About | Version, support details, third-party notices dialog | S (version string = 0.9.6), C |
+| Licence | Trial 2 scans, 50 groups A–Z, trial used page; Licence Management. Activation page: **demo** = today's request / response flow (unchanged); **RC** = after chunk A: Computer ID + Copy, activation code incl. old JSON, incomplete / invalid / wrong-computer errors; keygen-cli and keygen-web code output | A (`licensing`, `keygen-cli` round trip), C (with a test key on a dev build only), U (real key on a clean PC) |
+| About | Version, support details, third-party notices dialog | S (version string = 0.9.5 for the demo, 0.9.6 for the RC), C |
 | Global | No browser menus / keys (F5, Ctrl+P …), CSP-safe handlers, no `open_file` | S (`check-ui-actions.mjs`; `git grep -n "open_file" src-tauri/src` shows no registered command), C |
 | Name | No user-visible "ClearVault CA"; internal identifier counts unchanged | S (chunk B grep) |
 | Wording | No "reclaim / recoverable / freed / certif…" except "not a certificate" | S (grep below) |
@@ -753,6 +922,11 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 
 **Acceptance.** Every A, D and S row is green, or has a chunk 11 item with the failing output. The C and U rows carry over to chunk 12 and section 4.
 
+**Demo part (Thu).**
+- Run commands 1–3, 7 and 8. Run 5 and 6 only if chunk 7 or chunk 1 is in the demo and there is time.
+- Then do the demo click path on the dev build (chunk D step 5, minus the upgrade steps). The Result column is filled in for those rows only.
+- The full table is run for the RC.
+
 ---
 
 ### Chunk 10 — Installer name (#10) and file-dialog check (#16)
@@ -767,12 +941,13 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 - "Fixes #10" (the guide wording follows in chunk 12).
 
 **#16 (check only)**
-- List every place that opens a Windows dialog: `pick_folders`, `import_activation_response` (pick a file), the licence request save, `export_diagnostic_logs` (save).
+- This runs **after chunk A**, which removes the response-file picker and the request save. Check against the code at that point.
+- List every place that opens a Windows dialog: `pick_folders`, `export_diagnostic_logs` (save), and anything chunk A left.
 - For each, trace every JS caller and confirm it runs only from a click or a choice in a dialog the user answered. Found so far:
   - `start_scan.js:151` and `:262`;
   - `settings.js:105` and `:199`;
   - `results.js:540` and `:586`;
-  - `activation.js` `chooseResponseFile`; activate-from-text sends text only.
+  - after chunk A, `activation.js` sends text only.
 - Confirm that nothing runs on page load, on focus, or from a timer or poll.
 - Record the table in the #16 comment draft in the release notes. Change code only if a path without a click is found.
 
@@ -783,7 +958,8 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 ### Chunk 11 — Fixes found by the sweep (time-boxed)
 
 - One commit per fix, each with a test where possible.
-- **Time box:** Thursday 22:00. After that, anything left is triaged with the user: fix for the RC, note it in the release notes, or move it to after V1.
+- **Demo time box:** until chunk D must start (Thu 15:00). A fix that is not green by then is reverted. The feature it touches is either left out of the demo, or the user is told the workaround.
+- **RC time box:** Fri 12:00. After that, anything left is triaged with the user: fix for the RC, note it in the release notes, or move it to after V1.
 
 ---
 
@@ -815,7 +991,9 @@ git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" 
 **Steps**
 1. Haiku runs all of chunk 9's commands again. Version check: `Cargo.toml` (`[workspace.package]`), `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and the workspace entries in `Cargo.lock` all say 0.9.6, and so does About in the click-through. Do **not** grep the whole tree for `0.9.4`: the D8 line "files deleted before 0.9.4 are not listed" (in `crates/reporting` and its tests) and the storage migration comments must stay.
 2. Build the MSI with `cd ui && npm run tauri build`, then run `node scripts/release-msi.mjs`. Copy the MSI out, and delete `target\release\bundle` (disk).
-3. **Claude click-through (C rows)** on this PC: install over 0.9.4, then go through every C row in the sweep table on a test folder only, at 1024×768. Record the results in `RELEASE_SWEEP.md`.
+3. **Claude click-through (C rows)** on this PC: install over the demo 0.9.5, then go through every C row in the sweep table on a test folder only, at 1024×768. Record the results in `RELEASE_SWEEP.md`.
+   - The **0.9.4 → 0.9.6 upgrade**, which is what testers do, is user test 9 on the Server 2016 box. Install `installers\ClearVault CA_0.9.4_x64_en-US.msi`, scan, note the trial count, then install 0.9.6.
+   - Also run the **RC grep** of chunk B, and check that `node scripts/gen-notices.mjs` changed nothing but versions in the notice lines that chunk B edited by hand.
 4. **Opus final review** of the whole diff against section 1 and the DELETE_PLAN safety rules.
 5. Push the branch, open the PR to `main` ("Fixes" lines are already in the commits), and tag **`v0.9.6`** on the branch head.
 6. Create the GitHub **pre-release** "ClearVault 0.9.6 (release candidate)" with `gh release create v0.9.6 --prerelease --notes-file docs/release/0.9.6.md dist/ClearVault_0.9.6_x64.msi`. **Only after the user says go.**
@@ -847,7 +1025,7 @@ Only items observed in code or measured. Each item is one small commit and must 
 From #13 and the PRODUCTION_PLAN release checklist. Use test copies only, never client data. The order puts the most important first.
 
 **Friday afternoon, this PC (Windows 11), on the installed RC**
-1. Upgrade over 0.9.4 (chunk B upgrade test): one "ClearVault" entry in Apps & features, the old folder and shortcut gone; settings, results, trial count and licence kept; Previous Scan Results opens.
+1. Upgrade over the demo 0.9.5 on this PC: one "ClearVault" entry in Apps & features, the settings, the results and the licence kept, and Previous Scan Results opens. (The upgrade from 0.9.4 was checked on this PC in chunk D; for the RC it is repeated in test 9.)
 2. A scan of a test folder; Search (name, folder, pasted path); expand / collapse speed.
 3. Delete a file by hand, then tick it and run a delete: it leaves the list (U1). Unplug a USB stick that holds results, then delete: the rows stay (D1).
 4. Recycle Bin and permanent delete; Stop; Try again; Open Reports Folder.
@@ -857,7 +1035,7 @@ From #13 and the PRODUCTION_PLAN release checklist. Use test copies only, never 
 8. OneDrive: the warning, and an online-only folder.
 
 **Saturday, the Server 2016 box (Remote Desktop, normal user, 1024×768) and a clean PC**
-9. Clean install (WebView2 added offline), SmartScreen "Run anyway", the ProgramData folder, uninstall.
+9. **Upgrade 0.9.4 → 0.9.6** (chunk 12 step 3): one "ClearVault" entry, `C:\Program Files\ClearVault CA` gone, the trial count kept. Then a clean install (WebView2 added offline), SmartScreen "Run anyway", the ProgramData folder, uninstall.
 10. Trial: 2 scans, then "trial used"; the 50-group limit; the PDF trial banner.
 11. Activation on a clean PC with a real key: copy the Computer ID, make the code in the Licence Console, email it to yourself, and paste it from the email (D10). Also paste an old `.cvresp`'s text on a second test install.
 12. Delete on a network share, a USB stick, exFAT / FAT32, and a read-only or locked file.
@@ -872,9 +1050,9 @@ Testers get the RC on Friday, with the release notes and a short list: items 2�
 
 | Day | Work |
 |---|---|
-| **Wed 12-09** (today, evening) | Demo tier 1–3: chunks 0, B, 2. |
-| **Thu 12-10** | Demo tier 4–12: chunks 3, 4, 7, 6, 5, 1, then 9 + C-row pass + 11, then 13 (1 hour). Cut line 13:00; chunk D by 15:00, demo MSI to the user by about 17:00. Evening: chunk A starts. |
-| **Fri 12-11** | Morning: chunks A (finish, with safety review), 8 and 10, and anything cut from the demo. Afternoon: chunk 12 (RC 0.9.6: MSI, click-through, final review). Then the user says go, we publish the `v0.9.6` pre-release, the user runs tests 1–8 and testers start. |
+| **Wed 12-09** (today, evening and night) | Demo tier in section 0 order: S, 0, B, 5, 4, 2a, as far as it gets. |
+| **Thu 12-10** | The rest of the demo tier: 2b, 3, 7, 6, 1 (with its safety review), then 9 (demo part) + 11, then 13 (1 hour). Cut line 13:00; chunk D by 15:00; the demo MSI to the user by about 16:30. Evening: chunk A starts. |
+| **Fri 12-11** | Morning: chunk A (finish, with safety review), the RC parts of B and 6, chunks 8 and 10, and anything cut from the demo. Afternoon: chunk 12 (RC 0.9.6: the full sweep, MSI, click-through, final review). Then the user says go, we publish the `v0.9.6` pre-release, the user runs tests 1–8 and testers start. |
 | **Sat 12-12** | User tests 9–14 on the server and a clean PC. Tester feedback comes in. **Decision at 18:00:** path A or path B. |
 | **Sun 12-13** | Path A: release 1.0.0. Path B: RC2 testing. |
 
@@ -897,10 +1075,12 @@ Testers get the RC on Friday, with the release notes and a short list: items 2�
 
 ---
 
-## 6. Open questions for the owner
+## 6. Questions for the owner: resolved with the user's defaults
 
-1. **D1 (guard):** a missing file stays in the list when its drive or share cannot be reached (for example, a USB stick is unplugged). Keep it this way? *The plan assumes yes.*
-2. **Demo time:** what time is the client demo on Thursday? The plan aims for the MSI by about 17:00 Thu. If the demo is earlier, the cut line moves earlier, and the tail of the demo tier moves to the RC.
-3. **Versions:** the demo is 0.9.5 (not published), so the RC becomes **0.9.6** and RC2 0.9.7, because each MSI must install over the last. Is that OK? *Assumed yes.*
-4. **Publishing:** confirm who presses "publish" for the pre-release and the final release. *The plan assumes the user says go, and Claude runs `gh release create`.*
-5. **Activation code tracking:** should A and B get GitHub issues for the release notes? *The plan assumes yes; Opus opens them at chunk A.*
+1. **D1 (guard):** a missing file on a drive or share that cannot be reached now stays in the results. Only truly missing files on reachable volumes leave. *Decided: yes.*
+2. **Demo time:** the demo build is due Thursday afternoon. The cut line is 13:00, chunk D starts by 15:00, and the MSI reaches the user by about 16:30. If the user gives an earlier time, move the cut line back by the same amount; the tail of the demo tier moves to the RC.
+3. **Versions:** demo **0.9.5** (not published), RC **0.9.6**, RC2 0.9.7, final 1.0.0. *Decided.*
+4. **Publishing:** nothing goes to GitHub (no push, tag or release) until the user says go. Then Claude runs `gh release create`. *Decided.*
+5. **GitHub issues for the rename and the activation code:** optional. They do not block anything; Opus opens them at chunk A only if the user wants them tracked. Until then, the commits say "Refs" the user's request. *Decided.*
+
+**Nothing here needs the user before the demo build.**
