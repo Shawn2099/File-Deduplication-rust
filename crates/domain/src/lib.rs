@@ -700,6 +700,12 @@ pub struct FileRow {
     pub id: u64,
     pub path: PathBuf,
     pub file_name: String,
+    /// The search text matched this copy's file name. `false` when there is no search.
+    #[serde(default)]
+    pub name_match: bool,
+    /// The folder name(s), in the copy's own case, that matched the search rule on this copy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_match: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1349,11 +1355,15 @@ mod tests {
                         id: 1,
                         path: PathBuf::from(r"C:\x\a.pdf"),
                         file_name: "a.pdf".into(),
+                        name_match: false,
+                        folder_match: None,
                     },
                     FileRow {
                         id: 2,
                         path: PathBuf::from(r"D:\y\a.pdf"),
                         file_name: "a.pdf".into(),
+                        name_match: false,
+                        folder_match: None,
                     },
                 ],
             }],

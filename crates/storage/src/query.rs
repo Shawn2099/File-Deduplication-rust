@@ -193,11 +193,18 @@ pub(crate) fn query_groups_at(
                     id: r.get::<_, i64>(0)? as u64,
                     file_name: r.get(2)?,
                     path: PathBuf::from(r.get::<_, String>(3)?),
+                    name_match: false,
+                    folder_match: None,
                 },
             ))
         })?;
+        let kind = search::parse(&q.search);
         for row in rows {
-            let (gid, file) = row?;
+            let (gid, mut file) = row?;
+            if kind != search::Kind::Empty {
+                (file.name_match, file.folder_match) =
+                    search::explain(&kind, &file.file_name, &file.path.to_string_lossy());
+            }
             by_group.entry(gid).or_default().push(file);
         }
         for (id, g) in &mut groups {

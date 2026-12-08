@@ -523,6 +523,126 @@ fn search_count_and_pages_agree() {
     }
 }
 
+fn flags(s: &Store, search: &str) -> Vec<(String, bool, Option<String>)> {
+    let mut q = query();
+    q.search = search.into();
+    s.query_groups(&q)
+        .unwrap()
+        .groups
+        .into_iter()
+        .flat_map(|g| g.files)
+        .map(|f| {
+            (
+                f.path.to_string_lossy().into_owned(),
+                f.name_match,
+                f.folder_match,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn search_explains_why_each_copy_matched() {
+    let s = search_fixture();
+    // Folder name: original case on the copy in that folder only.
+    let f = flags(&s, "FINANCE");
+    let hit = f.iter().find(|x| x.0 == r"D:\FY 2526\Finance\budget.xlsx");
+    assert_eq!(hit.unwrap().2.as_deref(), Some("Finance"));
+    assert!(!hit.unwrap().1);
+    let other = f
+        .iter()
+        .find(|x| x.0 == r"D:\FY 2526\Al Shab Group\budget.xlsx");
+    assert_eq!((other.unwrap().1, other.unwrap().2.clone()), (false, None));
+    // File name.
+    let f = flags(&s, "budg");
+    assert!(f.iter().all(|x| x.1 && x.2.is_none()));
+    // Folder sequence, and folders plus the exact name.
+    let f = flags(&s, r"clients\2023");
+    let hit = f.iter().find(|x| x.0 == r"C:\Clients\2023\notes.txt");
+    assert_eq!(hit.unwrap().2.as_deref(), Some(r"Clients\2023"));
+    let f = flags(&s, r"finance\budget.xlsx");
+    let hit = f.iter().find(|x| x.0 == r"D:\FY 2526\Finance\budget.xlsx");
+    assert_eq!(
+        (hit.unwrap().1, hit.unwrap().2.as_deref()),
+        (true, Some("Finance"))
+    );
+    // A full file path: name match. A pasted folder: its own name, in the copy's case.
+    let f = flags(&s, r#""C:\Users\zed\report.doc""#);
+    assert!(
+        f.iter()
+            .find(|x| x.0 == r"C:\Users\zed\report.doc")
+            .unwrap()
+            .1
+    );
+    let f = flags(&s, r"d:\fy 2526");
+    assert!(f.iter().any(|x| x.2.as_deref() == Some("FY 2526")));
+    let f = flags(&s, r"\NAS\Share\x");
+    assert!(f.iter().all(|x| !x.1 && x.2.as_deref() == Some("x")));
+    let f = flags(&s, r"c:\backup"); // stored as \?\C:\Backup
+    assert!(f.iter().any(|x| x.2.as_deref() == Some("Backup")));
+    // A drive root gives no label; no search gives no flags.
+    assert!(flags(&s, r"D:\").iter().all(|x| !x.1 && x.2.is_none()));
+    assert!(flags(&s, "").iter().all(|x| !x.1 && x.2.is_none()));
+}
+
+#[test]
+fn explain_agrees_with_the_search_rule() {
+    let s = search_fixture();
+    let all = s.query_groups(&query()).unwrap().groups;
+    for needle in [
+        "finance",
+        "FINANCE",
+        "budg",
+        ".xlsx",
+        "copy of",
+        "al shab group",
+        "FY 2526",
+        r"Clients\2023",
+        r"2023\Clients",
+        r"finance\budget.xlsx",
+        r"finance\budg",
+        r#""D:\FY 2526\Finance""#,
+        r"D:\FY 2526",
+        r"D:\",
+        r"D:\Data\finance",
+        r"D:\Data\finance2",
+        r"E:\Data\finance",
+        r"\nas\share\x",
+        r"\NAS\Share",
+        r"\?\UNC\nas\share\x\",
+        r"c:\backup",
+        r"C:\Backup\report.doc",
+        r"\nas\sha",
+        "nas",
+        "fin",
+        "zzzz",
+    ] {
+        let mut q = query();
+        q.search = needle.into();
+        let returned: Vec<String> = s
+            .query_groups(&q)
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|g| g.id)
+            .collect();
+        let kind = crate::search::parse(needle);
+        // Iff: a group is returned exactly when one of its copies is explained. A pasted
+        // drive or share root matches the whole tree without a label, so it has no flag.
+        let root_only = matches!(needle, r"D:\" | r"\NAS\Share");
+        for g in &all {
+            let explained = g.files.iter().any(|f| {
+                let (n, d) = crate::search::explain(&kind, &f.file_name, &f.path.to_string_lossy());
+                n || d.is_some()
+            });
+            let was_returned = returned.contains(&g.id);
+            if !root_only {
+                assert_eq!(explained, was_returned, "{needle:?} group {}", g.id);
+            }
+        }
+    }
+}
+
 /// A V6 database: no `name_lower` / `folder_lower` columns yet.
 fn write_v6_database(path: &Path, r: &ScanResult) {
     let mut conn = Connection::open(path).unwrap();

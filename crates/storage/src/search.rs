@@ -145,6 +145,85 @@ pub(crate) fn sql(kind: &Kind) -> Option<(String, Vec<Value>)> {
     ))
 }
 
+/// The parts of a copy's path for [`explain`]: how many leading segments are the root (drive
+/// or `\server\share`), and all non-empty segments in their original case. The file name is
+/// the last segment.
+fn split_path(path: &str) -> (usize, Vec<String>) {
+    let p = domain::display_path(path);
+    let root = if p.starts_with(r"\\") {
+        2
+    } else if has_drive(&p) {
+        1
+    } else {
+        0
+    };
+    let segs = p
+        .split('\\')
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    (root, segs)
+}
+
+/// Why a copy matched the search (plan section 2.3): `(name_match, folder_match)`.
+/// `folder_match` is the matching folder name(s) in the copy's original case. It is `None`
+/// for [`Kind::Empty`] and when the copy matched only by its file name. Runs in Rust for the
+/// few rows of a page; it must agree with [`sql`].
+pub(crate) fn explain(kind: &Kind, file_name: &str, path: &str) -> (bool, Option<String>) {
+    match kind {
+        Kind::Empty => (false, None),
+        Kind::Text(t) => {
+            let name_match = fold(file_name).contains(t.as_str());
+            let (root, segs) = split_path(path);
+            let folders = segs.get(root..segs.len().saturating_sub(1)).unwrap_or(&[]);
+            let folder = folders.iter().find(|f| fold(f) == *t).cloned();
+            (name_match, folder)
+        }
+        Kind::Segments(s) => {
+            let needle: Vec<&str> = s.split('\\').filter(|x| !x.is_empty()).collect();
+            let (root, segs) = split_path(path);
+            let from = root.min(segs.len());
+            // Folders plus the file name, folded like `folder_lower || name_lower`.
+            let items: Vec<String> = segs[from..].iter().map(|x| fold(x)).collect();
+            let (mut name_match, mut folder) = (false, None);
+            let n = needle.len();
+            if n > 0 && items.len() >= n {
+                for i in 0..=items.len() - n {
+                    if items[i..i + n].iter().zip(&needle).all(|(a, b)| a == b) {
+                        let ends_at_name = i + n == items.len();
+                        name_match |= ends_at_name;
+                        let folder_end = if ends_at_name { i + n - 1 } else { i + n };
+                        if folder.is_none() && folder_end > i {
+                            folder = Some(segs[from + i..from + folder_end].join(r"\"));
+                        }
+                    }
+                }
+            }
+            (name_match, folder)
+        }
+        Kind::Path { short, .. } => {
+            let full = fold(&domain::display_path(path));
+            if full == *short {
+                return (true, None);
+            }
+            if !full.starts_with(&format!(r"{short}\")) {
+                return (false, None);
+            }
+            // Below the pasted folder: label it with the pasted folder's own name.
+            let (root, segs) = split_path(path);
+            let pasted = short.split('\\').filter(|x| !x.is_empty()).count();
+            let want = if short.starts_with(r"\\") { 2 } else { 1 };
+            let depth = pasted.saturating_sub(want);
+            let label = if depth == 0 {
+                None
+            } else {
+                segs.get(root + depth - 1).cloned()
+            };
+            (false, label)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
