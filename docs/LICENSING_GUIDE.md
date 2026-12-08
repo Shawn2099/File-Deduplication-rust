@@ -1,12 +1,11 @@
 # Licensing guide (for the person who issues licences)
 
-SoleCopy licences work offline. The customer sends a request file. You sign it. They import your reply.
+SoleCopy licences work offline. Licences issued for ClearVault CA do not work in SoleCopy; issue new ones (key format `SC-`). Never commit or print the private key. The customer sends a request file. You sign it. They import your reply.
 You sign with a private key. Only you have it.
 
 ## Getting keygen-cli
 
-Build it from this repository with `cargo build --release -p keygen-cli`; the program is `target
-elease\keygen-cli.exe`.
+Build it from this repository with `cargo build --release -p keygen-cli`; the program is `target\release\keygen-cli.exe`.
 Keep a copy in the same folder as your keys and run it from there in PowerShell as `.\keygen-cli.exe` (PowerShell needs the `.\`).
 Never give keygen-cli or the private key to customers.
 
@@ -29,10 +28,10 @@ If the public key in the app changes, every old licence stops working. Generate 
 ## Issue a licence
 
 1. Make a licence key: `keygen-cli new-key`. It prints `SC-XXXX-XXXX-XXXX-XXXX`. Give it to the customer.
-2. The customer enters the key in the app and saves a `.cvreq` request file. They send it to you.
+2. The customer enters the key in the app and saves `SoleCopy_Activation_Request.cvreq`. They send it to you.
 3. Sign it:
    `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request customer.cvreq --out customer.cvresp`
-4. Send `customer.cvresp` back. They import it in the app.
+4. Send `customer.cvresp` back (the console names it `<org>_<last 4 of key>.cvresp`) to the customer's email. They import it in the app.
 5. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.cvresp`
 
 Each signing adds one line to `licence_register.csv`, next to the private key.
