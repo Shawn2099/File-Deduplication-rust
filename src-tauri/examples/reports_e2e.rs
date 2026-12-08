@@ -295,6 +295,7 @@ fn delete(env: &Env, ids: &[u64], mode: DeleteMode) -> (DeleteStatus, u128) {
                         lock: &env.lock,
                         user: &user,
                         pc: &pc,
+                        root_present: &|_| true,
                     },
                     log,
                 );

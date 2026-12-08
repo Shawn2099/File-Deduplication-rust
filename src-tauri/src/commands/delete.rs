@@ -542,6 +542,7 @@ fn start_delete_blocking(
                         lock: &lock,
                         user: &user,
                         pc: &pc,
+                        root_present: &platform_root_present,
                     },
                     log,
                 )
@@ -611,6 +612,32 @@ pub struct RunInput<'a> {
     /// Windows user and PC name, written to every log row.
     pub user: &'a str,
     pub pc: &'a str,
+    /// True when a drive or share (as `domain::drive_of` returns it: `D:` or `\server\share`)
+    /// can be reached now. Decides whether a file found missing leaves the results (D1).
+    pub root_present: &'a dyn Fn(&str) -> bool,
+}
+
+/// The real probe: the root's top folder exists now.
+fn platform_root_present(root: &str) -> bool {
+    Path::new(&format!("{root}\\")).is_dir()
+}
+
+/// A file the run found missing leaves the results only when its drive or share can be
+/// reached now (D1): an unplugged USB stick also reports "path not found". The root is probed
+/// once per run, so a dead share costs one timeout.
+fn missing_and_reachable(
+    o: &FileOutcome,
+    roots: &mut HashMap<String, bool>,
+    present: &dyn Fn(&str) -> bool,
+) -> bool {
+    if !matches!(o.result, FileResult::Skipped(Reason::Missing)) {
+        return false;
+    }
+    let root = domain::drive_of(&o.path.to_string_lossy());
+    if root.is_empty() {
+        return false;
+    }
+    *roots.entry(root).or_insert_with_key(|r| present(r))
 }
 
 fn utc_now() -> String {
@@ -719,6 +746,7 @@ fn flush(store: &StoreHandle, ids: &mut Vec<u64>) {
 pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
     let mut pending_ids: Vec<u64> = Vec::new();
     let mut handled: usize = 0;
+    let mut roots: HashMap<String, bool> = HashMap::new();
     let end = run(
         inp.req,
         inp.mode,
@@ -742,7 +770,7 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
                     inp.cancel.store(true, Ordering::Relaxed);
                 }
             }
-            if rec.is_gone() {
+            if rec.is_gone() || missing_and_reachable(&o, &mut roots, inp.root_present) {
                 pending_ids.push(o.id);
             }
             if pending_ids.len() >= STORE_BATCH || handled.is_multiple_of(STORE_BATCH) {
@@ -1082,6 +1110,33 @@ mod tests {
         prot: &ProtectionSet,
         run_id: &str,
     ) -> (RunEnd, DeleteStatus) {
+        run_it_with(
+            h,
+            env,
+            folder_fs,
+            dfs,
+            req,
+            mode,
+            confirmed,
+            prot,
+            run_id,
+            &|_| true,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn run_it_with(
+        h: &StoreHandle,
+        env: &Env,
+        folder_fs: &dyn FolderFs,
+        dfs: &dyn DeleteFs,
+        req: &[u64],
+        mode: Mode,
+        confirmed: &[u64],
+        prot: &ProtectionSet,
+        run_id: &str,
+        root_present: &dyn Fn(&str) -> bool,
+    ) -> (RunEnd, DeleteStatus) {
         let loaded = load_groups(&h.lock(), req).unwrap();
         let (shared, slot) = (Shared::default(), DeleteSlot::default());
         let cancel = slot.claim(&shared, 0, run_id, req.len() as u64).unwrap();
@@ -1105,6 +1160,7 @@ mod tests {
                 lock: &env.lock,
                 user: "me",
                 pc: "pc",
+                root_present,
             },
             log,
         );
@@ -1727,6 +1783,286 @@ mod tests {
         let text = std::fs::read_to_string(csv_path(&h)).unwrap();
         assert!(text.contains("Not confirmed"));
         assert!(!text.contains("Stopped before this file"));
+    }
+
+    /// `Fake`, except that one file is missing and one has changed since the scan.
+    struct MissingFs {
+        missing: &'static str,
+        changed: &'static str,
+    }
+
+    impl DeleteFs for MissingFs {
+        fn same_size_and_mtime(&self, p: &Path, s: u64, m: i64) -> Result<bool, Missing> {
+            if !self.missing.is_empty() && p.to_string_lossy().ends_with(self.missing) {
+                Err(Missing)
+            } else if !self.changed.is_empty() && p.ends_with(self.changed) {
+                Ok(false)
+            } else {
+                Fake.same_size_and_mtime(p, s, m)
+            }
+        }
+        fn identity(&self, p: &Path) -> Option<FileIdentity> {
+            Fake.identity(p)
+        }
+        fn bin_check(&self, p: &Path, s: u64) -> BinCheck {
+            Fake.bin_check(p, s)
+        }
+        fn recycle(&self, p: &Path) -> RecycleOutcome {
+            Fake.recycle(p)
+        }
+        fn delete_permanently(&self, p: &Path) -> PermanentOutcome {
+            Fake.delete_permanently(p)
+        }
+    }
+
+    fn missing_store() -> StoreHandle {
+        store_with(vec![
+            group("h1", &[r"C:\d\a.txt", r"C:\d\b.txt", r"C:\d\c.txt"]),
+            group("h2", &[r"C:\e\d1.txt", r"C:\e\e1.txt", r"C:\e\f1.txt"]),
+            group("h3", &[r"C:\f\m.txt", r"C:\f\n.txt"]),
+        ])
+    }
+
+    fn page(h: &StoreHandle) -> domain::GroupPage {
+        h.lock()
+            .query_groups(&domain::GroupQuery {
+                source: domain::ResultSource::Current,
+                search: String::new(),
+                extensions: vec![],
+                categories: vec![],
+                drives: vec![],
+                modified: Default::default(),
+                sort: Default::default(),
+                offset: 0,
+                limit: 100,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn missing_file_leaves_the_results_in_a_three_copy_group() {
+        let h = missing_store();
+        let env = Env::new();
+        let before = h.lock().summary().unwrap().unwrap();
+        let facts_before = h.lock().scan_facts().unwrap().unwrap();
+        let original = h.lock().load_scan_result_at_scan().unwrap();
+        let (a, d1) = (id_of(&h, "a.txt"), id_of(&h, "d1.txt"));
+        let fs = MissingFs {
+            missing: "a.txt",
+            changed: "",
+        };
+        let (_, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &fs,
+            &[a, d1],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+        );
+        assert_eq!((s.recycled, s.skipped), (1, 1));
+        assert!(!all_ids(&h).iter().any(|f| f.0 == a || f.0 == d1));
+        let p = page(&h);
+        let copies: Vec<u64> = p.groups.iter().map(|g| g.copies).collect();
+        assert_eq!(copies, [2, 2, 2]);
+        assert_eq!(p.total_matching, 3);
+        let after = h.lock().summary().unwrap().unwrap();
+        assert_eq!(after.extra_copies, before.extra_copies - 2);
+        assert!(after.extra_bytes < before.extra_bytes);
+        // Only the recycled file counts as deleted.
+        assert_eq!(after.deleted_files, 1);
+        let counts = h.lock().deletion_counts().unwrap();
+        assert_eq!((counts.recycled, counts.skipped, counts.rows), (1, 1, 2));
+        // The log keeps the missing file as skipped / missing, in the database and the CSV.
+        // (`deletions()` lists only files that are gone, so the skip shows in the counts.)
+        let rows = csv_rows(&csv_path(&h));
+        assert_eq!(rows.len(), 3);
+        let skipped = rows
+            .iter()
+            .find(|r| r.iter().any(|c| c.ends_with("a.txt")))
+            .unwrap();
+        assert!(skipped.iter().any(|c| c == "Skipped"));
+        assert!(skipped
+            .iter()
+            .any(|c| c == "Moved or deleted since the scan"));
+
+        // The scan's own record is untouched.
+        let facts = h.lock().scan_facts().unwrap().unwrap();
+        assert_eq!(
+            (
+                facts.found_groups,
+                facts.found_extra_copies,
+                facts.found_extra_bytes
+            ),
+            (
+                facts_before.found_groups,
+                facts_before.found_extra_copies,
+                facts_before.found_extra_bytes
+            )
+        );
+        assert_eq!(h.lock().load_scan_result_at_scan().unwrap(), original);
+    }
+
+    #[test]
+    fn missing_file_in_a_two_copy_group_removes_the_group() {
+        let h = missing_store();
+        let env = Env::new();
+        let before = h.lock().summary().unwrap().unwrap();
+        let m = id_of(&h, "m.txt");
+        let counting = Counting {
+            touched: std::sync::atomic::AtomicUsize::new(0),
+        };
+        struct OneMissing<'a>(&'a Counting);
+        impl DeleteFs for OneMissing<'_> {
+            fn same_size_and_mtime(&self, p: &Path, s: u64, mt: i64) -> Result<bool, Missing> {
+                if p.ends_with("m.txt") {
+                    Err(Missing)
+                } else {
+                    self.0.same_size_and_mtime(p, s, mt)
+                }
+            }
+            fn identity(&self, p: &Path) -> Option<FileIdentity> {
+                self.0.identity(p)
+            }
+            fn bin_check(&self, p: &Path, s: u64) -> BinCheck {
+                self.0.bin_check(p, s)
+            }
+            fn recycle(&self, p: &Path) -> RecycleOutcome {
+                self.0.recycle(p)
+            }
+            fn delete_permanently(&self, p: &Path) -> PermanentOutcome {
+                self.0.delete_permanently(p)
+            }
+        }
+        run_it(
+            &h,
+            &env,
+            &real(),
+            &OneMissing(&counting),
+            &[m],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+        );
+        let p = page(&h);
+        assert_eq!(p.total_matching, 2);
+        assert!(!all_ids(&h).iter().any(|f| f.2.ends_with("n.txt")));
+        assert_eq!(
+            h.lock().summary().unwrap().unwrap().groups,
+            before.groups - 1
+        );
+        // The other copy was never touched.
+        assert_eq!(counting.touched.load(Ordering::SeqCst), 0);
+        assert_eq!(h.lock().summary().unwrap().unwrap().deleted_files, 0);
+    }
+
+    #[test]
+    fn missing_file_on_an_unreachable_root_stays() {
+        let h = missing_store();
+        let env = Env::new();
+        let a = id_of(&h, "a.txt");
+        let fs = MissingFs {
+            missing: "a.txt",
+            changed: "",
+        };
+        run_it_with(
+            &h,
+            &env,
+            &real(),
+            &fs,
+            &[a],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+            &|_| false,
+        );
+        assert!(all_ids(&h).iter().any(|f| f.0 == a));
+        assert_eq!(page(&h).groups.iter().map(|g| g.copies).max(), Some(3));
+        // The log row is still written.
+        let counts = h.lock().deletion_counts().unwrap();
+        assert_eq!((counts.skipped, counts.rows), (1, 1));
+    }
+
+    #[test]
+    fn missing_probe_runs_once_per_root() {
+        let h = missing_store();
+        let env = Env::new();
+        let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
+        let fs = MissingFs {
+            missing: ".txt",
+            changed: "",
+        };
+        let calls = std::cell::RefCell::new(Vec::<String>::new());
+        let probe = |r: &str| {
+            calls.borrow_mut().push(r.to_owned());
+            true
+        };
+        run_it_with(
+            &h,
+            &env,
+            &real(),
+            &fs,
+            &[a, b],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+            &probe,
+        );
+        assert_eq!(*calls.borrow(), ["C:"]);
+        assert!(!all_ids(&h).iter().any(|f| f.0 == a || f.0 == b));
+    }
+
+    #[test]
+    fn other_skip_reasons_stay_in_the_results() {
+        let h = missing_store();
+        let env = Env::new();
+        let (a, d1, m) = (id_of(&h, "a.txt"), id_of(&h, "d1.txt"), id_of(&h, "m.txt"));
+        // a changed since the scan, d1 is protected, m is not confirmed (permanent mode).
+        let prot = ProtectionSet::from_entries(vec![(
+            PathBuf::from(r"C:\e"),
+            core_engine::protections::ProtectionReason::Protected,
+        )]);
+        let fs = MissingFs {
+            missing: "",
+            changed: "a.txt",
+        };
+        let (_, s) = run_it(
+            &h,
+            &env,
+            &real(),
+            &fs,
+            &[a, d1, m],
+            Mode::Permanent,
+            &[],
+            &prot,
+            "run1",
+        );
+        assert_eq!((s.deleted, s.recycled, s.skipped), (0, 0, 3));
+        let ids: Vec<u64> = all_ids(&h).iter().map(|f| f.0).collect();
+        assert!(ids.contains(&a) && ids.contains(&d1) && ids.contains(&m));
+    }
+
+    #[test]
+    fn platform_probe_needs_an_existing_root() {
+        assert!(!platform_root_present(r"\\no-such-server-clearvault\share"));
+        assert!(!missing_and_reachable(
+            &FileOutcome {
+                id: 1,
+                group_id: 1,
+                path: PathBuf::from("relative.txt"),
+                size: 1,
+                kept_path: None,
+                result: FileResult::Skipped(Reason::Missing),
+                os_code: None,
+            },
+            &mut HashMap::new(),
+            &|_| true,
+        ));
     }
 
     #[test]
