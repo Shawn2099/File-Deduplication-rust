@@ -47,9 +47,9 @@ SoleCopy Internal Offline Keygen CLI
 USAGE:
   keygen-cli generate-keys [--out-dir <dir>]
   keygen-cli new-key
-  keygen-cli sign-request --private-key <hex|path> --request <file.cvreq> [--org <name>] [--out <file.cvresp>] [--register <file.csv>]
-  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.cvresp>] [--register <file.csv>]
-  keygen-cli verify       --public-key <hex|path> --response <file.cvresp>
+  keygen-cli sign-request --private-key <hex|path> --request <file.screq> [--org <name>] [--out <file.scresp>] [--register <file.csv>]
+  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.scresp>] [--register <file.csv>]
+  keygen-cli verify       --public-key <hex|path> --response <file.scresp>
 
   --org on sign-request overrides the organisation written in the request.
   --register: CSV log of issued licences (default: licence_register.csv next to the private key).

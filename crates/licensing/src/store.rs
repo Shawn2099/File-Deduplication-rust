@@ -1,8 +1,8 @@
 //! Where the trial count and the licence live.
 //!
-//! * `<dir>\trial.cvs`: the trial count, last-seen time and an HMAC over them.
+//! * `<dir>\trial.scs`: the trial count, last-seen time and an HMAC over them.
 //! * a mirror of the same text in the registry (`HKCU\Software\SoleCopy`).
-//! * `<dir>\licence.cvl`: the signed activation response, exactly as issued. It is verified
+//! * `<dir>\licence.scl`: the signed activation response, exactly as issued. It is verified
 //!   with the public key on every load, so it needs no HMAC, mirror or clock.
 //!
 //! The trial data is a deterrent only: the HMAC secret is inside the program. Rules (fail
@@ -15,8 +15,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const TRIAL_FILE: &str = "trial.cvs";
-pub const LICENCE_FILE: &str = "licence.cvl";
+pub const TRIAL_FILE: &str = "trial.scs";
+pub const LICENCE_FILE: &str = "licence.scl";
 /// A clock this far behind the last time seen counts as tampering.
 pub const ROLLBACK_TOLERANCE_SECS: i64 = 24 * 60 * 60;
 /// `last_seen` is only rewritten when it moved forward by at least this much.

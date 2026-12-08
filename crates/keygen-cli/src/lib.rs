@@ -94,7 +94,7 @@ pub fn new_licence_key() -> Result<String, String> {
     Ok(make_key(random))
 }
 
-/// Parses the text of a `.cvreq` file.
+/// Parses the text of a `.screq` file.
 pub fn parse_request(text: &str) -> Result<ActivationRequest, String> {
     serde_json::from_str(text.trim().trim_start_matches('\u{feff}'))
         .map_err(|e| format!("Invalid request file: {e}"))
@@ -115,7 +115,7 @@ pub fn manual_request(
     }
 }
 
-/// The exact `.cvresp` file content.
+/// The exact `.scresp` file content.
 pub fn response_json(resp: &ActivationResponse) -> Result<String, String> {
     serde_json::to_string_pretty(resp).map_err(|e| e.to_string())
 }
@@ -125,7 +125,7 @@ pub fn public_key_hex(key: &SigningKey) -> String {
     hex::encode(key.verifying_key().to_bytes())
 }
 
-/// Checks a `.cvresp` text against a public key. Returns the response if the signature holds.
+/// Checks a `.scresp` text against a public key. Returns the response if the signature holds.
 pub fn verify_response_text(
     verifying_key: &VerifyingKey,
     text: &str,

@@ -1,6 +1,6 @@
 //! Trial and offline licensing (Phase 7).
 //!
-//! Activation is offline: the app writes a `.cvreq` request (machine ID, licence key,
+//! Activation is offline: the app writes a `.screq` request (machine ID, licence key,
 //! organisation); the vendor signs it with `keygen-cli` (Ed25519); the user imports the
 //! response, which is verified against the public key in `public_key.rs` and the machine ID.
 //! The signed response is kept as is and re-verified on every start. The trial (2 scans, 50
@@ -121,7 +121,7 @@ pub fn licence_id(response: &ActivationResponse) -> String {
     hex::encode(&hasher.finalize()[..8]).to_uppercase()
 }
 
-/// Parses a response from a `.cvresp` file or pasted text (any whitespace/line breaks).
+/// Parses a response from a `.scresp` file or pasted text (any whitespace/line breaks).
 pub fn parse_response(text: &str) -> Result<ActivationResponse, LicenceError> {
     if text.len() > MAX_FILE_BYTES {
         return Err(LicenceError::InvalidResponse);

@@ -22,9 +22,9 @@ The trial allows 2 scans. Each trial scan shows the first 50 duplicate groups, A
 ## Activate a licence
 Activation works without internet.
 1. Menu > Licence Management > Activate Licence. Enter your licence key and organisation name.
-2. Click **Save request file**. This saves `SoleCopy_Activation_Request.cvreq`.
+2. Click **Save request file**. This saves `SoleCopy_Activation_Request.screq`.
 3. Email that file to support@innoviztatechnologies.com.
-4. You get a reply file (`.cvresp`). Open the same page and use **Import the reply**.
+4. You get a reply file (`.scresp`). Open the same page and use **Import the reply**.
 
 A licence works on one computer. For a new PC, send a new request file with the same key.
 

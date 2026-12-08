@@ -87,7 +87,7 @@
     var actions = el("div", "actions");
     var copy = el("button", "", "Copy"); copy.type = "button";
     copy.addEventListener("click", function () { copyText(data.response_text, copy); });
-    var dl2 = el("button", "secondary", "Download .cvresp"); dl2.type = "button";
+    var dl2 = el("button", "secondary", "Download .scresp"); dl2.type = "button";
     dl2.addEventListener("click", function () {
       var blob = new Blob([data.response_text], { type: "application/json" });
       var url = URL.createObjectURL(blob);
@@ -160,7 +160,7 @@
     showError("activate-error", "");
     $("activate-result").textContent = "";
     var text = $("request-text").value;
-    if (!text.trim()) { showError("activate-error", "Choose a .cvreq file or paste the request text first."); return; }
+    if (!text.trim()) { showError("activate-error", "Choose a .screq file or paste the request text first."); return; }
     var body = { request_text: text };
     var org = $("org-override").value.trim();
     if (org) { body.org_override = org; }

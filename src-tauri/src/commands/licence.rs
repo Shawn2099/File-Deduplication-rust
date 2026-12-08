@@ -1,6 +1,6 @@
 //! Trial and offline licence activation (Phase 7).
 //!
-//! Flow: `create_activation_request` / `export_activation_request` (a `.cvreq` file for the
+//! Flow: `create_activation_request` / `export_activation_request` (a `.screq` file for the
 //! vendor) then `import_activation_response` with the signed answer (file or pasted text).
 
 use crate::error::{
@@ -79,7 +79,7 @@ fn log_licence<T>(what: &str, result: &IpcResult<T>) {
     crate::events::licence_event(what, &code);
 }
 
-/// Saves the activation request as a `.cvreq` file; returns the saved path or `None` if the
+/// Saves the activation request as a `.screq` file; returns the saved path or `None` if the
 /// user cancelled the Save dialog.
 #[tauri::command]
 pub async fn export_activation_request(
@@ -99,8 +99,8 @@ pub async fn export_activation_request(
         .dialog()
         .file()
         .set_title("Save activation request")
-        .set_file_name("SoleCopy_Activation_Request.cvreq")
-        .add_filter("SoleCopy activation request", &["cvreq"])
+        .set_file_name("SoleCopy_Activation_Request.screq")
+        .add_filter("SoleCopy activation request", &["screq"])
         .blocking_save_file()
     else {
         return Ok(None);
@@ -131,7 +131,7 @@ pub async fn import_activation_response(
                 .dialog()
                 .file()
                 .set_title("Choose the activation response file")
-                .add_filter("SoleCopy activation response", &["cvresp", "json", "txt"])
+                .add_filter("SoleCopy activation response", &["scresp", "json", "txt"])
                 .blocking_pick_file()
             else {
                 crate::events::licence_event("activation response import", "cancelled");
@@ -253,10 +253,10 @@ mod tests {
     fn response_files_over_the_limit_are_refused() {
         let dir = std::env::temp_dir().join(format!("cv-ipc-file-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let big = dir.join("big.cvresp");
+        let big = dir.join("big.scresp");
         std::fs::write(&big, vec![b'x'; 70_000]).unwrap();
         assert!(read_small_file(&big).is_err());
-        let ok = dir.join("ok.cvresp");
+        let ok = dir.join("ok.scresp");
         std::fs::write(&ok, b"{}").unwrap();
         assert_eq!(read_small_file(&ok).unwrap(), "{}");
         assert!(read_small_file(&dir).is_err());

@@ -28,11 +28,11 @@ If the public key in the app changes, every old licence stops working. Generate 
 ## Issue a licence
 
 1. Make a licence key: `keygen-cli new-key`. It prints `SC-XXXX-XXXX-XXXX-XXXX`. Give it to the customer.
-2. The customer enters the key in the app and saves `SoleCopy_Activation_Request.cvreq`. They send it to you.
+2. The customer enters the key in the app and saves `SoleCopy_Activation_Request.screq`. They send it to you.
 3. Sign it:
-   `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request customer.cvreq --out customer.cvresp`
-4. Send `customer.cvresp` back (the console names it `<org>_<last 4 of key>.cvresp`) to the customer's email. They import it in the app.
-5. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.cvresp`
+   `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request customer.screq --out customer.scresp`
+4. Send `customer.scresp` back (the console names it `<org>_<last 4 of key>.scresp`) to the customer's email. They import it in the app.
+5. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.scresp`
 
 Each signing adds one line to `licence_register.csv`, next to the private key.
 Use `--register <file>` to keep it somewhere else. It has the time, key, organisation, machine ID and licence ID.
@@ -53,7 +53,7 @@ See [KEYGEN_WEB.md](KEYGEN_WEB.md).
 
 A licence works on one computer only. The new PC has a new machine ID.
 
-1. Ask the customer for a new `.cvreq` from the new PC. Use the same licence key.
+1. Ask the customer for a new `.screq` from the new PC. Use the same licence key.
 2. Check the register. Confirm the old PC is retired.
 3. Sign the new request as usual.
 4. The tool warns that the key was issued to another computer. This is expected here.

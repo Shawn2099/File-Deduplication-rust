@@ -238,7 +238,7 @@ From chunk 2a on, the first dev-build start migrates that database to V7, and 0.
 | D11 | The code stores `issued_at_utc` and the organisation as UTF-8 text with lengths, not as re-formatted values. | The signature is over these exact strings. Any re-formatting would break verification. |
 | D12 | The request and response file steps leave the app: the two request commands and the response-file picker are removed. `keygen-cli` and `keygen-web` still read `.cvreq` files and still write `.cvresp` and the register. | No code that nothing uses is left in the app, and the vendor tools stay backward-compatible. |
 | D13 | **Rename to "ClearVault"** in everything the user sees, including `productName`, which sets the install folder (`C:\Program Files\ClearVault`), the Start menu and desktop shortcuts, the Apps & features name, the exe's version-info description and the MSI name. The exe stays `clearvault-ca.exe` (Cargo package name); **do not add `mainBinaryName`**. | Verified on this PC: 0.9.4 is installed as `C:\Program Files\ClearVault CA\clearvault-ca.exe`, so the folder follows `productName` and the exe does not. The per-user data folder is `panic::IDENTIFIER` (`com.innovizta.clearvault-ca`, which matches `identifier`, with a test). WebView2 data sits inside it, and the single-instance lock uses `identifier`. The trial and licence live in `%ProgramData%\ClearVaultCA` and `HKCU\Software\ClearVaultCA`. All of them stay, so no data moves. The same `upgradeCode` makes the 0.9.5 MSI a major upgrade, which removes the old "ClearVault CA" folder and shortcuts; the ProgramData folder is kept because it is not empty, as in earlier upgrades. |
-| D14 | Internal identifiers stay: `identifier`, `panic::IDENTIFIER`, `upgradeCode`, the WiX ids (`ClearVaultCADataFolder` …), the ProgramData, registry and Local AppData names, `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, the `CVCA-` key prefix, **`TEST_KEY_LABEL`** (its text is hashed into the test signing key), the Cargo package and exe name `clearvault-ca`, crate and file names (`dialog_close_clearvault_ca.html` …), and the repo. | Changing any of them would lose the trial count, licences or settings, or invalidate keys already sold. |
+| D14 | **SUPERSEDED (user decision 2026-12-09): full rename to SoleCopy including internal identifiers (identifier, ProgramData, registry, key prefix, activation file extensions, WiX ids). No backward compatibility; clean installs only.** Internal identifiers stay: `identifier`, `panic::IDENTIFIER`, `upgradeCode`, the WiX ids (`ClearVaultCADataFolder` …), the ProgramData, registry and Local AppData names, `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, the `CVCA-` key prefix, **`TEST_KEY_LABEL`** (its text is hashed into the test signing key), the Cargo package and exe name `clearvault-ca`, crate and file names (`dialog_close_clearvault_ca.html` …), and the repo. | Changing any of them would lose the trial count, licences or settings, or invalidate keys already sold. |
 
 ---
 
@@ -490,17 +490,17 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 ### Chunk B — Rename to "ClearVault" everywhere the user can see it
 
-**Goal.** D13 and D14. Upgrades keep the trial count, licence, settings and saved results. The **demo part** is everything that ships in the MSI or that the client sees. The **RC part** is vendor tools, docs, notices regeneration and code comments.
+**SUPERSEDED (user decision 2026-12-09): full rename to SoleCopy including internal identifiers (identifier, ProgramData, registry, key prefix, activation file extensions, WiX ids). No backward compatibility; clean installs only.** **Goal.** D13 and D14. Upgrades keep the trial count, licence, settings and saved results. The **demo part** is everything that ships in the MSI or that the client sees. The **RC part** is vendor tools, docs, notices regeneration and code comments.
 
 **What drives what (verified on this PC and in the code):**
 
 | Item | Driven by | Action |
 |---|---|---|
-| Per-user data `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results, WebView2 data) | `panic::IDENTIFIER` (hard-coded; a test checks it equals `identifier`); used by `state::data_dir` | **Keep** |
+| Per-user data `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results, WebView2 data) | `panic::IDENTIFIER` (hard-coded; a test checks it equals `identifier`); used by `state::data_dir` | **Superseded: rename (2026-12-09)** |
 | Single-instance lock | `identifier` (tauri-plugin-single-instance) | **Keep** |
-| `%ProgramData%\ClearVaultCA` (trial, licence) | `licensing::default_state_dir`, `wix/programdata.wxs` | **Keep** |
-| `HKCU\Software\ClearVaultCA` (trial mirror); `HKLM\SOFTWARE\Innovizta\ClearVaultCA` (protection flag) | `store.rs`, `registry.rs`, `protections.rs` | **Keep** |
-| `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, `CVCA-` keys, `TEST_KEY_LABEL` | `licensing` | **Keep** |
+| `%ProgramData%\ClearVaultCA` (trial, licence) | `licensing::default_state_dir`, `wix/programdata.wxs` | **Superseded: rename (2026-12-09)** |
+| `HKCU\Software\ClearVaultCA` (trial mirror); `HKLM\SOFTWARE\Innovizta\ClearVaultCA` (protection flag) | `store.rs`, `registry.rs`, `protections.rs` | **Superseded: rename (2026-12-09)** |
+| `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, `CVCA-` keys, `TEST_KEY_LABEL` | `licensing` | **Superseded: rename (2026-12-09)** |
 | MSI upgrade | `bundle.windows.wix.upgradeCode`, WiX ids | **Keep** |
 | The exe `clearvault-ca.exe` | Cargo package name (0.9.4 installs `C:\Program Files\ClearVault CA\clearvault-ca.exe`) | **Keep.** Do **not** add `mainBinaryName`. |
 | Crate names, `dialog_close_clearvault_ca.html` and other file names, the repo | — | **Keep** |
@@ -546,7 +546,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
    git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- ui/app src-tauri/src src-tauri/wix src-tauri/tauri.conf.json crates/reporting/src scripts THIRD_PARTY_NOTICES.md
    ```
 2. **RC grep** (chunk 12): the same check over the whole tree, minus `docs/plan`, `docs/prd`, `docs/ui`, `*.lock`, `crates/licensing/src/test_keys.rs` and `crates/core-engine/src/engine.rs`. Lines containing "formerly called ClearVault CA" are allowed.
-3. **Identifier count:** before and after, `git grep -n "ClearVaultCA\|clearvault-ca\|CLEARVAULT_CA_V1\|CLEARVAULT_MACHINE_V2\|1a83bf6a-4e13-584a-8a23-eba10ab37532" -- . ":!docs/plan" | wc -l`. It must stay **35**, the value measured at `a02ec2e`.
+3. **Identifier count:** superseded (2026-12-09): no old identifiers may remain; the final grep for the old name must be empty (no backward compatibility, clean installs only).
 4. `git diff src-tauri/tauri.conf.json` shows only the two `"ClearVault"` lines.
 
 **Tests**

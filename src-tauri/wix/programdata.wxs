@@ -24,7 +24,7 @@
     <DirectoryRef Id="TARGETDIR">
      <Directory Id="CommonAppDataFolder" Name="CommonAppData">
       <Directory Id="SoleCopyDataDir" Name="SoleCopy">
-        <Component Id="SoleCopyDataFolder" Guid="{0C143CAB-6EF8-4315-8ED8-152B0DE452DE}">
+        <Component Id="SoleCopyDataFolder" Guid="{4E6C2609-9E15-4AD3-9741-1E11BCCD47F7}">
           <CreateFolder>
             <util:PermissionEx User="[WIX_ACCOUNT_USERS]" GenericRead="yes" GenericWrite="yes" GenericExecute="yes" Delete="yes" Synchronize="yes" />
           </CreateFolder>
