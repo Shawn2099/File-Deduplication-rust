@@ -171,10 +171,10 @@ fn trial_has_banner_note_and_watermark_text() {
     let m = model(&r, "TRIAL VERSION", &facts(), &counts());
     let t = flat(&render(&m));
     assert!(t.contains("TRIAL VERSION · NOT FOR CLIENT USE"), "{t}");
-    assert!(t.contains("TRIAL VERSION: first 50 duplicate groups only."));
+    assert!(t.contains("TRIAL VERSION: only the first 50 duplicate groups"));
     assert!(t.matches("TRIAL VERSION").count() >= 3);
     let licensed = flat(&render(&model(&r, "Acme", &facts(), &counts())));
-    assert!(!licensed.contains("first 50 duplicate groups only"));
+    assert!(!licensed.contains("first 50 duplicate groups"));
 }
 
 #[test]
@@ -259,7 +259,7 @@ fn one_page_check(files: &FontFiles) {
     let r = three_locations();
     let m = model(&r, "Acme & Co", &facts(), &counts());
     let (n, y) = pdf::layout_end(&m, files);
-    assert_eq!(n, 1, "pages");
+    assert_eq!(n, 1, "pages (y={y})");
     assert!(y < pdf::BODY_BOTTOM - 40.0, "ends too low: {y}");
 }
 
@@ -275,6 +275,37 @@ fn with_deletions_fits_on_one_page_system_fonts() {
         Ok(files) => one_page_check(&files),
         Err(_) => eprintln!("skipped: Windows fonts not present"),
     }
+}
+
+fn trial_one_page_check(files: &FontFiles) {
+    let mut r = three_locations();
+    r.trial_limited = true;
+    let m = model(&r, "TRIAL VERSION", &facts(), &counts());
+    let (n, y) = pdf::layout_end(&m, files);
+    assert_eq!(n, 1, "pages (y={y})");
+    assert!(y < pdf::BODY_BOTTOM, "ends too low: {y}");
+}
+
+#[test]
+fn trial_with_deletions_fits_on_one_page() {
+    let dir = tempfile::tempdir().unwrap();
+    trial_one_page_check(&FontFiles::load_from(dir.path()).unwrap());
+}
+
+#[test]
+fn trial_with_deletions_fits_on_one_page_system_fonts() {
+    match FontFiles::load_system() {
+        Ok(files) => trial_one_page_check(&files),
+        Err(_) => eprintln!("skipped: Windows fonts not present"),
+    }
+}
+
+#[test]
+fn unc_location_keeps_both_backslashes() {
+    let mut r = sample();
+    r.scanned_roots = vec![std::path::PathBuf::from(r"\\server\share\x")];
+    let t = flat(&render(&model(&r, "Acme", &facts(), &counts())));
+    assert!(t.contains(r"\\server\share\x"), "{t}");
 }
 
 #[test]

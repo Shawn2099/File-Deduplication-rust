@@ -276,14 +276,11 @@ impl<'e, 'a> Layout<'e, 'a> {
     }
 
     fn notes(&self) -> Vec<&'static str> {
-        let mut notes = vec![
+        let notes = vec![
             "Keep the original; work on a copy.",
             "If Get-FileHash shows a different value, the workbook was changed or re-saved after it was made.",
             "ClearVault keeps deletion records only until the next scan. Keep this folder if you need them.",
         ];
-        if self.m.is_trial {
-            notes.push("TRIAL VERSION: first 50 duplicate groups only.");
-        }
         notes
     }
 
@@ -324,15 +321,15 @@ impl<'e, 'a> Layout<'e, 'a> {
         self.text(ML + pw, self.y, 20.0, &org, 12.5, true, color, 0.0);
         self.y += 20.0 + 10.0;
         if m.is_trial {
-            let text = "TRIAL VERSION: first 50 duplicate groups only. The trial keeps the first 50 duplicate groups in A–Z order by file name. Activate a licence and scan again for the full results.";
+            let text = "TRIAL VERSION: only the first 50 duplicate groups (A–Z by file name) are covered. Activate a licence and scan again for full results.";
             let lines = self.plain_lines(text, 10.5, false, CW - 28.0);
-            let h = lines.len() as f32 * 16.3 + 20.0;
+            let h = lines.len() as f32 * 15.5 + 12.0;
             self.rect(ML, self.y, CW, h, WARN);
             self.rect(ML + 1.0, self.y + 1.0, CW - 2.0, h - 2.0, WARN_FILL);
-            let mut ty = self.y + 10.0;
+            let mut ty = self.y + 6.0;
             for l in &lines {
-                self.text(ML + 14.0, ty, 16.3, l, 10.5, false, WARN_TEXT, 0.0);
-                ty += 16.3;
+                self.text(ML + 14.0, ty, 15.5, l, 10.5, false, WARN_TEXT, 0.0);
+                ty += 15.5;
             }
             self.y += h;
         }
