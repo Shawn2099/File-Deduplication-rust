@@ -17,6 +17,9 @@ pub enum StorageError {
     /// There is no stored scan to update.
     #[error("there is no stored scan")]
     NoSnapshot,
+    /// Filling the search columns of an older database failed. Rolled back; never corruption.
+    #[error("search column backfill failed: {0}")]
+    Backfill(String),
     /// The integrity check failed or the file is not a database.
     #[error("database is corrupt: {0}")]
     Corrupt(String),
