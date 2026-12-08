@@ -25,7 +25,7 @@ You can delete ticked duplicate copies from the results. At least one copy of ea
 - If `Deletion log.csv` is open in Excel during a delete, the delete still finishes. Close the file and SoleCopy adds the missing rows.
 - If the scan folder was deleted or moved, SoleCopy creates it again with the full log. If the folder cannot be reached (for example a USB drive is unplugged), SoleCopy asks before the next scan: choose another folder (it saves a new `Scan <date> <time>` folder there) or start the scan without saving the log.
 - Keep the scan folder if you need the records: SoleCopy keeps deletion records only until the next scan.
-- Folders from older versions in `%LOCALAPPDATA%\com.innovizta.clearvault-ca\deletion-records` are left as they were.
+- Folders from older versions in `%LOCALAPPDATA%\com.innovizta.solecopy\deletion-records` are left as they were.
 - If Documents is inside OneDrive, SoleCopy warns you once. Files marked online-only still work, but keep the folder on this PC if you want it always available.
 - To switch deleting off, go to Settings > Deleting Files and turn off **Allow deleting files**.
 

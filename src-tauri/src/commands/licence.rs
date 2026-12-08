@@ -14,7 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 /// Largest response file the app will read.
 const MAX_RESPONSE_BYTES: u64 = 64 * 1024;
 
-/// Longest licence key text accepted (a real key is 24 characters; room for pasted spaces).
+/// Longest licence key text accepted (a real key is 22 characters; room for pasted spaces).
 const MAX_KEY_INPUT_CHARS: usize = 64;
 /// Longest organisation name text accepted (the licensing crate allows 120 once trimmed).
 const MAX_ORG_INPUT_CHARS: usize = 200;
@@ -190,7 +190,7 @@ mod tests {
     #[test]
     fn licence_input_limits() {
         assert!(check_licence_input(&"K".repeat(MAX_KEY_INPUT_CHARS), "Rao & Co").is_ok());
-        assert!(check_licence_input("CVCA-X", &"o".repeat(MAX_ORG_INPUT_CHARS)).is_ok());
+        assert!(check_licence_input("SC-X", &"o".repeat(MAX_ORG_INPUT_CHARS)).is_ok());
         assert_eq!(
             check_licence_input(&"K".repeat(MAX_KEY_INPUT_CHARS + 1), "Rao")
                 .unwrap_err()
@@ -198,7 +198,7 @@ mod tests {
             ErrorCode::InvalidLicenceKey
         );
         assert_eq!(
-            check_licence_input("CVCA-X", &"o".repeat(MAX_ORG_INPUT_CHARS + 1))
+            check_licence_input("SC-X", &"o".repeat(MAX_ORG_INPUT_CHARS + 1))
                 .unwrap_err()
                 .code,
             ErrorCode::InvalidInput

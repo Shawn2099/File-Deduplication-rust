@@ -52,7 +52,7 @@ pub fn render(
     let pages = Layout::new(&eng, m).build();
     let total = pages.len();
 
-    let report_id = format!("CV-{}-{}", generated_unix, m.clock.stamp(generated_unix));
+    let report_id = format!("SC-{}-{}", generated_unix, m.clock.stamp(generated_unix));
     let generated = format!(
         "{} {}",
         m.clock.date_time(generated_unix),

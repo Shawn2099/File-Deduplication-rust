@@ -9,7 +9,7 @@
 //   - `npm ci` already run in ui/ (production packages are read from ui/node_modules)
 //
 // Rust: every third-party crate in the normal (runtime) dependency tree of the
-// shipped app crate `clearvault-ca` for x86_64-pc-windows-msvc, as resolved by
+// shipped app crate `solecopy` for x86_64-pc-windows-msvc, as resolved by
 // cargo-about with about.toml. npm: every production dependency of ui/
 // (`npm ls --omit=dev --all`).
 
@@ -84,7 +84,7 @@ const crates = allAbout.filter((p) => p.source != null);
 // inventory covers the whole tree.
 const treeOut = run("cargo", [
   "tree", "--locked",
-  "-p", "clearvault-ca",
+  "-p", "solecopy",
   "-e", "normal",
   "--prefix", "none",
   "--target", "x86_64-pc-windows-msvc",

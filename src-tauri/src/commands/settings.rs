@@ -106,7 +106,7 @@ pub fn combine_protection(settings: &AppSettings, machine_flag_off: bool) -> Pro
 /// Reads the machine flag. A read error counts as "flag not set" (protection stays on).
 fn machine_flag_off() -> bool {
     match platform::registry::read_hklm_dword(
-        platform::registry::CLEARVAULT_KEY,
+        platform::registry::SOLECOPY_KEY,
         platform::registry::PROTECTION_OFF_VALUE,
     ) {
         Ok(v) => v.is_some_and(|v| v != 0),
@@ -637,7 +637,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("clearvault-loc-test-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("solecopy-loc-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -784,9 +784,7 @@ mod tests {
         );
         assert_eq!(out[1].nested_in, roots::normalize_path(&dir));
         assert!(out[0].nested_in.is_none());
-        assert!(out
-            .iter()
-            .all(|c| !c.message.contains("clearvault-loc-test")));
+        assert!(out.iter().all(|c| !c.message.contains("solecopy-loc-test")));
     }
 
     #[test]

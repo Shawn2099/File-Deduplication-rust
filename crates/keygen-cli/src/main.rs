@@ -42,7 +42,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
 fn print_usage() {
     println!(
         "\
-ClearVault CA Internal Offline Keygen CLI
+SoleCopy Internal Offline Keygen CLI
 
 USAGE:
   keygen-cli generate-keys [--out-dir <dir>]

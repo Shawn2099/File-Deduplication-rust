@@ -877,35 +877,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "clearvault-ca"
-version = "0.9.4"
-dependencies = [
- "calamine",
- "core-engine",
- "csv",
- "domain",
- "licensing",
- "platform",
- "reporting",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "storage",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-single-instance",
- "tempfile",
- "testkit",
- "time",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
- "zip 9.9.0",
-]
-
-[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5983,6 +5954,35 @@ dependencies = [
  "wasm-bindgen",
  "web-sys",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "solecopy"
+version = "0.9.4"
+dependencies = [
+ "calamine",
+ "core-engine",
+ "csv",
+ "domain",
+ "licensing",
+ "platform",
+ "reporting",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "storage",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "testkit",
+ "time",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+ "zip 9.9.0",
 ]
 
 [[package]]

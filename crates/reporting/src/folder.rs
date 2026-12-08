@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 
 /// Name of the probe file `check_writable` creates and removes.
-const PROBE_NAME: &str = ".clearvault-write-test";
+const PROBE_NAME: &str = ".solecopy-write-test";
 /// ` (2)` ... ` (99)` are tried when a scan folder name is taken.
 const MAX_SUFFIX: u32 = 99;
 
@@ -79,7 +79,7 @@ impl WriteProblem {
     }
 }
 
-/// Proves `dir` can be written to: creates `.clearvault-write-test` with `create_new` and
+/// Proves `dir` can be written to: creates `.solecopy-write-test` with `create_new` and
 /// removes it again.
 pub fn check_writable(dir: &Path) -> Result<(), WriteProblem> {
     let probe = dir.join(PROBE_NAME);

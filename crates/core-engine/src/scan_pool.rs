@@ -19,7 +19,7 @@ pub fn build(
     let mut builder = rayon::ThreadPoolBuilder::new()
         .num_threads(thread_count_for(performance, cores))
         .stack_size(DEFAULT_WORKER_THREAD_SIZE)
-        .thread_name(|i| format!("clearvault-scan-{i}"));
+        .thread_name(|i| format!("solecopy-scan-{i}"));
     if performance == ScanPerformance::Low {
         builder = builder.start_handler(|_| {
             // Failure (old OS) only means this thread runs at normal priority.
@@ -74,7 +74,7 @@ mod tests {
         let low = build(ScanPerformance::Low, 8).unwrap();
         assert_eq!(low.install(rayon::current_num_threads), 1);
         let name = low.install(|| std::thread::current().name().map(str::to_owned));
-        assert!(name.unwrap_or_default().starts_with("clearvault-scan-"));
+        assert!(name.unwrap_or_default().starts_with("solecopy-scan-"));
         let balanced = build(ScanPerformance::Balanced, 8).unwrap();
         assert_eq!(balanced.install(rayon::current_num_threads), 4);
         let high = build(ScanPerformance::High, 8).unwrap();

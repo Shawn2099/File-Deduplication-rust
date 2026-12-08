@@ -27,7 +27,7 @@ LINKS = {
     "LicenceActive": "licence_management",
     "LicenceActivate": "activate_lifetime_licence",
     "OfflineActivation": "activate_lifetime_licence",
-    "AboutClearVault": "about_clearvault",
+    "AboutClearVault": "about_solecopy",
     "TrialWelcome": "trial_welcome",
 }
 

@@ -1,9 +1,9 @@
-# cargo-deny configuration for ClearVault CA.
+# cargo-deny configuration for SoleCopy.
 # Run: cargo deny check licenses bans sources
 # Docs: https://embarkstudios.github.io/cargo-deny/
 
 [graph]
-# ClearVault CA ships for Windows x64 only; evaluate that dependency graph.
+# SoleCopy ships for Windows x64 only; evaluate that dependency graph.
 targets = ["x86_64-pc-windows-msvc"]
 all-features = false
 no-default-features = false
@@ -82,33 +82,33 @@ registries = []
 # Workspace crates have no `license` field (`license = "PROPRIETARY"` in
 # [workspace.package] is not inherited and is not an SPDX expression).
 [[licenses.clarify]]
-crate = "clearvault-ca"
-expression = "LicenseRef-ClearVault-Proprietary"
+crate = "solecopy"
+expression = "LicenseRef-SoleCopy-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
 crate = "domain"
-expression = "LicenseRef-ClearVault-Proprietary"
+expression = "LicenseRef-SoleCopy-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
 crate = "core-engine"
-expression = "LicenseRef-ClearVault-Proprietary"
+expression = "LicenseRef-SoleCopy-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
 crate = "licensing"
-expression = "LicenseRef-ClearVault-Proprietary"
+expression = "LicenseRef-SoleCopy-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
 crate = "reporting"
-expression = "LicenseRef-ClearVault-Proprietary"
+expression = "LicenseRef-SoleCopy-Proprietary"
 license-files = []
 
 [[licenses.clarify]]
 crate = "keygen-cli"
-expression = "LicenseRef-ClearVault-Proprietary"
+expression = "LicenseRef-SoleCopy-Proprietary"
 license-files = []
 
 # ---------------------------------------------------------------------------

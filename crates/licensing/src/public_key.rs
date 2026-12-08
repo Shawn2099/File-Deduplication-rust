@@ -4,7 +4,7 @@
 //!
 //! `build.rs` picks it: `keys/production_public_key.hex` if present, else the TEST key (debug
 //! builds and tests only; release app builds fail without the file unless
-//! `CLEARVAULT_ALLOW_TEST_KEY=1`). See docs/LICENSING_GUIDE.md.
+//! `SOLECOPY_ALLOW_TEST_KEY=1`). See docs/LICENSING_GUIDE.md.
 
 use ed25519_dalek::VerifyingKey;
 
@@ -12,7 +12,7 @@ use ed25519_dalek::VerifyingKey;
 pub const PUBLIC_KEY_HEX: &str = include_str!(concat!(env!("OUT_DIR"), "/public_key_hex.txt"));
 
 /// True when this build embeds the TEST key (anyone can forge licences for it).
-pub const IS_TEST_KEY: bool = env!("CLEARVAULT_KEY_IS_TEST").len() == 4; // "true"
+pub const IS_TEST_KEY: bool = env!("SOLECOPY_KEY_IS_TEST").len() == 4; // "true"
 
 /// First 16 hex digits of SHA-256 of the embedded public key; for diagnostics.
 pub fn key_fingerprint() -> Option<String> {

@@ -87,7 +87,7 @@ fn write_new(path: &Path, text: &str) -> Result<(), String> {
         .map_err(|e| format!("Failed writing {}: {e}", path.display()))
 }
 
-/// A new random `CVCA-...` licence key.
+/// A new random `SC-...` licence key.
 pub fn new_licence_key() -> Result<String, String> {
     let mut random = [0u8; 15];
     getrandom::fill(&mut random).map_err(|e| format!("No random source: {e}"))?;
@@ -285,7 +285,7 @@ pub fn read_register_rows(path: &Path) -> Result<Vec<RegisterRow>, String> {
         .collect())
 }
 
-/// Signs a request: the key must be a valid `CVCA-...` key; the organisation is the override
+/// Signs a request: the key must be a valid `SC-...` key; the organisation is the override
 /// if given, else the one written in the request.
 pub fn issue_response(
     signing_key: &SigningKey,
@@ -354,7 +354,7 @@ mod tests {
         let resp = sign_activation_response(
             &signing_key,
             "ABCD-1234",
-            "CVCA-TEST-9999",
+            "SC-TEST-9999",
             "Test CA Firm",
             "2026-12-02T12:00:00Z",
         );
@@ -399,7 +399,7 @@ mod tests {
         let mut req = ActivationRequest {
             request_version: 1,
             machine_id: MACHINE.into(),
-            licence_key: "CVCA-ABCD-1234".into(),
+            licence_key: "SC-ABCD-1234".into(),
             organisation_name: "Org".into(),
             created_at_utc: now_utc_rfc3339(),
         };

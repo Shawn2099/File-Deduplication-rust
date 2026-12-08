@@ -1,4 +1,4 @@
-//! Test kit for ClearVault CA (dev-dependency only, never shipped).
+//! Test kit for SoleCopy (dev-dependency only, never shipped).
 //!
 //! A [`Fixture`] builds a file tree in a fresh temp directory and records a SHA-256
 //! manifest (content hash, size and modified time of every file it wrote). After a scan,
@@ -46,7 +46,7 @@ impl Fixture {
     pub fn new() -> io::Result<Self> {
         Ok(Self {
             dir: tempfile::Builder::new()
-                .prefix("clearvault_fixture_")
+                .prefix("solecopy_fixture_")
                 .tempdir()?,
             manifest: BTreeMap::new(),
         })

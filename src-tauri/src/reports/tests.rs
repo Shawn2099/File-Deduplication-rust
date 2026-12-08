@@ -345,7 +345,7 @@ fn a_file_under_the_reports_folder_is_protected_in_a_scan() {
     let effective = with_reports_excluded(&settings);
     // The saved settings are not touched.
     assert!(settings.custom_excluded_folders.is_empty());
-    let own = PathBuf::from(r"C:\ProgramData\ClearVaultOwn");
+    let own = PathBuf::from(r"C:\ProgramData\SoleCopyOwn");
     let set = resolve_protections_with(&[], &effective, &own, Skips::ALL).unwrap();
     let inside = Path::new(r"D:\Clients\SoleCopy Reports\Scan 2026-12-08 1015\a.txt");
     assert!(set.classify(inside).is_some());
@@ -395,14 +395,14 @@ fn a_stale_temp_file_is_replaced_and_the_state_is_readable() {
     // The app closed mid-write: the folder is claimed, a temp file is left, no workbook.
     let name = folder::scan_folder_name(local_from_rfc3339(AT));
     let dir = folder::claim_scan_folder(&parent, &name).unwrap();
-    std::fs::write(dir.join(".Scan result.xlsx.clearvault-tmp"), b"half").unwrap();
+    std::fs::write(dir.join(".Scan result.xlsx.solecopy-tmp"), b"half").unwrap();
     h.lock().set_scan_report(&dir, "", None).unwrap();
     let mid = report_state(&c).unwrap();
     assert!(mid.folder_present && !mid.xlsx_present);
     ensure_scan_folder(&c, &g).unwrap();
     let after = report_state(&c).unwrap();
     assert!(after.xlsx_present);
-    assert!(!dir.join(".Scan result.xlsx.clearvault-tmp").exists());
+    assert!(!dir.join(".Scan result.xlsx.solecopy-tmp").exists());
 }
 
 // ---------------------------------------------------------------------------

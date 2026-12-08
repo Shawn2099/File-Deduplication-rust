@@ -20,8 +20,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use testkit::Fixture;
 
-const PAYLOAD_A: &[u8] = b"ClearVault safety payload A 0123456789 0123456789";
-const PAYLOAD_B: &[u8] = b"ClearVault safety payload B 9876543210 9876543210";
+const PAYLOAD_A: &[u8] = b"SoleCopy safety payload A 0123456789 0123456789";
+const PAYLOAD_B: &[u8] = b"SoleCopy safety payload B 9876543210 9876543210";
 
 fn real(path: &Path) -> PathBuf {
     dunce::canonicalize(path).unwrap()
@@ -587,7 +587,7 @@ fn real_scan_reports_steps_in_order_and_never_backwards() {
     let mut fx = Fixture::new().unwrap();
     for i in 0..40 {
         // Distinct payloads in pairs, all the same size, so comparing has real work to do.
-        let body = format!("ClearVault progress payload {:04}", i / 2);
+        let body = format!("SoleCopy progress payload {:04}", i / 2);
         fx.write(format!("a/f{i}.dat"), body.as_bytes()).unwrap();
     }
     let seen = Mutex::new(Vec::<ScanProgress>::new());
@@ -632,7 +632,7 @@ fn five_thousand_file_scan_progress_never_goes_backwards() {
     let mut fx = Fixture::new().unwrap();
     for i in 0..5000 {
         // Duplicate pairs, all the same size, so every file goes through hashing.
-        let body = format!("ClearVault progress payload {:05}", i / 2);
+        let body = format!("SoleCopy progress payload {:05}", i / 2);
         fx.write(format!("a/d{}/f{i}.dat", i % 50), body.as_bytes())
             .unwrap();
     }

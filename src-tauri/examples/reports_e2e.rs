@@ -24,23 +24,23 @@
     clippy::permissions_set_readonly_false
 )]
 
-use clearvault_ca_lib::commands::delete::{
-    check_confirmation, check_groups, execute, gate, load_groups, DeleteMode, RealFs, RunInput,
-};
-use clearvault_ca_lib::commands::scan::persist_snapshot;
-use clearvault_ca_lib::deletion_log::{sync_deletion_log, RunLog};
-use clearvault_ca_lib::reports::{
-    self, create_summary_report, ensure_scan_folder, save_scan_report_to, with_reports_excluded,
-    Ctx, ReportLock,
-};
-use clearvault_ca_lib::state::{DeleteSlot, DeleteStatus, Shared};
-use clearvault_ca_lib::store::StoreHandle;
 use core_engine::completion::{run_scan_checked, ScanEnd, REAL_CHECKS};
 use core_engine::delete::{preview, run, Mode};
 use core_engine::protections::{resolve_protections_with, Skips};
 use core_engine::CzkawkaEngineAdapter;
 use domain::{AppSettings, ScanConfig, ScanPerformance};
 use platform::delete::RecycleSession;
+use solecopy_lib::commands::delete::{
+    check_confirmation, check_groups, execute, gate, load_groups, DeleteMode, RealFs, RunInput,
+};
+use solecopy_lib::commands::scan::persist_snapshot;
+use solecopy_lib::deletion_log::{sync_deletion_log, RunLog};
+use solecopy_lib::reports::{
+    self, create_summary_report, ensure_scan_folder, save_scan_report_to, with_reports_excluded,
+    Ctx, ReportLock,
+};
+use solecopy_lib::state::{DeleteSlot, DeleteStatus, Shared};
+use solecopy_lib::store::StoreHandle;
 use std::collections::HashSet;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -74,7 +74,7 @@ impl Env {
         }
         let data = dir.join("data");
         fs::create_dir_all(&data).unwrap();
-        let parent = dir.join("reports").join("ClearVault Reports");
+        let parent = dir.join("reports").join("SoleCopy Reports");
         Env {
             store: StoreHandle(Mutex::new(Store::open_in_memory().unwrap())),
             dir,
@@ -98,7 +98,7 @@ impl Env {
         Env {
             store: StoreHandle(Mutex::new(Store::open(&dir.join("db.sqlite3")).unwrap())),
             data: dir.join("data"),
-            parent: dir.join("reports").join("ClearVault Reports"),
+            parent: dir.join("reports").join("SoleCopy Reports"),
             dir,
             lock: ReportLock::default(),
             label: "Test Organisation",
@@ -172,7 +172,7 @@ fn scan(
         &|_| {},
         &REAL_CHECKS,
         &|r, s, c| {
-            let stored = clearvault_ca_lib::commands::scan::result_for_storage(r, trial);
+            let stored = solecopy_lib::commands::scan::result_for_storage(r, trial);
             persist_snapshot(&env.store, &stored, s, c, &[])
         },
     );
@@ -647,7 +647,7 @@ fn b3(root: &Path) {
         .status()
         .unwrap();
     out(sc, "subst", format!("{letter} ok={}", st.success()));
-    env.parent = PathBuf::from(format!("{letter}\\ClearVault Reports"));
+    env.parent = PathBuf::from(format!("{letter}\\SoleCopy Reports"));
     for i in 0..6 {
         dup(
             &d,
@@ -931,7 +931,7 @@ fn excluded(root: &Path) {
     out(
         sc,
         "control_has_reports_files",
-        p.iter().any(|x| x.contains("ClearVault Reports")),
+        p.iter().any(|x| x.contains("SoleCopy Reports")),
     );
     // Real: the settings path with the reports parent excluded (D4).
     let excl = with_reports_excluded(&AppSettings::default()).custom_excluded_folders;
@@ -943,7 +943,7 @@ fn excluded(root: &Path) {
     out(
         sc,
         "excluded_has_reports_files",
-        p.iter().any(|x| x.contains("ClearVault Reports")),
+        p.iter().any(|x| x.contains("SoleCopy Reports")),
     );
     out(sc, "excluded_result_files", p.len());
 }
@@ -987,7 +987,7 @@ fn speed(root: &Path) {
     out(sc, "csv_rows", csv_rows(&log_of(&env).unwrap()));
     let csv = log_of(&env).unwrap();
     let t = Instant::now();
-    let rebuilt = clearvault_ca_lib::deletion_log::rebuild(&csv, &env.store);
+    let rebuilt = solecopy_lib::deletion_log::rebuild(&csv, &env.store);
     out(
         sc,
         "rebuild_1000_rows_ms",

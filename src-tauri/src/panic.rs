@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const KEEP: usize = 20;
 /// Folder name under Local AppData (`%LOCALAPPDATA%\<identifier>`); must match tauri.conf.json.
-const IDENTIFIER: &str = "com.innovizta.clearvault-ca";
+const IDENTIFIER: &str = "com.innovizta.solecopy";
 
 /// Redacts one log line but keeps its first token (the timestamp), which would look like a file name.
 pub fn redact_log_line(line: &str) -> String {
@@ -216,7 +216,7 @@ fn prune(dir: &Path, keep: usize) {
     }
 }
 
-/// The per-user app folder `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results,
+/// The per-user app folder `%LOCALAPPDATA%\com.innovizta.solecopy` (settings, results,
 /// logs). Single source for every per-user path. Never creates folders and never panics (the
 /// panic hook calls it).
 pub fn app_dir() -> Option<PathBuf> {

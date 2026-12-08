@@ -38,12 +38,12 @@ pub fn now_utc_rfc3339() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_string())
 }
 
-/// `%ProgramData%\ClearVaultCA`. The installer creates it with Modify for Users.
+/// `%ProgramData%\SoleCopy`. The installer creates it with Modify for Users.
 pub fn default_state_dir() -> PathBuf {
     std::env::var_os("ProgramData")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
-        .join("ClearVaultCA")
+        .join("SoleCopy")
 }
 
 /// The bytes the issuer signs: a hash of machine, key, organisation and issue time.
@@ -54,7 +54,7 @@ pub fn canonical_activation_payload(
     issued_at_utc: &str,
 ) -> Vec<u8> {
     let mut hasher = Sha256::new();
-    hasher.update(b"CLEARVAULT_CA_V1|");
+    hasher.update(b"SOLECOPY_V1|");
     hasher.update(machine_id.trim().as_bytes());
     hasher.update(b"|");
     hasher.update(licence_key.trim().as_bytes());
@@ -469,7 +469,7 @@ mod tests {
         let bad_key = sign_activation_response(
             &test_signing_key(),
             MACHINE,
-            "CVCA-ABCD-1234",
+            "SC-ABCD-1234",
             "Org",
             "2026-12-06T10:00:00Z",
         );
@@ -526,7 +526,7 @@ mod tests {
     fn request_validation() {
         let r = rig("request", MACHINE);
         assert_eq!(
-            r.mgr.create_request("CVCA-ABCD-1234", "Org").unwrap_err(),
+            r.mgr.create_request("SC-ABCD-1234", "Org").unwrap_err(),
             LicenceError::InvalidKey
         );
         let mut bad_check = key();

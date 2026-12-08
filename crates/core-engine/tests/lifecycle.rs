@@ -23,11 +23,11 @@ fn config(fx: &Fixture) -> ScanConfig {
 
 fn duplicate_fixture() -> Fixture {
     let mut fx = Fixture::new().unwrap();
-    fx.write("a/invoice.pdf", b"ClearVault duplicate payload 0123456789")
+    fx.write("a/invoice.pdf", b"SoleCopy duplicate payload 0123456789")
         .unwrap();
     fx.write(
         "b/invoice copy.pdf",
-        b"ClearVault duplicate payload 0123456789",
+        b"SoleCopy duplicate payload 0123456789",
     )
     .unwrap();
     fx.write("unique.txt", b"something else entirely").unwrap();
@@ -161,7 +161,7 @@ fn locked_file_is_counted_as_skipped() {
     use std::os::windows::fs::OpenOptionsExt;
     let mut fx = duplicate_fixture();
     let locked = fx
-        .write("c/locked.pdf", b"ClearVault duplicate payload 0123456789")
+        .write("c/locked.pdf", b"SoleCopy duplicate payload 0123456789")
         .unwrap();
     // Share mode 0: nobody else may open the file while this handle lives.
     let _hold = std::fs::OpenOptions::new()

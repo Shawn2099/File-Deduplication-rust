@@ -635,7 +635,7 @@ pub fn deletion_log_unsaved(path: &std::path::Path, locked: bool) -> IpcError {
 /// the scan pool). A problem is stored in the scan status, once, if this scan still owns it.
 fn spawn_report_thread(app: AppHandle, generation: u64) {
     let spawned = std::thread::Builder::new()
-        .name("clearvault-report".into())
+        .name("solecopy-report".into())
         .spawn(move || {
             let outcome = {
                 let lock = app.state::<crate::reports::ReportLock>();

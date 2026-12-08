@@ -201,7 +201,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     fn test_dir(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("clearvault_{name}_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("solecopy_{name}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         root
@@ -238,7 +238,7 @@ mod tests {
         let root = test_dir("scan_pair");
         fs::create_dir_all(root.join("sub")).unwrap();
 
-        let dup_bytes = b"ClearVault CA exact duplicate payload 1234567890";
+        let dup_bytes = b"SoleCopy exact duplicate payload 1234567890";
         fs::write(root.join("invoice_a.pdf"), dup_bytes).unwrap();
         fs::write(root.join("sub").join("invoice_b.pdf"), dup_bytes).unwrap();
         fs::write(root.join("unique.txt"), b"totally different content").unwrap();

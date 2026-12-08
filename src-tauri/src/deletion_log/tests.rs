@@ -185,7 +185,7 @@ fn the_zip_of_logs_never_holds_the_csv() {
     let d = tempfile::tempdir().unwrap();
     let mut f = LogFile::open_append(&d.path().join(FILE_NAME)).unwrap();
     f.write_row(&rec("C:\\a", "recycled")).unwrap();
-    std::fs::write(d.path().join("clearvault.2026-12-07.log"), b"x").unwrap();
+    std::fs::write(d.path().join("solecopy.2026-12-07.log"), b"x").unwrap();
     let zip = crate::commands::diagnostics::build_log_zip(d.path(), "1").unwrap();
     let text = String::from_utf8_lossy(&zip);
     assert!(!text.contains("Deletion log"));
@@ -217,7 +217,7 @@ fn a_rebuilt_file_equals_the_appended_one_byte_for_byte() {
     );
     assert_eq!(len, std::fs::metadata(&rebuilt).unwrap().len());
     // No temporary file is left.
-    assert!(!d.path().join(".rebuilt.csv.clearvault-tmp").exists());
+    assert!(!d.path().join(".rebuilt.csv.solecopy-tmp").exists());
 }
 
 /// Stored rows -> the file in the scan folder, through the same code a run and the gate use.
@@ -280,7 +280,7 @@ fn a_workbook_that_cannot_be_recreated_does_not_stop_the_csv() {
     let xlsx = dir.join(reporting::SCAN_RESULT_NAME);
     let _ = std::fs::remove_file(&xlsx);
     std::fs::remove_file(&path).unwrap();
-    std::fs::create_dir(dir.join(".Scan result.xlsx.clearvault-tmp")).unwrap();
+    std::fs::create_dir(dir.join(".Scan result.xlsx.solecopy-tmp")).unwrap();
     assert_eq!(synced(&h, &parent), LogStatus::Synced { recreated: false });
     assert_eq!(read_rows(&path).1.len(), 3);
     assert!(!xlsx.exists());
@@ -344,7 +344,7 @@ fn a_csv_open_in_excel_is_reported_and_caught_up_afterwards() {
     assert!(std::fs::read_dir(path.parent().unwrap())
         .unwrap()
         .flatten()
-        .all(|f| !f.file_name().to_string_lossy().ends_with(".clearvault-tmp")));
+        .all(|f| !f.file_name().to_string_lossy().ends_with(".solecopy-tmp")));
 
     drop(excel);
     assert_eq!(synced(&h, &parent), LogStatus::Synced { recreated: false });

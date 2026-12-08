@@ -25,14 +25,14 @@ fn unique(tag: &str) -> PathBuf {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     std::env::temp_dir().join(format!(
-        "clearvault_deltest_{tag}_{}_{nanos}.txt",
+        "solecopy_deltest_{tag}_{}_{nanos}.txt",
         std::process::id()
     ))
 }
 
 fn make(tag: &str) -> PathBuf {
     let p = unique(tag);
-    fs::write(&p, b"clearvault delete test file").expect("create temp file");
+    fs::write(&p, b"solecopy delete test file").expect("create temp file");
     p
 }
 

@@ -1,4 +1,4 @@
-//! Local web console for issuing ClearVault CA licences.
+//! Local web console for issuing SoleCopy licences.
 //!
 //! The handlers are pure: `handle(state, request) -> response`, so they are tested without
 //! sockets. `main.rs` is the thin tiny_http loop around them. Internal-only.
@@ -218,7 +218,7 @@ fn sign_request(state: &AppState, body: SignRequestBody) -> Response {
         Err(_) => {
             return error(
                 400,
-                "This does not look like a ClearVault activation request (.cvreq) file.",
+                "This does not look like a SoleCopy activation request (.cvreq) file.",
             )
         }
     };
@@ -329,7 +329,7 @@ fn verify(state: &AppState, body: VerifyBody) -> Response {
                     "Not valid: the signature does not match your key (or the text was changed)."
                         .to_string()
                 } else {
-                    "This is not a ClearVault activation response (.cvresp).".to_string()
+                    "This is not a SoleCopy activation response (.cvresp).".to_string()
                 },
             }),
         ),
@@ -503,7 +503,7 @@ mod tests {
         let (c, v) = sign(&s, &cvreq(&key, M1, "A|B"), None);
         assert_eq!(c, 400);
         assert!(v["error"].as_str().unwrap().contains("organisation"));
-        let (c, v) = sign(&s, &cvreq("CVCA-ABCD-1234", M1, "Org"), None);
+        let (c, v) = sign(&s, &cvreq("SC-ABCD-1234", M1, "Org"), None);
         assert_eq!(c, 400);
         assert!(v["error"].as_str().unwrap().contains("licence key"));
         let (c, _) = sign(&s, "not json", None);

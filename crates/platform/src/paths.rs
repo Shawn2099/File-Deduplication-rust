@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn final_path_of_missing_item_is_not_found() {
-        let p = std::env::temp_dir().join("clearvault_no_such_dir_b2");
+        let p = std::env::temp_dir().join("solecopy_no_such_dir_b2");
         assert_eq!(final_path(&p), Err(PlatformError::NotFound));
     }
 
@@ -220,6 +220,6 @@ mod tests {
         let fp = final_path(&dir).unwrap();
         assert!(!fp.to_string_lossy().starts_with(r"\\?\"));
         assert_eq!(is_reparse_point(&dir), Ok(false));
-        assert!(is_reparse_point(&dir.join("clearvault_no_such_b2")).is_err());
+        assert!(is_reparse_point(&dir.join("solecopy_no_such_b2")).is_err());
     }
 }

@@ -494,7 +494,7 @@ fn start_delete_blocking(
     let thread_app = app.clone();
     let thread_run_id = run_id.clone();
     let spawned = std::thread::Builder::new()
-        .name("clearvault-delete".into())
+        .name("solecopy-delete".into())
         .spawn(move || {
             let guard = guard;
             // The Recycle Bin needs its own single-threaded apartment on this thread. If it
@@ -2276,7 +2276,7 @@ mod tests {
     #[test]
     fn permanent_delete_of_a_real_temp_file() {
         use std::time::UNIX_EPOCH;
-        let dir = std::env::temp_dir().join(format!("clearvault-real-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("solecopy-real-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));

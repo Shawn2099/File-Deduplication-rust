@@ -142,7 +142,7 @@
   }
 
   // start_scan.html's launch check must not bounce back here while a cancelled scan finishes stopping.
-  const markCancelled = () => { try { sessionStorage.setItem("cvCancelledAt", String(Date.now())); } catch (_) {} };
+  const markCancelled = () => { try { sessionStorage.setItem("scCancelledAt", String(Date.now())); } catch (_) {} };
 
   async function stop() {
     stopping = true;

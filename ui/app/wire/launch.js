@@ -57,7 +57,7 @@
     // The window was reloaded while a scan runs: go back to its progress.
     // (Not right after the user cancelled: the scan may still be stopping.)
     let justCancelled = false;
-    try { justCancelled = Date.now() - Number(sessionStorage.getItem("cvCancelledAt") || 0) < 15000; } catch (_) {}
+    try { justCancelled = Date.now() - Number(sessionStorage.getItem("scCancelledAt") || 0) < 15000; } catch (_) {}
     if (s.scan_running && !justCancelled) { location.replace("scan_progress.html"); return; }
     if (s.interrupted_previous) showInterrupted();
     const notes = [];

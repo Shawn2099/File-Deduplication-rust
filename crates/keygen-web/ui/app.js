@@ -98,7 +98,7 @@
     });
     actions.appendChild(copy); actions.appendChild(dl2);
     card.appendChild(actions);
-    card.appendChild(el("p", "hint", "Send this file (or the copied text) to the customer. In ClearVault CA they choose Activate and paste or open it."));
+    card.appendChild(el("p", "hint", "Send this file (or the copied text) to the customer. In SoleCopy they choose Activate and paste or open it."));
     container.appendChild(card);
   }
 

@@ -265,7 +265,7 @@ fn write_scan_result_hashes_sets_read_only_and_never_overwrites() {
 #[test]
 fn a_failed_write_leaves_no_temp_file_and_a_stale_one_is_replaced() {
     let dir = tempfile::tempdir().unwrap();
-    let tmp = dir.path().join(".Scan result.xlsx.clearvault-tmp");
+    let tmp = dir.path().join(".Scan result.xlsx.solecopy-tmp");
     std::fs::write(&tmp, b"stale").unwrap();
     let err = crate::write_scan_file(dir.path(), crate::SCAN_RESULT_NAME, |t| {
         std::fs::write(t, b"half").unwrap();

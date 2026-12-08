@@ -1,6 +1,6 @@
 # Licence Console (keygen-web)
 
-A small local web page for issuing ClearVault CA licences. It does what `keygen-cli` does, with
+A small local web page for issuing SoleCopy licences. It does what `keygen-cli` does, with
 buttons instead of commands. Internal use only. Never give `keygen-web.exe` or the private key to customers.
 
 ## How to run
