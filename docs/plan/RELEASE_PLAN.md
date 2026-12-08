@@ -342,7 +342,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 - Toggle one group, then all.
 - Tick a box, collapse and expand: the box is still ticked.
 - Keyboard focus stays on the header button.
-- Going to the next page and back keeps the expanded state (`g.expanded` is kept by `toViewGroup`).
+- Going back to a page shows its groups expanded. This is unchanged behaviour: `toViewGroup` keeps `expanded` only for groups already on screen. Do not add state that persists across pages.
 - In DevTools: `performance.now()` around `toggleGroup` is < 16 ms.
 
 **Verification**
@@ -363,7 +363,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
   1. **The Diagnostic Log Files description** becomes: "Technical logs for support. They are opened only from here. They are not the deletion log: `Deletion log.csv` is in each scan's reports folder."
   2. **The Restore Defaults dialog text** becomes: "Scan protections, performance, diagnostic logging and Allow deleting files return to their defaults, the reports folder goes back to Documents\ClearVault Reports, and custom excluded folders are removed. Your licence, saved scan results and reports already saved are not affected." This matches what `confirmRestoreDefaults` and the wire reset do, and PRD Addendum 4.2/4.3.
   3. **The two dialog buttons** get `whitespace-nowrap`. The button row gets `flex-wrap`, and the panel goes from `max-w-md` to `max-w-lg`. Item 4: no wrapping inside a button at 1024×768.
-- **`ui/app/wire/results.js` (D6):** a small `placeToast()` sets `#results-toast`'s `style.bottom` to `footer.offsetHeight + 16 + "px"`. It is called in init and on `resize`, and `showToast` and `longToast` call it before showing. Item 2: the toast never covers the Delete button.
+- **`ui/app/wire/results.js` (D6):** a small `placeToast()` sets `#results-toast`'s `style.bottom` to `footer.offsetHeight + 16 + "px"`, measuring the footer **every time**, because the delete bar changes its height. `showToast` is a global from the page scripts, and `results_delete.js` calls it by name, so wrap it: `const orig = window.showToast; window.showToast = (m) => { placeToast(); orig(m); };`. `longToast` also calls `placeToast`. Do not edit `js/scan_*.js`. Item 2: the toast never covers the Delete button.
 
 **Tests (manual, 1024×768)**
 - After a delete, the toast sits above the footer and the Delete button can be clicked.
@@ -599,7 +599,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 - **Release notes** `docs/release/0.9.5.md`: what changed, by issue; known limitations (#9, unsigned installer, mapped drive vs UNC); the #16 check result.
 
 **Steps**
-1. Haiku runs all of chunk 9's commands again, plus `git grep -n "0\.9\.4" -- ':!docs' ':!THIRD_PARTY_NOTICES.md' ':!Cargo.lock'`, which must give nothing.
+1. Haiku runs all of chunk 9's commands again. Version check: `Cargo.toml` (`[workspace.package]`), `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and the workspace entries in `Cargo.lock` all say 0.9.5, and so does About in the click-through. Do **not** grep the whole tree for `0.9.4`: the D8 line "files deleted before 0.9.4 are not listed" (in `crates/reporting` and its tests) and the storage migration comments must stay.
 2. Build the MSI with `cd ui && npm run tauri build`, then run `node scripts/release-msi.mjs`. Copy the MSI out, and delete `target\release\bundle` (disk).
 3. **Claude click-through (C rows)** on this PC: install over 0.9.4, then go through every C row in the sweep table on a test folder only, at 1024×768. Record the results in `RELEASE_SWEEP.md`.
 4. **Opus final review** of the whole diff against section 1 and the DELETE_PLAN safety rules.
@@ -658,8 +658,8 @@ Testers get the RC on Friday, with the release notes and a short list: items 2�
 
 | Day | Work |
 |---|---|
-| **Wed 12-09** (today, afternoon and evening) | Chunks 0, 1 (with safety review), 2 |
-| **Thu 12-10** | Chunks 3, 4, 5, 6 (morning); 7, 8 (afternoon); 9 and 10 (evening); 11 until 22:00 |
+| **Wed 12-09** (today, afternoon and evening) | Chunks 0, 1 (with safety review), 2. Then a first run of chunk 9's automated commands, so existing breakage surfaces with a day left to fix it. |
+| **Thu 12-10** | Chunks 3, 4, 5, 6 (morning); 7, 8 (afternoon); 9 and 10 (evening), including a **dev-build pass of every C row** of the sweep table; 11 (fixes) until 22:00. Friday's installed-RC click-through is then only a confirmation. |
 | **Fri 12-11** | Morning: chunk 12 steps 1–5 (MSI, click-through, final review). Noon: the user says go, and we publish the `v0.9.5` pre-release. Afternoon: user tests 1–8; testers start. Chunk 13 only if everything is green and there is time. |
 | **Sat 12-12** | User tests 9–14 on the server and a clean PC. Tester feedback comes in. **Decision at 18:00:** path A or path B. |
 | **Sun 12-13** | Path A: release 1.0.0. Path B: RC2 testing. |
