@@ -264,7 +264,11 @@
       sizeBytes: g.size_bytes,
       sizeLabel: `${cv.formatBytes(g.size_bytes)} per copy`,
       expanded: old ? old.expanded : true,
-      files: g.files.map((f) => ({ id: f.id, path: String(f.path) })),
+      files: g.files.map((f) => ({
+        id: f.id, path: String(f.path),
+        nameMatch: f.name_match === true,
+        folderMatch: typeof f.folder_match === "string" ? f.folder_match : "",
+      })),
     };
   }
 
@@ -320,6 +324,21 @@
     nextBtn.classList.toggle("opacity-50", nextBtn.disabled);
   }
 
+  // The path as HTML. When the search matched the file name, only the name part is
+  // highlighted. The raw path is split first and each part is escaped on its own.
+  function pathHtml(f) {
+    const cut = f.path.lastIndexOf("\\") + 1;
+    const dir = esc(f.path.slice(0, cut)).replace(/\\/g, "\\<wbr>");
+    const name = esc(f.path.slice(cut));
+    return f.nameMatch ? `${dir}<span class="font-semibold bg-amber-50 rounded px-0.5">${name}</span>` : dir + name;
+  }
+
+  function folderTagHtml(f) {
+    if (!f.folderMatch) return "";
+    const label = `in folder ${f.folderMatch}`;
+    return `<span class="folder-tag shrink-0 max-w-[16rem] truncate px-2.5 py-0.5 rounded bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm whitespace-nowrap" title="${esc(label)}">${esc(label)}</span>`;
+  }
+
   function rowHtml(f, g) {
     const sel = selectedFileId === f.id;
     const gone = missingIds.has(f.id);
@@ -327,7 +346,8 @@
       <div role="button" tabindex="0" title="Double-click to show this file in Windows Explorer" data-file-id="${f.id}"
         class="path-row group pl-12 pr-gutter-lg py-3 flex items-start gap-gutter-sm cursor-pointer select-text transition-colors duration-state-change ${sel ? "bg-light-surface-variant border-l-4 border-l-light-primary" : "hover:bg-light-surface-container-low"}">
         <span class="material-symbols-outlined text-[18px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">folder</span>
-        <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1">${esc(f.path).replace(/\\/g, "\\<wbr>")}</span>
+        <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1">${pathHtml(f)}</span>
+        ${folderTagHtml(f)}
         ${DEL ? DEL.boxHtml(f, g) : ""}
         ${gone ? '<span class="missing-tag shrink-0 px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 font-label text-label-sm whitespace-nowrap">Moved or deleted</span>' : ""}
       </div>`;
