@@ -623,21 +623,29 @@ fn platform_root_present(root: &str) -> bool {
 }
 
 /// A file the run found missing leaves the results only when its drive or share can be
-/// reached now (D1): an unplugged USB stick also reports "path not found". The root is probed
-/// once per run, so a dead share costs one timeout.
+/// reached now (D1): an unplugged USB stick also reports "path not found".
+///
+/// Only a Missing found by the pre-delete check counts (it has no OS code). A Missing the
+/// delete call itself reported carries an OS code and may be a dropped drive, so the row stays.
+/// Only an unreachable result is cached per root, so a dead share costs one timeout and a drive
+/// that drops mid-run keeps the rows of every later missing file.
 fn missing_and_reachable(
     o: &FileOutcome,
     roots: &mut HashMap<String, bool>,
     present: &dyn Fn(&str) -> bool,
 ) -> bool {
-    if !matches!(o.result, FileResult::Skipped(Reason::Missing)) {
+    if !matches!(o.result, FileResult::Skipped(Reason::Missing)) || o.os_code.is_some() {
         return false;
     }
     let root = domain::drive_of(&o.path.to_string_lossy());
-    if root.is_empty() {
+    if root.is_empty() || roots.get(&root) == Some(&false) {
         return false;
     }
-    *roots.entry(root).or_insert_with_key(|r| present(r))
+    let ok = present(&root);
+    if !ok {
+        roots.insert(root, false);
+    }
+    ok
 }
 
 fn utc_now() -> String {
@@ -1988,7 +1996,38 @@ mod tests {
     }
 
     #[test]
-    fn missing_probe_runs_once_per_root() {
+    fn missing_probe_runs_once_per_unreachable_root() {
+        let h = missing_store();
+        let env = Env::new();
+        let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
+        let fs = MissingFs {
+            missing: ".txt",
+            changed: "",
+        };
+        let calls = std::cell::RefCell::new(Vec::<String>::new());
+        let probe = |r: &str| {
+            calls.borrow_mut().push(r.to_owned());
+            false
+        };
+        run_it_with(
+            &h,
+            &env,
+            &real(),
+            &fs,
+            &[a, b],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+            &probe,
+        );
+        assert_eq!(*calls.borrow(), ["C:"]);
+        assert!(all_ids(&h).iter().any(|f| f.0 == a));
+        assert!(all_ids(&h).iter().any(|f| f.0 == b));
+    }
+
+    #[test]
+    fn reachable_root_is_probed_for_every_missing_file() {
         let h = missing_store();
         let env = Env::new();
         let (a, b) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"));
@@ -2013,8 +2052,127 @@ mod tests {
             "run1",
             &probe,
         );
-        assert_eq!(*calls.borrow(), ["C:"]);
+        assert_eq!(*calls.borrow(), ["C:", "C:"]);
         assert!(!all_ids(&h).iter().any(|f| f.0 == a || f.0 == b));
+    }
+
+    #[test]
+    fn a_root_that_drops_mid_run_keeps_later_missing_rows() {
+        let h = missing_store();
+        let env = Env::new();
+        let (a, b, d1) = (id_of(&h, "a.txt"), id_of(&h, "b.txt"), id_of(&h, "d1.txt"));
+        let fs = MissingFs {
+            missing: ".txt",
+            changed: "",
+        };
+        let calls = std::cell::Cell::new(0);
+        let probe = |_: &str| {
+            calls.set(calls.get() + 1);
+            calls.get() == 1
+        };
+        run_it_with(
+            &h,
+            &env,
+            &real(),
+            &fs,
+            &[a, b, d1],
+            Mode::Recycle,
+            &[],
+            &no_protections(),
+            "run1",
+            &probe,
+        );
+        // a was missing while the root was reachable; b and d1 after it dropped.
+        // The unreachable result is cached, so there is no third probe.
+        assert_eq!(calls.get(), 2);
+        let ids: Vec<u64> = all_ids(&h).iter().map(|f| f.0).collect();
+        assert!(!ids.contains(&a));
+        assert!(ids.contains(&b) && ids.contains(&d1));
+    }
+
+    /// `Fake`, except that the delete call itself fails with the given codes.
+    struct FailingFs {
+        hr: i32,
+        code: u32,
+    }
+
+    impl DeleteFs for FailingFs {
+        fn same_size_and_mtime(&self, p: &Path, s: u64, m: i64) -> Result<bool, Missing> {
+            Fake.same_size_and_mtime(p, s, m)
+        }
+        fn identity(&self, p: &Path) -> Option<FileIdentity> {
+            Fake.identity(p)
+        }
+        fn bin_check(&self, p: &Path, s: u64) -> BinCheck {
+            Fake.bin_check(p, s)
+        }
+        fn recycle(&self, _: &Path) -> RecycleOutcome {
+            RecycleOutcome::Failed { hr: self.hr }
+        }
+        fn delete_permanently(&self, _: &Path) -> PermanentOutcome {
+            PermanentOutcome::Failed { code: self.code }
+        }
+    }
+
+    #[test]
+    fn missing_reported_by_the_delete_call_keeps_the_row() {
+        for mode in [Mode::Recycle, Mode::Permanent] {
+            let h = missing_store();
+            let env = Env::new();
+            let a = id_of(&h, "a.txt");
+            let fs = FailingFs {
+                hr: 0x8007_0002_u32 as i32,
+                code: 2,
+            };
+            let (_, s) = run_it_with(
+                &h,
+                &env,
+                &real(),
+                &fs,
+                &[a],
+                mode,
+                &[a],
+                &no_protections(),
+                "run1",
+                &|_| true,
+            );
+            assert_eq!((s.skipped, s.deleted, s.recycled), (1, 0, 0));
+            assert!(all_ids(&h).iter().any(|f| f.0 == a));
+        }
+    }
+
+    #[test]
+    fn missing_and_reachable_probes_the_right_root() {
+        let missing = |p: &str| FileOutcome {
+            id: 1,
+            group_id: 1,
+            path: PathBuf::from(p),
+            size: 1,
+            kept_path: None,
+            result: FileResult::Skipped(Reason::Missing),
+            os_code: None,
+        };
+        for (path, root) in [
+            (r"\\?\UNC\srv\sh\f", r"\\srv\sh"),
+            (r"\\?\D:\f", "D:"),
+            (r"\\srv\sh\f", r"\\srv\sh"),
+        ] {
+            let seen = std::cell::RefCell::new(Vec::<String>::new());
+            let ok = missing_and_reachable(&missing(path), &mut HashMap::new(), &|r| {
+                seen.borrow_mut().push(r.to_owned());
+                true
+            });
+            assert!(ok, "{path}");
+            assert_eq!(*seen.borrow(), [root], "{path}");
+        }
+        // A Missing with an OS code came from the delete call: never removed, never probed.
+        let mut from_call = missing(r"C:\f");
+        from_call.os_code = Some(2);
+        assert!(!missing_and_reachable(
+            &from_call,
+            &mut HashMap::new(),
+            &|_| panic!("probed")
+        ));
     }
 
     #[test]
@@ -2049,7 +2207,13 @@ mod tests {
 
     #[test]
     fn platform_probe_needs_an_existing_root() {
-        assert!(!platform_root_present(r"\\no-such-server-clearvault\share"));
+        // A drive letter with nothing behind it (found at run time); no network is touched.
+        let unused = ('D'..='Z')
+            .rev()
+            .map(|c| format!("{c}:"))
+            .find(|d| !Path::new(&format!("{d}\\")).exists())
+            .expect("an unused drive letter");
+        assert!(!platform_root_present(&unused));
         assert!(!missing_and_reachable(
             &FileOutcome {
                 id: 1,

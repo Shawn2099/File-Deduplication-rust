@@ -24,6 +24,7 @@ The plan was checked against the code at `a02ec2e`. These are the changes, and w
    - D1 wrongly said a row that stays shows the amber tag; that tag only comes from a failed reveal.
    - "Do not remove before the run ends" contradicted the existing 100-file batching. The rows now leave exactly as deleted rows do.
    - Checked: `summary().deleted_files` and the PDF counts read `deletion WHERE GONE_SQL`, not `file_removed`, so D2 holds.
+   - Only a Missing found by the pre-delete check removes the row; a Missing reported by the delete call keeps it; only an unreachable probe is cached.
 4. **Chunk 2 (search) is split** into 2a (V7, backfill, rule, query: the speed and the rule) and 2b (why it matched, `FileRow`). If 2b slips, the demo still has the new rule and the speed.
    - The `\\?\` long form must be folded (`\\?\unc\…`), because it is compared with `path_lower`. Do not copy `contains_path`, whose UNC long form is wrong.
    - `folder_key` never returns an empty string.
