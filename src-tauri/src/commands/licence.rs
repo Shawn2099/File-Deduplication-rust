@@ -99,8 +99,8 @@ pub async fn export_activation_request(
         .dialog()
         .file()
         .set_title("Save activation request")
-        .set_file_name("ClearVault_Activation_Request.cvreq")
-        .add_filter("ClearVault activation request", &["cvreq"])
+        .set_file_name("SoleCopy_Activation_Request.cvreq")
+        .add_filter("SoleCopy activation request", &["cvreq"])
         .blocking_save_file()
     else {
         return Ok(None);
@@ -131,7 +131,7 @@ pub async fn import_activation_response(
                 .dialog()
                 .file()
                 .set_title("Choose the activation response file")
-                .add_filter("ClearVault activation response", &["cvresp", "json", "txt"])
+                .add_filter("SoleCopy activation response", &["cvresp", "json", "txt"])
                 .blocking_pick_file()
             else {
                 crate::events::licence_event("activation response import", "cancelled");

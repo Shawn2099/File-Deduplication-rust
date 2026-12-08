@@ -103,13 +103,13 @@
         (toFocus || row.lastElementChild).focus();
       });
     },
-    // Asks for a folder and returns what check_report_folder says about `<picked>\ClearVault Reports`
+    // Asks for a folder and returns what check_report_folder says about `<picked>\SoleCopy Reports`
     // ({ path, writable, problem_text, in_cloud }), or null when nothing was picked.
     async pickReportFolder() {
       const picked = ((await this.invoke("pick_folders", { title: "Choose where to save reports" })) || [])[0];
       if (!picked) return null;
       const base = picked.replace(/[\\/]+$/, "");
-      const path = /(^|[\\/])ClearVault Reports$/i.test(base) ? base : `${base}\\ClearVault Reports`;
+      const path = /(^|[\\/])SoleCopy Reports$/i.test(base) ? base : `${base}\\SoleCopy Reports`;
       return this.invoke("check_report_folder", { path });
     },
     // Saves the reports-folder choice with the other stored settings.

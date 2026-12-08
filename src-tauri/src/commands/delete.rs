@@ -36,7 +36,7 @@ pub const MAX_FILES: usize = 100_000;
 const STORE_BATCH: usize = 100;
 
 const MSG_PROTECTIONS_UNCONFIRMED_DELETE: &str =
-    "ClearVault could not confirm which folders are protected, so nothing was deleted.";
+    "SoleCopy could not confirm which folders are protected, so nothing was deleted.";
 pub(crate) const MSG_STALE: &str =
     "These results have changed. Please reload the page and try again.";
 const MSG_NO_BIN_SESSION: &str = "The Recycle Bin is not available, so nothing was deleted.";
@@ -1082,7 +1082,7 @@ mod tests {
     impl Env {
         fn new() -> Self {
             let tmp = tempfile::tempdir().unwrap();
-            let parent = tmp.path().join("ClearVault Reports");
+            let parent = tmp.path().join("SoleCopy Reports");
             Self {
                 tmp,
                 parent,

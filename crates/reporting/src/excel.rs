@@ -121,7 +121,7 @@ fn summary_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(),
     ws.set_name("Summary")?;
     ws.set_column_width(0, 36)?;
     ws.set_column_width(1, 90)?;
-    ws.write_string_with_format(0, 0, "ClearVault - Duplicate Files Report", &st.title)?;
+    ws.write_string_with_format(0, 0, "SoleCopy - Duplicate Files Report", &st.title)?;
     let mut row = 2u32;
     let mut text = |ws: &mut Worksheet, label: &str, value: &str| -> Result<(), XlsxError> {
         ws.write_string_with_format(row, 0, label, &st.label)?;
@@ -515,7 +515,7 @@ fn about_sheet(
 ) -> Result<(), XlsxError> {
     ws.set_column_width(0, 36)?;
     ws.set_column_width(1, 90)?;
-    ws.write_string_with_format(0, 0, "ClearVault - Scan result", &st.title)?;
+    ws.write_string_with_format(0, 0, "SoleCopy - Scan result", &st.title)?;
     let row = &mut 2u32;
     let org = if m.organisation.is_empty() {
         "TRIAL VERSION"
@@ -562,14 +562,14 @@ fn about_sheet(
         .map(|(n, r)| format!("{n} ({} rows)", indian(u64::from(*r))))
         .collect();
     put_text(ws, st, row, "File rows are on", &holders.join("; "))?;
-    put_text(ws, st, row, "ClearVault version", &m.app_version)?;
+    put_text(ws, st, row, "SoleCopy version", &m.app_version)?;
     *row += 1;
     put_text(
         ws,
         st,
         row,
         "About this workbook",
-        "This workbook shows the duplicate files found when the scan finished. ClearVault does \
+        "This workbook shows the duplicate files found when the scan finished. SoleCopy does \
          not change it after deletions; see Deletion log.csv in the same folder.",
     )?;
     put_text(
@@ -604,7 +604,7 @@ fn about_sheet(
             st,
             row,
             "Re-created",
-            &format!("Re-created on {on} from ClearVault's copy of the scan."),
+            &format!("Re-created on {on} from SoleCopy's copy of the scan."),
         )?;
     }
     Ok(())

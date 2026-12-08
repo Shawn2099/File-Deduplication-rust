@@ -133,7 +133,7 @@ fn no_deletions_says_so_and_has_no_csv_line() {
     let t = flat(&bytes);
     assert!(t.contains("No files have been deleted from these results."));
     assert!(t.contains("No deletion log: nothing was deleted."));
-    assert!(!t.contains("every file ClearVault tried"));
+    assert!(!t.contains("every file SoleCopy tried"));
     assert!(!t.contains("Moved to the Recycle Bin"));
     assert_eq!(pages(&bytes), 1);
 }

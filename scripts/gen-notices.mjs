@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regenerates THIRD_PARTY_NOTICES.md for ClearVault.
+// Regenerates THIRD_PARTY_NOTICES.md for SoleCopy.
 //
 // Usage (from the repository root):
 //   node scripts/gen-notices.mjs
@@ -194,7 +194,7 @@ const w = (...lines) => out.push(...lines);
 w(
   "# Third-Party Notices",
   "",
-  "ClearVault (by Innovizta Technologies) includes the third-party open-source software listed below.",
+  "SoleCopy (by Innovizta Technologies) includes the third-party open-source software listed below.",
   "Each component is used under the licence shown; the full licence texts are reproduced in this file.",
   "",
   DEV_NOTE_MARKER,
@@ -213,7 +213,7 @@ w(
 w(
   "## 1. czkawka_core (MIT)",
   "",
-  `ClearVault uses \`czkawka_core\` ${czkawka.pkg.version}, unmodified, as its duplicate-file engine.`,
+  `SoleCopy uses \`czkawka_core\` ${czkawka.pkg.version}, unmodified, as its duplicate-file engine.`,
   "",
   "Copyright (c) 2020-2026 Rafał Mikrut",
   "",
@@ -226,21 +226,21 @@ w(
 w(
   "## 2. rawler (LGPL-2.1)",
   "",
-  `ClearVault uses the library \`rawler\` ${rawler.pkg.version} (camera RAW decoding), a mandatory dependency of`,
+  `SoleCopy uses the library \`rawler\` ${rawler.pkg.version} (camera RAW decoding), a mandatory dependency of`,
   "`czkawka_core`. rawler is free software, licensed under the GNU Lesser General Public License, version 2.1",
-  "(LGPL-2.1). The library is used unmodified and remains covered by the LGPL-2.1; ClearVault's own code is not.",
+  "(LGPL-2.1). The library is used unmodified and remains covered by the LGPL-2.1; SoleCopy's own code is not.",
   "",
-  "rawler is statically linked into ClearVault.",
+  "rawler is statically linked into SoleCopy.",
   "",
   `Exact source of the version used: crates.io crate \`rawler\` ${rawler.pkg.version}, https://crates.io/crates/rawler/${rawler.pkg.version}`,
   "(upstream repository: https://github.com/dnglab/dnglab).",
   "",
-  "Your rights under the LGPL-2.1: you may modify rawler and relink it with ClearVault.",
-  "To make this possible, the complete source code of ClearVault, with its build instructions",
+  "Your rights under the LGPL-2.1: you may modify rawler and relink it with SoleCopy.",
+  "To make this possible, the complete source code of SoleCopy, with its build instructions",
   "and the exact versions of every library it uses (Cargo.lock), is published at",
   "https://github.com/Shawn2099/File-Deduplication-rust. You can replace rawler with a modified",
-  "version and rebuild ClearVault from that source (LGPL-2.1 section 6). Innovizta Technologies",
-  "does not prohibit modifying ClearVault for your own use, or reverse engineering it to debug",
+  "version and rebuild SoleCopy from that source (LGPL-2.1 section 6). Innovizta Technologies",
+  "does not prohibit modifying SoleCopy for your own use, or reverse engineering it to debug",
   "such modifications. For at least three years from the date you received this copy,",
   "Innovizta Technologies will also provide, on request to support@innoviztatechnologies.com and for no more than the cost of",
   "physically performing the transfer, the source code and build files that correspond to it.",

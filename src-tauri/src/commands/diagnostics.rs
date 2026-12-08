@@ -36,7 +36,7 @@ pub fn build_log_zip(logs_dir: &Path, version: &str) -> std::io::Result<Vec<u8>>
     zip.start_file("README.txt", options)?;
     write!(
         zip,
-        "ClearVault {version} diagnostic logs. File names and paths are removed."
+        "SoleCopy {version} diagnostic logs. File names and paths are removed."
     )?;
     let mut names: Vec<String> = std::fs::read_dir(logs_dir)
         .into_iter()
@@ -69,7 +69,7 @@ pub async fn export_diagnostic_logs(app: AppHandle) -> IpcResult<Option<String>>
             .dialog()
             .file()
             .set_title("Save diagnostic logs")
-            .set_file_name("ClearVault_Logs.zip")
+            .set_file_name("SoleCopy_Logs.zip")
             .add_filter("ZIP file", &["zip"])
             .blocking_save_file()
     })

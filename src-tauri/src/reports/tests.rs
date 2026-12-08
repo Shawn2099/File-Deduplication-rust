@@ -314,23 +314,23 @@ fn the_parent_folder_defaults_to_documents_and_the_setting_overrides() {
     let mut settings = AppSettings::default();
     let docs = PathBuf::from(r"C:\Users\x\Documents");
     let default = report_parent_with(&settings, Some(docs.clone()));
-    assert_eq!(default, docs.join("ClearVault Reports"));
+    assert_eq!(default, docs.join("SoleCopy Reports"));
     assert!(default.ends_with(DEFAULT_FOLDER_NAME));
     // Documents cannot be found: the profile's Documents folder.
     let fallback = report_parent_with(&settings, None);
-    assert!(fallback.ends_with(r"Documents\ClearVault Reports"));
+    assert!(fallback.ends_with(r"Documents\SoleCopy Reports"));
 
-    settings.report_folder = Some(PathBuf::from(r"D:\Clients\ClearVault Reports"));
+    settings.report_folder = Some(PathBuf::from(r"D:\Clients\SoleCopy Reports"));
     assert_eq!(
         report_parent_with(&settings, Some(docs.clone())),
-        PathBuf::from(r"D:\Clients\ClearVault Reports")
+        PathBuf::from(r"D:\Clients\SoleCopy Reports")
     );
     // A relative value or a drive root is ignored.
     for bad in ["reports", r"D:\"] {
         settings.report_folder = Some(PathBuf::from(bad));
         assert_eq!(
             report_parent_with(&settings, Some(docs.clone())),
-            docs.join("ClearVault Reports")
+            docs.join("SoleCopy Reports")
         );
     }
 }
@@ -339,7 +339,7 @@ fn the_parent_folder_defaults_to_documents_and_the_setting_overrides() {
 #[test]
 fn a_file_under_the_reports_folder_is_protected_in_a_scan() {
     let settings = AppSettings {
-        report_folder: Some(PathBuf::from(r"D:\Clients\ClearVault Reports")),
+        report_folder: Some(PathBuf::from(r"D:\Clients\SoleCopy Reports")),
         ..Default::default()
     };
     let effective = with_reports_excluded(&settings);
@@ -347,7 +347,7 @@ fn a_file_under_the_reports_folder_is_protected_in_a_scan() {
     assert!(settings.custom_excluded_folders.is_empty());
     let own = PathBuf::from(r"C:\ProgramData\ClearVaultOwn");
     let set = resolve_protections_with(&[], &effective, &own, Skips::ALL).unwrap();
-    let inside = Path::new(r"D:\Clients\ClearVault Reports\Scan 2026-12-08 1015\a.txt");
+    let inside = Path::new(r"D:\Clients\SoleCopy Reports\Scan 2026-12-08 1015\a.txt");
     assert!(set.classify(inside).is_some());
     assert!(set.classify(Path::new(r"D:\Clients\other\a.txt")).is_none());
 }

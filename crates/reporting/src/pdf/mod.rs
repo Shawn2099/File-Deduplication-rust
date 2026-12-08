@@ -63,7 +63,7 @@ pub fn render(
         foot.push_str("TRIAL VERSION · ");
     }
     foot.push_str(&format!(
-        "Report ID {report_id} · Generated {generated} · ClearVault {version}"
+        "Report ID {report_id} · Generated {generated} · SoleCopy {version}"
     ));
 
     let mut doc = Document::new();
@@ -183,10 +183,6 @@ pub fn render(
         pg.finish();
     }
     let title = format!("Duplicate files summary - {}", m.organisation);
-    doc.set_metadata(
-        Metadata::new()
-            .title(title)
-            .creator("ClearVault".to_string()),
-    );
+    doc.set_metadata(Metadata::new().title(title).creator("SoleCopy".to_string()));
     doc.finish().map_err(|e| format!("PDF error: {e:?}"))
 }

@@ -252,12 +252,11 @@ pub fn validate_settings(mut settings: AppSettings) -> IpcResult<AppSettings> {
             ));
         }
         // D4: the reports folder is excluded from every scan, so it is always the app's own
-        // `<picked>\ClearVault Reports`, never the picked folder itself (which would drop the
+        // `<picked>\SoleCopy Reports`, never the picked folder itself (which would drop the
         // user's files there from scans).
-        let named = folder.file_name().is_some_and(|n| {
-            n.to_string_lossy()
-                .eq_ignore_ascii_case(crate::reports::DEFAULT_FOLDER_NAME)
-        });
+        let named = folder
+            .file_name()
+            .is_some_and(|n| crate::reports::is_reports_folder_name(&n.to_string_lossy()));
         if !named {
             folder.push(crate::reports::DEFAULT_FOLDER_NAME);
         }
@@ -304,7 +303,7 @@ pub async fn check_locations(app: AppHandle, paths: Vec<String>) -> IpcResult<Ve
 }
 
 const MSG_PROTECTIONS_UNAVAILABLE: &str =
-    "ClearVault could not check which folders are protected. Please try again.";
+    "SoleCopy could not check which folders are protected. Please try again.";
 
 /// Resolves the protected locations for the volumes of `paths`, then checks them. The volumes
 /// are those the paths are typed on **and** those they really resolve to (a `subst` alias, a
@@ -442,9 +441,9 @@ fn probe_folder(folder: &Path) -> Probe {
     }
 }
 
-/// The folders ClearVault skips by default, with the reason, resolved now for this computer:
+/// The folders SoleCopy skips by default, with the reason, resolved now for this computer:
 /// system and application folders (when protection is on), cloud sync folders and
-/// ClearVault's own data folder. Only folders that exist are listed; the user's own excluded
+/// SoleCopy's own data folder. Only folders that exist are listed; the user's own excluded
 /// folders are not part of the list.
 #[tauri::command]
 pub async fn get_default_exclusions(app: AppHandle) -> IpcResult<Vec<DefaultExclusion>> {
@@ -501,17 +500,17 @@ mod tests {
             report_folder: Some(PathBuf::from(p)),
             ..Default::default()
         };
-        assert!(validate_settings(with(r"D:\Clients\ClearVault Reports")).is_ok());
+        assert!(validate_settings(with(r"D:\Clients\SoleCopy Reports")).is_ok());
         assert!(validate_settings(AppSettings::default()).is_ok());
-        // D4: a picked folder always gets its own `ClearVault Reports` inside, never twice.
+        // D4: a picked folder always gets its own `SoleCopy Reports` inside, never twice.
         let folder = |p: &str| validate_settings(with(p)).unwrap().report_folder.unwrap();
         assert_eq!(
             folder(r"D:\Clients"),
-            PathBuf::from(r"D:\Clients\ClearVault Reports")
+            PathBuf::from(r"D:\Clients\SoleCopy Reports")
         );
         assert_eq!(
-            folder(r"D:\Clients\clearvault reports"),
-            PathBuf::from(r"D:\Clients\clearvault reports")
+            folder(r"D:\Clients\solecopy reports"),
+            PathBuf::from(r"D:\Clients\solecopy reports")
         );
         for bad in ["reports", r"D:", r"\server\share", ""] {
             assert!(validate_settings(with(bad)).is_err(), "{bad}");
@@ -521,7 +520,7 @@ mod tests {
     #[test]
     fn check_report_path_names_the_problem_and_creates_nothing() {
         let tmp = tempfile::tempdir().unwrap();
-        let fresh = tmp.path().join("ClearVault Reports");
+        let fresh = tmp.path().join("SoleCopy Reports");
         let ok = check_report_path(&reporting::folder::RealFs, &fresh);
         assert!(ok.writable && ok.problem_text.is_none());
         assert!(!fresh.exists());

@@ -279,12 +279,12 @@ impl<'e, 'a> Layout<'e, 'a> {
         let notes = vec![
             "Keep the original; work on a copy.",
             "If Get-FileHash shows a different value, the workbook was changed or re-saved after it was made.",
-            "ClearVault keeps deletion records only until the next scan. Keep this folder if you need them.",
+            "SoleCopy keeps deletion records only until the next scan. Keep this folder if you need them.",
         ];
         notes
     }
 
-    const CLOSING: &'static str = "This report supports the firm's review and record-keeping. ClearVault read files to find duplicates and deleted only the copies the user selected, always keeping at least one copy. It does not identify personal data and is not a certificate of compliance.";
+    const CLOSING: &'static str = "This report supports the firm's review and record-keeping. SoleCopy read files to find duplicates and deleted only the copies the user selected, always keeping at least one copy. It does not identify personal data and is not a certificate of compliance.";
 
     pub fn build(mut self) -> Vec<Page> {
         self.build_inner();
@@ -458,7 +458,7 @@ impl<'e, 'a> Layout<'e, 'a> {
         if c.rows > 0 {
             self.lead_and_para(
                 &format!(
-                    "{}: every file ClearVault tried to delete and what happened ({} {}).",
+                    "{}: every file SoleCopy tried to delete and what happened ({} {}).",
                     m.csv_name,
                     indian(c.rows),
                     if c.rows == 1 { "row" } else { "rows" }

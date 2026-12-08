@@ -1,4 +1,4 @@
-//! ClearVault desktop shell: the Tauri builder, plugins, setup and the one command list.
+//! SoleCopy desktop shell: the Tauri builder, plugins, setup and the one command list.
 //! Commands live in `commands/`, shared state in `state.rs`, IPC errors in `error.rs`.
 //! The UI is the Stitch HTML in ui/app/; pages call commands with `window.__TAURI__.core.invoke`.
 
@@ -102,8 +102,8 @@ pub fn run_with_services(services: AppServices) {
         Ok(app) => app,
         Err(_) => {
             platform::fatal::show(
-                "ClearVault",
-                "ClearVault could not start. Please restart your computer and try again. If the problem continues, reinstall the app or contact support.",
+                "SoleCopy",
+                "SoleCopy could not start. Please restart your computer and try again. If the problem continues, reinstall the app or contact support.",
             );
             std::process::exit(1);
         }

@@ -64,7 +64,7 @@
     if (s.settings_recovered) notes.push("Your settings could not be read, so the defaults were restored.");
     if (s.snapshot_recovered) notes.push("Your previous scan results could not be read and were reset.");
     // Not one-shot: reported on every launch while the results database cannot be opened.
-    if (s.persistence_unavailable) notes.push("Scan results can't be saved on this computer right now. Restart ClearVault; if this keeps happening, contact support.");
+    if (s.persistence_unavailable) notes.push("Scan results can't be saved on this computer right now. Restart SoleCopy; if this keeps happening, contact support.");
     if (notes.length) toast(notes.join(" "), !!s.persistence_unavailable);
   }).catch(() => { /* notices are optional: never block the page */ });
 })();

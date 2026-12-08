@@ -163,7 +163,7 @@ pub fn crash_note(
     backtrace_text: &str,
 ) -> String {
     let mut s = format!(
-        "ClearVault crash note\nVersion: {version}\nTime (UTC): {time}\nThread: {thread_name}\nLocation: {}\nMessage: {}\nBacktrace:\n",
+        "SoleCopy crash note\nVersion: {version}\nTime (UTC): {time}\nThread: {thread_name}\nLocation: {}\nMessage: {}\nBacktrace:\n",
         relative_location(location),
         redact(message)
     );
@@ -262,7 +262,7 @@ fn write_note(info: &std::panic::PanicHookInfo<'_>) {
     prune(&dir, KEEP);
 }
 
-const FATAL_TEXT: &str = "ClearVault stopped unexpectedly and needs to close. Please restart the app. If this keeps happening, restart your computer, or reinstall ClearVault (this also repairs the Microsoft Edge WebView2 component it needs), and contact support.";
+const FATAL_TEXT: &str = "SoleCopy stopped unexpectedly and needs to close. Please restart the app. If this keeps happening, restart your computer, or reinstall SoleCopy (this also repairs the Microsoft Edge WebView2 component it needs), and contact support.";
 
 /// Set once the fatal box has been shown, so nested panics never show it twice.
 static FATAL_SHOWN: AtomicBool = AtomicBool::new(false);
@@ -282,7 +282,7 @@ pub fn install() {
         previous(info);
         let name = std::thread::current().name().map(str::to_owned);
         if should_show_fatal(name.as_deref()) && !FATAL_SHOWN.swap(true, Ordering::SeqCst) {
-            let _ = std::panic::catch_unwind(|| platform::fatal::show("ClearVault", FATAL_TEXT));
+            let _ = std::panic::catch_unwind(|| platform::fatal::show("SoleCopy", FATAL_TEXT));
         }
     }));
 }

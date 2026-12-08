@@ -77,7 +77,7 @@
     return el ? el.getAttribute(attr) : null;
   };
 
-  // Reports folder: null means the default (Documents\ClearVault Reports). Saved with Save Changes.
+  // Reports folder: null means the default (Documents\SoleCopy Reports). Saved with Save Changes.
   let reportFolder = null;
   let reportCloudOk = false;
   let candidate = null; // a chosen folder inside OneDrive, waiting for Keep
@@ -88,7 +88,7 @@
     const el = document.getElementById("report-folder-path");
     if (!el) return;
     if (path) { el.textContent = path; return; }
-    try { el.textContent = (await cv.invoke("check_report_folder", {})).path; } catch (_) { el.textContent = "Documents\\ClearVault Reports"; }
+    try { el.textContent = (await cv.invoke("check_report_folder", {})).path; } catch (_) { el.textContent = "Documents\\SoleCopy Reports"; }
   }
 
   function folderNote(text) {
@@ -107,7 +107,7 @@
       return folderNote(String(e));
     }
     if (!found) return;
-    if (!found.writable) return folderNote(`ClearVault is unable to save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+    if (!found.writable) return folderNote(`SoleCopy is unable to save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
     folderNote("");
     if (found.in_cloud) {
       candidate = found.path;
@@ -169,7 +169,7 @@
     const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
     refreshProtection();
-    showToast(perfChanged ? "Applies the next time you start ClearVault." : okMessage);
+    showToast(perfChanged ? "Applies the next time you start SoleCopy." : okMessage);
     return true;
   }
 

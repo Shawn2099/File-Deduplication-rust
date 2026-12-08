@@ -384,7 +384,7 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
     // Protections and roots are resolved together (a typed root can be an alias of another
     // volume), and every scan root must be readable, before anything starts. Listing a
     // network share can be slow, so this runs off the UI thread.
-    // D4: the reports folder is protected like ClearVault's own data folder (not saved).
+    // D4: the reports folder is protected like SoleCopy's own data folder (not saved).
     let resolve_settings = crate::reports::with_reports_excluded(&settings);
     let prepared = tauri::async_runtime::spawn_blocking(move || {
         let prepared = prepare_scan(&roots, &resolve_settings, &own_data).map_err(|e| match e {

@@ -51,12 +51,12 @@
     },
     folder_not_accessible: {
       icon: "folder_off", tone: "amber", title: "Selected Folder Cannot Be Accessed",
-      fallback: "ClearVault does not have permission to open this folder, or the folder is no longer available. Choose another folder or check Windows folder permissions.",
+      fallback: "SoleCopy does not have permission to open this folder, or the folder is no longer available. Choose another folder or check Windows folder permissions.",
       actions: [[btnPrimary, "start_scan.html", "Choose Another Folder"]],
     },
     failed: {
       icon: "error", tone: "red", title: "Scan Failed",
-      fallback: "ClearVault could not complete this scan. Check your selected locations and try again.",
+      fallback: "SoleCopy could not complete this scan. Check your selected locations and try again.",
       actions: [[btnPrimary, "start_scan.html", "Try Again"], [btnSecondary, "settings_diagnostics.html", "View Diagnostics"]],
     },
   };

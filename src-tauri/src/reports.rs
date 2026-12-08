@@ -20,8 +20,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use tauri::{AppHandle, Manager};
 
-/// Name of the folder ClearVault creates for its reports.
-pub const DEFAULT_FOLDER_NAME: &str = "ClearVault Reports";
+/// Name of the folder SoleCopy creates for its reports.
+pub const DEFAULT_FOLDER_NAME: &str = "SoleCopy Reports";
+
+/// True when `name` is the reports folder name.
+pub fn is_reports_folder_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case(DEFAULT_FOLDER_NAME)
+}
 
 // ---------------------------------------------------------------------------
 // The lock
@@ -62,7 +67,7 @@ pub fn usable_parent(path: &Path) -> bool {
     path.is_absolute() && path.parent().is_some()
 }
 
-/// The reports parent: the setting if it is usable, otherwise `<Documents>\ClearVault
+/// The reports parent: the setting if it is usable, otherwise `<Documents>\SoleCopy
 /// Reports`. `documents` is where Documents is (`None` when it cannot be found, then
 /// `%USERPROFILE%\Documents` is used).
 pub fn report_parent_with(settings: &AppSettings, documents: Option<PathBuf>) -> PathBuf {
@@ -86,7 +91,7 @@ pub fn report_parent(settings: &AppSettings) -> PathBuf {
 }
 
 /// D4: the settings a scan or a delete resolves its protections with. The reports parent
-/// folder is protected like ClearVault's own data folder, so copied scan folders never show
+/// folder is protected like SoleCopy's own data folder, so copied scan folders never show
 /// up as duplicates. The saved settings are not changed.
 pub fn with_reports_excluded(settings: &AppSettings) -> AppSettings {
     let mut s = settings.clone();
@@ -138,7 +143,7 @@ fn nearest_existing<'a>(fs: &dyn Fs, path: &'a Path) -> Option<&'a Path> {
 }
 
 /// Checks that a reports parent folder can be created or written to, without creating it:
-/// the check runs on the nearest folder that exists (on a fresh PC `Documents\ClearVault
+/// the check runs on the nearest folder that exists (on a fresh PC `Documents\SoleCopy
 /// Reports` does not exist yet).
 pub fn check_parent(fs: &dyn Fs, parent: &Path) -> Result<(), String> {
     let Some(existing) = nearest_existing(fs, parent) else {

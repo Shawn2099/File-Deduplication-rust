@@ -36,8 +36,8 @@ fn main() {
     panic::install();
     if !platform::os::is_supported(platform::os::build_number()) {
         platform::fatal::show(
-            "ClearVault",
-            "ClearVault needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.",
+            "SoleCopy",
+            "SoleCopy needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.",
         );
         std::process::exit(1);
     }

@@ -78,7 +78,7 @@ fn about_and_sheets_match_the_model() {
         6_000_000_000.0
     );
     assert_eq!(
-        about_value(&mut wb, "ClearVault version"),
+        about_value(&mut wb, "SoleCopy version"),
         Some(Data::String("0.9.4".into()))
     );
     let finished = about_value(&mut wb, "Scan finished").unwrap().to_string();
@@ -326,7 +326,7 @@ fn folder_name_is_year_first_24_hour() {
 #[test]
 fn claim_scan_folder_never_reuses_a_folder() {
     let dir = tempfile::tempdir().unwrap();
-    let parent = dir.path().join("Reports").join("ClearVault Reports");
+    let parent = dir.path().join("Reports").join("SoleCopy Reports");
     let a = claim_scan_folder(&parent, "Scan 2026-12-08 1405").unwrap();
     assert_eq!(a, parent.join("Scan 2026-12-08 1405"));
     std::fs::write(a.join("keep.txt"), b"x").unwrap();
@@ -394,15 +394,15 @@ impl Fs for Fake {
 
 #[test]
 fn folder_state_tells_present_missing_and_unreachable_apart() {
-    let scan = Path::new(r"E:\ClearVault Reports\Scan 2026-12-08 1405");
+    let scan = Path::new(r"E:\SoleCopy Reports\Scan 2026-12-08 1405");
     // B1: the folder is there.
     let fs = Fake::new(
-        &[r"E:\", r"E:\ClearVault Reports", scan.to_str().unwrap()],
+        &[r"E:\", r"E:\SoleCopy Reports", scan.to_str().unwrap()],
         &[],
     );
     assert_eq!(folder_state(&fs, scan), FolderState::Present);
     // B2: the folder is gone but its parent can be written.
-    let fs = Fake::new(&[r"E:\", r"E:\ClearVault Reports"], &[]);
+    let fs = Fake::new(&[r"E:\", r"E:\SoleCopy Reports"], &[]);
     assert_eq!(folder_state(&fs, scan), FolderState::MissingReachable);
     // B2 with the whole reports folder gone: the drive is still there.
     let fs = Fake::new(&[r"E:\"], &[]);
@@ -414,10 +414,7 @@ fn folder_state_tells_present_missing_and_unreachable_apart() {
         FolderState::Unreachable(_)
     ));
     // B3: the nearest existing folder is read-only.
-    let fs = Fake::new(
-        &[r"E:\", r"E:\ClearVault Reports"],
-        &[r"E:\ClearVault Reports"],
-    );
+    let fs = Fake::new(&[r"E:\", r"E:\SoleCopy Reports"], &[r"E:\SoleCopy Reports"]);
     assert!(matches!(
         folder_state(&fs, scan),
         FolderState::Unreachable(_)
@@ -427,7 +424,7 @@ fn folder_state_tells_present_missing_and_unreachable_apart() {
 #[test]
 fn real_folder_state_on_a_temp_dir() {
     let dir = tempfile::tempdir().unwrap();
-    let scan = dir.path().join("ClearVault Reports").join("Scan x");
+    let scan = dir.path().join("SoleCopy Reports").join("Scan x");
     assert_eq!(
         folder_state(&folder::RealFs, &scan),
         FolderState::MissingReachable

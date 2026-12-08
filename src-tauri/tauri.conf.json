@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ClearVault",
+  "productName": "SoleCopy",
   "version": "0.9.4",
   "identifier": "com.innovizta.clearvault-ca",
   "build": {
@@ -9,7 +9,7 @@
   "app": {
     "windows": [
       {
-        "title": "ClearVault",
+        "title": "SoleCopy",
         "width": 1240,
         "height": 820,
         "minWidth": 1024,

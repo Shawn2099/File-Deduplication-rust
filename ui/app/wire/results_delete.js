@@ -657,10 +657,10 @@
     };
     if (st.halted) {
       notice(byWindows || !unconfirmed
-        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. ClearVault stopped, and the remaining files were not touched. The file is listed in Deletion log.csv."
-        : "A file disappeared and could not be confirmed as deleted. ClearVault stopped, and the remaining files were not touched. It is listed in Deletion log.csv.");
+        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. SoleCopy stopped, and the remaining files were not touched. The file is listed in Deletion log.csv."
+        : "A file disappeared and could not be confirmed as deleted. SoleCopy stopped, and the remaining files were not touched. It is listed in Deletion log.csv.");
     }
-    if (st.record_failed) notice("The deletion log could not be saved in ClearVault's database, so ClearVault stopped after that file.");
+    if (st.record_failed) notice("The deletion log could not be saved in SoleCopy's database, so SoleCopy stopped after that file.");
     if (st.log_message) {
       const d = document.createElement("div");
       d.className = "rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant p-gutter-sm font-body text-body-sm";
