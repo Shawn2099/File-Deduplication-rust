@@ -3,6 +3,7 @@
 //! `?` placeholders.
 
 use crate::paths::{fold, normalize_drive};
+use crate::search;
 use crate::StorageError;
 use domain::{
     all_known_extensions, Category, FileRow, GroupPage, GroupQuery, GroupRow, ModifiedFilter,
@@ -42,17 +43,11 @@ fn where_clause(q: &GroupQuery, now: i64) -> (String, Vec<Value>) {
     let mut clauses: Vec<String> = Vec::new();
     let mut params: Vec<Value> = Vec::new();
 
-    // Substring match with `instr` rather than LIKE: no wildcard characters to escape, so
-    // `%`, `_` and `\` in the search box are always literal.
-    let needle: String = fold(q.search.trim()).replace('\0', "");
-    if !needle.is_empty() {
-        clauses.push(
-            "(instr(name_lower, ?) > 0 OR EXISTS (SELECT 1 FROM file f \
-             WHERE f.group_id = grp.id AND instr(f.path_lower, ?) > 0))"
-                .into(),
-        );
-        params.push(Value::Text(needle.clone()));
-        params.push(Value::Text(needle));
+    // The search rule lives in `search`: every needle is a bound parameter, so `%`, `_` and
+    // `\` in the box are always literal.
+    if let Some((clause, p)) = search::sql(&search::parse(&q.search)) {
+        clauses.push(clause);
+        params.extend(p);
     }
 
     let exts: Vec<String> = q

@@ -14,6 +14,7 @@ mod error;
 mod paths;
 mod query;
 mod schema;
+mod search;
 #[cfg(test)]
 mod tests;
 
@@ -161,6 +162,7 @@ impl Store {
         let mut conn = Connection::open_in_memory()?;
         conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         schema::migrate(&mut conn, schema::MIGRATIONS)?;
+        backfill_search_columns(&mut conn)?;
         Ok(Store {
             conn,
             outcome: OpenOutcome::Fresh,
@@ -175,13 +177,15 @@ impl Store {
         let mut conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch(
-            "PRAGMA journal_mode = DELETE; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;",
+            "PRAGMA journal_mode = DELETE; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; \
+             PRAGMA cache_size = -65536;",
         )?;
         let check: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
         if check != "ok" {
             return Err(StorageError::Corrupt(check));
         }
         schema::migrate(&mut conn, schema::MIGRATIONS)?;
+        backfill_search_columns(&mut conn)?;
         Ok(conn)
     }
 
@@ -508,7 +512,7 @@ impl Store {
         let tx = self.conn.transaction()?;
         tx.execute_batch(
             "DELETE FROM file; DELETE FROM grp; DELETE FROM scan; DELETE FROM deletion; \
-             DELETE FROM file_removed; DELETE FROM grp_removed;",
+             DELETE FROM file_removed; DELETE FROM grp_removed;              DROP INDEX IF EXISTS idx_file_path_lower;",
         )?;
         tx.execute(
             "INSERT INTO scan (id, scan_id, completed_at_utc, roots_json, total_files_scanned, \
@@ -539,8 +543,8 @@ impl Store {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             let mut ins_file = tx.prepare(
-                "INSERT INTO file (group_id, file_name, path, path_lower, drive, modified, ext_lower) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO file (group_id, file_name, path, path_lower, drive, modified, ext_lower, \
+                 name_lower, folder_lower) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             )?;
             for (n, g) in result.groups.iter().enumerate() {
                 let ext = ext_of(&g.file_name);
@@ -566,11 +570,16 @@ impl Store {
                         drive_of(&path),
                         f.modified_timestamp,
                         ext_of(&f.file_name),
+                        fold(&f.file_name),
+                        search::folder_key(&path),
                     ])?;
                 }
                 after_group(n)?;
             }
         }
+        // The same index as V7, built once over all rows: much faster than updating it row by
+        // row. Keep this definition identical to V7.
+        tx.execute_batch("CREATE INDEX IF NOT EXISTS idx_file_path_lower ON file (path_lower);")?;
         tx.commit()?;
         Ok(())
     }
@@ -909,6 +918,31 @@ impl Store {
             }
         }
     }
+}
+
+/// Fills `name_lower` and `folder_lower` for rows written before V7 (they hold `''`;
+/// `folder_key` is never empty, so a filled row is never picked up again). One transaction:
+/// on error nothing is half-written, and the error is never treated as corruption.
+fn backfill_search_columns(conn: &mut Connection) -> Result<(), StorageError> {
+    let run = |conn: &mut Connection| -> rusqlite::Result<()> {
+        let rows: Vec<(i64, String, String)> = conn
+            .prepare("SELECT id, file_name, path FROM file WHERE folder_lower = ''")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let tx = conn.transaction()?;
+        {
+            let mut upd =
+                tx.prepare("UPDATE file SET name_lower = ?1, folder_lower = ?2 WHERE id = ?3")?;
+            for (id, name, path) in &rows {
+                upd.execute(params![fold(name), search::folder_key(path), id])?;
+            }
+        }
+        tx.commit()
+    };
+    run(conn).map_err(|e| StorageError::Backfill(e.to_string()))
 }
 
 fn no_snapshot_if(missing: bool) -> Result<(), StorageError> {

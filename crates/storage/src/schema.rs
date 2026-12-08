@@ -132,7 +132,17 @@ CREATE TABLE grp_removed (id INTEGER PRIMARY KEY, group_id TEXT NOT NULL,
   size_bytes INTEGER NOT NULL, hash TEXT NOT NULL);
 ";
 
-pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6];
+/// Version 7 (search): the folded file name and folded folder part of every copy, so the
+/// search rule is a plain column compare, plus an index on `path_lower` for pasted paths.
+/// Existing rows keep `''` here; `Store` fills them in Rust on open (the fold is not ASCII-only).
+/// Frozen once shipped: any later change is a V8.
+const V7: &str = "
+ALTER TABLE file ADD COLUMN name_lower TEXT NOT NULL DEFAULT '';
+ALTER TABLE file ADD COLUMN folder_lower TEXT NOT NULL DEFAULT '';
+CREATE INDEX idx_file_path_lower ON file (path_lower);
+";
+
+pub(crate) const MIGRATIONS: &[&str] = &[V1, V2, V3, V4, V5, V6, V7];
 
 /// Applies every migration newer than the database's `user_version`, each in its own
 /// transaction together with the version bump.
