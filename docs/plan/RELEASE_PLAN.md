@@ -1,8 +1,10 @@
-# ClearVault CA — Beta 6 fixes and V1 release (0.9.5 RC → 1.0.0)
+# ClearVault CA — Beta 6 fixes and V1 release (0.9.6 RC → 1.0.0)
 
 2026-12-09 (Wed). This is a plan only; none of it is built yet.
 
-**Goal.** Ship one release candidate, **0.9.5**, to testers by **Fri 2026-12-11**. If testers find nothing, release the same code as **V1 (1.0.0)** by **Sun 2026-12-13**. The user's one requirement: **everything we ship must work.**
+**Priority change (user, Wed evening): a DEMO build for a client on Thu 2026-12-10 comes first.** It holds everything the user sees (section 0). The activation code (chunk A) waits until after the demo.
+
+**Goal.** Ship one release candidate, **0.9.6**, to testers by **Fri 2026-12-11**. If testers find nothing, release the same code as **V1 (1.0.0)** by **Sun 2026-12-13**. The user's one requirement: **everything we ship must work.**
 
 **Inputs**
 - Issues #7, #8, #9, #10, #13, #16, #17, #20, #21, #22, #23 and #24, with their comments.
@@ -46,6 +48,58 @@
 
 ---
 
+## 0. Tiers (read this first)
+
+**The order below replaces the run order in section 3.** Each tier is built in this order. If time runs out, the tail of the tier is cut, never the head.
+
+### DEMO BUILD (Thu 2026-12-10): what the user sees
+
+| Order | Chunk | Why it is in the demo |
+|---|---|---|
+| 1 | 0: baseline timings (10 min) | Needed to prove that search got faster |
+| 2 | B: rename to "ClearVault" | The name is on every screen and report |
+| 3 | 2: search rule and speed (storage) | Faster search, new rule (#23, #24) |
+| 4 | 3: search UI | Hint, "in folder" tag, highlight |
+| 5 | 4: instant expand/collapse | Visible speed (#24) |
+| 6 | 7: plain one-page PDF | Reports (#22, #17.5) |
+| 7 | 6: plain report errors | Reports (#7); `RecordUnavailable` removed with it (#8) |
+| 8 | 5: button label, Settings text, toast, Restore dialog | #21, #17 items 2–4 |
+| 9 | 1: missing files leave the results | #20 (with its safety review) |
+| 10 | 9: function sweep (automated part) + **dev-build pass of the C rows**, then 11: fixes | Every visible feature and filter works |
+| 11 | 13: visible UI/UX cleanup, time-boxed to 1 hour | Polish seen in the sweep |
+| 12 | **D: demo installer** | Below |
+
+**Cut line:** Thu 13:00. Whatever has not started by then is left out of the demo and moves to the RC tier. Chunks 9 and D are never cut. Chunk D starts no later than Thu 15:00.
+
+### RC (Fri 2026-12-11)
+- **A:** activation code (with its safety review).
+- **8:** #17 item 1.
+- **10:** installer-name script (#10), if not already done in D, and the #16 check.
+- Anything cut from the demo.
+- **12:** RC **0.9.6**, published as a pre-release.
+
+### Later
+- **Path A** to 1.0.0 (Sun), or **path B**, RC2 0.9.7 (section 5).
+- After V1: #11, #15, #19.
+
+### Chunk D — Demo installer 0.9.5 (Thu)
+
+1. Version 0.9.4 → **0.9.5** in the three version files, then `cargo update -w --offline`.
+2. Haiku runs the chunk 9 commands 1–3 and 7–8 (fmt, clippy, tests, `check-ui-actions`, wording grep), plus the chunk B name grep.
+3. Run `cd ui && npm run tauri build`. Then copy the MSI to `dist\ClearVault_0.9.5_x64.msi`, with `scripts/release-msi.mjs` if chunk 10's script exists, otherwise by hand. Delete `target
+eleaseundle`.
+4. **Claude smoke test of the installed MSI on this PC:**
+   - it upgrades over 0.9.4 (the chunk B upgrade test);
+   - About says ClearVault 0.9.5;
+   - scan a demo folder; search by name, folder and pasted path; expand/collapse; filters and sorts;
+   - delete to the Recycle Bin; Create Report; open the PDF;
+   - Settings, including Restore Defaults.
+5. Give the user the MSI path and a one-paragraph "what's new" for the demo. **No GitHub release and no tag** (it is not the RC). The branch is not pushed unless the user asks.
+
+**Demo data:** use a prepared test folder, never client files. Suggested: a folder with a few hundred duplicates across `Finance`, `Clients3` and folder names with spaces, so the search tags show well.
+
+---
+
 ## 1. Decisions
 
 ### 1.1 The user's decisions (final)
@@ -58,7 +112,7 @@
 | U4 | #17.1–4 | Minimal fixes (item 1: see D5). |
 | U5 | #23 | The new search rule, as in section 2. |
 | U6 | #24 | Expand/collapse updates only that group. Search is measured before and after; it must take under 1 s at large scale. |
-| U7 | release | RC 0.9.5 by Friday. The same code becomes 1.0.0 by Sunday, changing only the version. If testers find a problem, a quick RC2 (0.9.6) follows (section 5). |
+| U7 | release | RC 0.9.6 by Friday. The same code becomes 1.0.0 by Sunday, changing only the version. If testers find a problem, a quick RC2 (0.9.7) follows (section 5). |
 | U8 | #14, #11, #15, #19 | Out of V1, as listed above. |
 | U9 | #16 | Check the code only; make no speculative changes (chunk 10). |
 
@@ -73,8 +127,13 @@
 | D5 | **#17 item 1:** after **Choose folder** in the "Deletion log not saved" dialog succeeds, ClearVault checks whether the reports folder in Settings can be written. Only when it cannot, it asks once: "Save reports for new scans in `<picked>\ClearVault Reports` from now on? You can change this in Settings > Report Preferences." Buttons: **[Not now]** **[Use this folder]**. Use stores `<picked>\ClearVault Reports`, never the bare folder (rule D4 of REPORTS_PLAN). | This is the only option that removes the second "Reports not saved" message, which is what the tester hit. It reuses `check_report_folder` and `cv.saveReportFolder`, needs no backend change, and never shows when the setting is fine. Just telling the user where to change it would leave the second message in place. |
 | D6 | **#17 item 2:** the results toast sits just above the footer. JS sets its `bottom` from the footer's height when it is shown. | The footer wraps at 1024×768, so no fixed `bottom-*` class is safe. This needs no new Tailwind class. |
 | D7 | **#7:** only `ReportProblem::Unavailable` maps to `reports_folder_unavailable` (Choose folder). `ReportProblem::Failed` maps to `export_failed`, the plain failure card with Try Again. `sync_deletion_log` keeps its mapping (B3 before a scan). | This is the issue's expected behaviour, with the smallest change. |
-| D8 | **#10:** the build output name is kept. A Node script `scripts/release-msi.mjs` copies `target\release\bundle\msi\ClearVault CA_<v>_x64_en-US.msi` to `dist\ClearVault-CA_<v>_x64.msi`, which is the name in the install guide. | Tauri 2 offers no reliable MSI file-name setting. The builder confirms this in the Tauri 2 schema first; if a supported setting exists, use it instead. The script uses Node built-ins only, like the existing scripts. |
-| D9 | **Versions:** RC = **0.9.5**, any RC2 = **0.9.6**, final = **1.0.0**. No `-rc` suffix. | WiX MSI versions must be numeric. Each step is a higher version, so each installs over the last. |
+| D8 | **#10:** the build output name is kept. A Node script `scripts/release-msi.mjs` copies `target\release\bundle\msi\ClearVault_<v>_x64_en-US.msi` (named after `productName`, chunk B) to `dist\ClearVault_<v>_x64.msi`, which is the name in the install guide. | Tauri 2 offers no reliable MSI file-name setting. The builder confirms this in the Tauri 2 schema first; if a supported setting exists, use it instead. The script uses Node built-ins only, like the existing scripts. |
+| D10 | **One activation code.** The app shows the Computer ID; the customer emails it with the licence key and the firm name; we reply with one code `CV1-…`, which is pasted into one box. The code carries the same signed `ActivationResponse` fields in a compact binary form, written in Crockford base32 with a length field and a 4-byte check. Old `.cvresp` JSON pasted into the same box still works. | This is the user's request. The signature, the machine check and the stored licence file are unchanged, so activated beta installs keep working, and the security is the same. |
+| D11 | The code stores `issued_at_utc` and the organisation as UTF-8 text with lengths, not as re-formatted values. | The signature is over these exact strings. Any re-formatting would break verification. |
+| D12 | The request and response file steps leave the app: the two request commands and the response-file picker are removed. `keygen-cli` and `keygen-web` still read `.cvreq` files and still write `.cvresp` and the register. | No code that nothing uses is left in the app, and the vendor tools stay backward-compatible. |
+| D13 | **Rename to "ClearVault"** in everything the user sees, including `productName`, which sets the install folder, the shortcuts and the MSI name. | The per-user data folder comes from `identifier`, and the trial and licence live in `%ProgramData%\ClearVaultCA` and `HKCU\Software\ClearVaultCA`. Those stay, so no data moves. The same `upgradeCode` makes the 0.9.6 MSI a major upgrade that removes the old "ClearVault CA" folder and shortcut. |
+| D14 | Internal identifiers stay: `identifier`, `upgradeCode`, the ProgramData, registry and Local AppData names, `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, the `CVCA-` key prefix, crate and file names, and the repo. | Changing any of them would lose the trial count, licences or settings, or invalidate keys already sold. |
+| D9 | **Versions:** demo = **0.9.5** (Thursday, not published), RC = **0.9.6**, any RC2 = **0.9.7**, final = **1.0.0**. No `-rc` suffix. | WiX MSI versions must be numeric. Each step is a higher version, so each installs over the last. |
 
 ---
 
@@ -121,7 +180,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 ## 3. Chunks
 
-**Must-have for the RC: chunks 0–11.**
+**Must-have for the RC: chunks 0, 1, A, B, 2–12 and D. The run order is in section 0** (demo tier first). Chunk B goes before chunks 3, 5 and 7 because it touches the same pages and PDF code.
 **Nice-to-have: chunk 13.** Do it only if chunks 0–12 are green before Friday 12:00.
 **Order:** by risk and value. If time runs out, stop after the last finished must-have, then do chunk 12.
 
@@ -129,6 +188,8 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 |---|---|---|---|---|---|
 | 0 | Baseline timings | #24 | storage (tests only) | — | must |
 | 1 | Missing files leave the results after a delete run | #20 | clearvault-ca | Opus + **safety** | must |
+| A | One activation code (Computer ID + code box; keygen output) | user request | domain, licensing, keygen-cli, keygen-web, clearvault-ca, UI | Opus + **safety** (licensing) | must |
+| B | Rename to "ClearVault" where the user sees it; internal identifiers kept | user request | clearvault-ca, reporting, keygen-web, UI, MSI | Opus | must |
 | 2 | Search rule: storage V7, parser, query, why-matched | #23, #24 | domain, storage | Opus | must |
 | 3 | Search UI: hint, "in folder" tag, name highlight | #23 | UI | Opus | must |
 | 4 | Expand/collapse without re-rendering | #24 | UI | Opus | must |
@@ -139,10 +200,10 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 | 9 | Full function sweep: automated part | all | workspace | Opus | must |
 | 10 | Installer name script; check file dialogs | #10, #16 | scripts | Opus | must |
 | 11 | Fixes found by the sweep (time-boxed) | — | as needed | Opus | must (only if the sweep finds something) |
-| 12 | Release: 0.9.5 RC, docs, notices, MSI, release notes, user test list | #9, #10, #13 | workspace, MSI | Opus final + Haiku | must |
+| 12 | Release: 0.9.6 RC, docs, notices, MSI, release notes, user test list | #9, #10, #13 | workspace, MSI | Opus final + Haiku | must |
 | 13 | Small UI/UX and speed cleanup | — | UI | Opus | nice |
 
-**Common verification for every UI chunk (3, 4, 5, 6, 8, 11, 13):**
+**Common verification for every UI chunk (A, B, 3, 4, 5, 6, 8, 11, 13):**
 - `node scripts/check-ui-actions.mjs`
 - `cd ui && npm run build:css`, then `git status ui/app/vendor/tailwind.css`. If it changed, commit it with the chunk. A new Tailwind class does nothing until this runs.
 - `cargo build --release -p clearvault-ca`, then the chunk's click-path on the dev build at **1024×768**.
@@ -210,6 +271,154 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 **Do not**
 - Do not change `is_gone`, `GONE_SQL`, the CSV text or the counts in the PDF.
 - Do not remove a missing file during preview or before the run ends.
+
+---
+
+### Chunk A — One activation code (replaces request and response files)
+
+**Goal.** D10–D12. Same signature, same device lock and same stored licence; only the packaging changes. Commit "Refs" the user's request (no issue number); open one if the user wants it tracked.
+
+**Files**
+- **`crates/licensing/src/code.rs` (new)**
+  - `pub fn encode(resp: &ActivationResponse) -> Result<String, LicenceError>`
+  - `pub fn decode(text: &str) -> Result<ActivationResponse, LicenceError>`
+  - **Byte layout (version 1):**
+    1. `1u8` (code version);
+    2. `u16` big-endian total length, so a cut-off paste is detected;
+    3. machine ID, 16 bytes (from the 32 hex digits);
+    4. licence key, 10 bytes (its 16 Crockford values × 5 bits);
+    5. `issued_at_utc` as `u8` length + UTF-8 (kept as text so the signed string comes back byte for byte);
+    6. organisation as `u16` length + UTF-8;
+    7. the signature, 64 bytes;
+    8. a check: the first 4 bytes of SHA-256 over everything before it (`sha2` is already a dependency).
+  - **Text form:** `CV1-` followed by the Crockford base32 of the bytes (the alphabet of `keys.rs`; share `ALPHABET` and `value_of` by making them `pub(crate)`), in groups of 5 joined with `-`. No new crate.
+  - **`encode` refuses** (`InvalidResponse`) a machine ID that is not the canonical `XXXXXXXX-…` upper-case form, a key that `normalise_key` would change, or an organisation that `clean_organisation` refuses. That way, decoding always rebuilds exactly the strings that were signed.
+  - **`decode`:**
+    - Ignore all whitespace and `-`, and any case. Read `O`, `I` and `L` as Crockford does. Accept the `CV1` prefix in any case.
+    - Unknown character → `InvalidResponse`.
+    - Fewer than 3 bytes, or fewer bytes than the length field says → **`IncompleteCode`** (new).
+    - More bytes than it says, or a wrong check → `InvalidResponse`.
+    - Rebuild `ActivationResponse { response_version: 1, …, signature_hex: hex(sig) }`.
+- **`crates/licensing/src/lib.rs`:** `parse_response(text)`. If the trimmed text starts with `{`, use the JSON path, unchanged; this keeps the beta testers' `.cvresp` working when pasted. Otherwise call `code::decode`. `activate`/`check` are **unchanged**: `verify_activation_signature`, then the machine check. The licence is still saved as the same pretty JSON.
+- **`crates/domain/src/lib.rs`**
+  - `LicenceError::IncompleteCode`.
+  - `LicenceInfo` gains `#[serde(default)] pub machine_id: Option<String>`, filled by `info()` from the manager's machine ID (in every status, so the page can show it).
+- **`src-tauri/src/error.rs`:** `ErrorCode::ActivationCodeIncomplete` (`activation_code_incomplete`), with the message "This activation code is incomplete. Copy the whole code from the email and paste it again." Map it in `licence_error`.
+- **`src-tauri/src/commands/licence.rs`**
+  - `import_activation_response` takes text only. Remove the file-picker branch, `read_small_file`, `create_activation_request` and `export_activation_request`, and unregister them in `lib.rs`. Nothing will call them after the UI change.
+  - `MAX_RESPONSE_BYTES` still caps the pasted text.
+- **`ui/app/activate_lifetime_licence.html` and `ui/app/wire/activation.js`: two steps.**
+  - **Step 1, "Send us your Computer ID":**
+    - the ID from `get_licence_info().machine_id`, in a monospace box, with a **Copy** button;
+    - the text "Email this Computer ID, your licence key and your firm name to support@innoviztatechnologies.com", keeping the existing copy-email button.
+  - **Step 2, "Enter your activation code":**
+    - one textarea labelled "Activation code", with an **Activate** button;
+    - errors show in place: incomplete, invalid, wrong computer, cannot be saved.
+  - Remove the request-file step, the key and organisation fields, `saveRequestFile`, `chooseResponseFile`, `startOver`, and the pending-request memory (`readPending`, `clearPending` and its storage key). Clear the old storage key once on load.
+  - The activated state is unchanged.
+  - Check that `trial_welcome.html`, `trial_exhausted.html` and `licence_management.html` still link to this page. `check-ui-actions` catches any removed handler that is still referenced.
+- **`crates/keygen-cli`**
+  - `sign-request` and `sign-manual` print the activation code after writing the `.cvresp`, with a line "Activation code (paste into the app):". The `--register` behaviour is unchanged.
+  - Before signing, `issue_response` upper-cases the machine ID, so `encode` can never refuse a code that `keygen` just signed.
+  - `verify` also accepts a code (through `parse_response`).
+- **`crates/keygen-web`:** the issue response JSON gains `activation_code`. `ui/index.html` shows a read-only "Activation code" field with **Copy** next to the existing download. `verify` accepts a code. The register is unchanged.
+
+**Tests**
+- **`code.rs`**
+  - Round trip with an ASCII organisation, a Malayalam one (`ഇന്നോവിസ്റ്റ ടെക്നോളജീസ്`) and an Arabic one, and an organisation of exactly 120 four-byte characters: `decode(encode(r)) == r`, field by field, and `verify_activation_signature` passes.
+  - **Tamper:** change each character of a code in turn (to another alphabet character). Every result is rejected, as `InvalidResponse`, `IncompleteCode`, or a failed signature at `activate`. None activates.
+  - **Truncated:** cut the code at 10 %, 50 % and the last group gone → `IncompleteCode`. `"CV1-"` alone → `IncompleteCode`.
+  - **Tolerance:** lower case, spaces, line breaks every 40 characters, no dashes, and `O`/`I` in place of `0`/`1` all decode the same.
+  - The shape is `^CV1(-[0-9A-HJKMNP-TV-Z]{1,5})+$`. Print the length for a typical organisation; expect about 240 characters.
+- **`lib.rs` tests**
+  - Activate with a code → licensed, `licence_id` equals the one from the same response as JSON, and the saved file is JSON.
+  - A code for another machine → `WrongComputer`.
+  - Old pretty and compact JSON are still accepted.
+  - **Existing licence files from betas still load:** the existing test that writes a licence file and restarts passes unchanged.
+- **`keygen-cli`:** `sign-manual` output contains a code that `decode`s to the written `.cvresp`.
+- **`keygen-web`:** `sign_request` and `sign_manual` return an `activation_code` that verifies.
+- **`commands/licence.rs`:** the incomplete error code.
+
+**Verification**
+- `cargo clippy -p domain -p licensing -p keygen-cli -p keygen-web -p clearvault-ca --all-targets -- -D warnings`
+- `cargo test --release -p domain -p licensing -p keygen-cli -p keygen-web`
+- `cargo test --release -p clearvault-ca licence`
+- `node scripts/check-ui-actions.mjs`
+- `git grep -n -i "cvreq\|saveRequestFile\|chooseResponseFile\|export_activation_request" ui/app src-tauri/src` gives nothing.
+- **Manual (dev build, test key; the builder uses `keygen-cli` with the built-in test key on a dev build only):**
+  1. Copy the Computer ID.
+  2. Make a code with `keygen-web`.
+  3. Paste it with line breaks and activate.
+  4. Restart: the app is still licensed.
+  5. Paste half a code: the "incomplete" message.
+
+**Do not**
+- Do not change `canonical_activation_payload`, `CLEARVAULT_CA_V1`, the machine ID hash, the key format (`CVCA-…`), the public key, or the licence file format.
+
+---
+
+### Chunk B — Rename to "ClearVault" everywhere the user can see it
+
+**Goal.** D13 and D14. Upgrades keep the trial count, licence, settings and saved results.
+
+**What drives what (verified in the code):**
+
+| Item | Driven by | Action |
+|---|---|---|
+| Per-user data `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results, WebView2 data) | `identifier` (`panic.rs:10`, `state.rs:214`) | **Keep** |
+| `%ProgramData%\ClearVaultCA` (trial, licence) | `licensing::default_state_dir`, `wix/programdata.wxs` | **Keep** |
+| `HKCU\Software\ClearVaultCA` (trial mirror); `HKLM\SOFTWARE\Innovizta\ClearVaultCA` (protection flag) | `store.rs`, `registry.rs`, `protections.rs` | **Keep** |
+| `CLEARVAULT_CA_V1`, `CLEARVAULT_MACHINE_V2`, `CVCA-` keys | `licensing` | **Keep** |
+| MSI upgrade | `bundle.windows.wix.upgradeCode` | **Keep** |
+| Crate names, `dialog_close_clearvault_ca.html` and other file names, the repo | — | **Keep** |
+| Install folder `C:\Program Files\<productName>`, Start menu / desktop shortcut, Apps & features name, MSI file name, exe version info | `productName` | **Change to "ClearVault".** The major upgrade (same `upgradeCode`) removes the old folder and shortcut. |
+| Window title | `app.windows[0].title` and each page's `<title>` / title bar | Change |
+
+**Files**
+- **`src-tauri/tauri.conf.json`:** `productName` and `title` → `"ClearVault"`. Do **not** touch `identifier` or `upgradeCode`.
+  - Check whether Tauri 2 names the installed exe after `productName` (look in `C:\Program Files\ClearVault CA\` on this PC's 0.9.4 install).
+  - If it does, set `"mainBinaryName": "ClearVault"` only if the schema supports it, so the name is fixed and does not change by accident later. Nothing in the code depends on the exe name: grep for `.exe` in `src-tauri/src` and `crates` to confirm.
+- **`src-tauri/wix/programdata.wxs`:** the Windows-version message text only; the IDs stay.
+- **User-visible text:**
+  - all `ui/app/*.html`: `<title>`, the title bar, headings, body text, About;
+  - `ui/app/wire/*.js` messages;
+  - `src-tauri/src/error.rs`, `panic.rs` and `main.rs`/`lib.rs` messages, the fatal-start and crash texts;
+  - `crates/reporting`: the PDF title or footer, the XLSX text and document properties, and the CSV header (if any), with their tests;
+  - `crates/keygen-web/ui/index.html` and `src/main.rs`, where the text is about the customer's app;
+  - `scripts/gen-notices.mjs`, the notices header.
+
+  Use the list from `git grep -n -I -i "clearvault ca"`; about 40 files.
+- Do not rename the `CVCA-` key prefix: it is printed on licences already sold.
+
+**Check (Haiku runs; it must give nothing)**
+```
+git grep -n -I -i -e "clearvault ca" -e "clearvault&nbsp;ca" -- . ":!docs/plan" ":!docs/prd" ":!*.lock" | grep -v -i "formerly clearvault ca"
+```
+- `docs/plan` and `docs/prd` are history and are not changed.
+- Identifiers have no space (`ClearVaultCA`, `clearvault-ca`, `CLEARVAULT_CA_V1`), so the check does not hit them.
+- `formerly ClearVault CA` is allowed only in INSTALL.md and the release notes (chunk 12).
+- Also run `git grep -n "ClearVaultCA\|clearvault-ca\|CLEARVAULT_CA_V1\|CLEARVAULT_MACHINE_V2\|1a83bf6a-4e13-584a-8a23-eba10ab37532"` before and after. **The counts must be equal** (nothing internal was renamed).
+
+**Tests**
+- Update the string asserts in `reporting`, the `error.rs` message tests, `keygen-web` and `panic.rs`.
+- `cargo test --release -p reporting -p keygen-web -p clearvault-ca`.
+- **Upgrade test (chunk 12 step 3 and user test 1):**
+  - before: on 0.9.4, note the trial count or licence ID, a setting, and the saved results;
+  - install the 0.9.6 MSI;
+  - after:
+    - Apps & features shows one entry, "ClearVault 0.9.6";
+    - `C:\Program Files\ClearVault CA` is gone;
+    - the Start menu shows "ClearVault" only;
+    - the trial count or licence ID, the setting and Previous Scan Results are the same.
+
+**Verification**
+- `cargo clippy -p reporting -p keygen-web -p clearvault-ca --all-targets -- -D warnings`
+- the tests above;
+- `node scripts/check-ui-actions.mjs`;
+- the grep check;
+- `cd ui && npm run build:css` (in case text length changes a class; the CSS is expected to be unchanged).
+
+**Do not** change any identifier in the first five rows of the table.
 
 ---
 
@@ -524,9 +733,10 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 | Reports | Errors: unreachable → Choose folder; other → plain card (#7) | A (chunk 6), C |
 | Previous Scan Results | Same page over the snapshot: all Results rows above, plus Create Report and delete | C (repeat the key Results steps) |
 | Settings | 4 protection switches (UAC once), performance Low / Balanced / High, Diagnostic Logging, Open Logs Folder, Export ZIP, Allow deleting files, excluded folders add / remove, reports folder Change… (writable, OneDrive), Save Changes, Restore Defaults (text, reset) | A (`settings` tests), C, U (UAC on a second admin account) |
-| Licence | Trial 2 scans, 50 groups A–Z, trial used page; activation page (request save, response file / paste, errors), Licence Management | A (`licensing`, `keygen-cli` round trip), C (with a test key on a dev build only), U (real key on a clean PC) |
-| About | Version, support details, third-party notices dialog | S (version string = 0.9.5), C |
+| Licence | Trial 2 scans, 50 groups A–Z, trial used page; activation page (Computer ID + Copy, activation code incl. old JSON, incomplete / invalid / wrong-computer errors), Licence Management; keygen-cli and keygen-web code output | A (`licensing`, `keygen-cli` round trip), C (with a test key on a dev build only), U (real key on a clean PC) |
+| About | Version, support details, third-party notices dialog | S (version string = 0.9.6), C |
 | Global | No browser menus / keys (F5, Ctrl+P …), CSP-safe handlers, no `open_file` | S (`check-ui-actions.mjs`; `git grep -n "open_file" src-tauri/src` shows no registered command), C |
+| Name | No user-visible "ClearVault CA"; internal identifier counts unchanged | S (chunk B grep) |
 | Wording | No "reclaim / recoverable / freed / certif…" except "not a certificate" | S (grep below) |
 
 **Haiku runs, in this order**
@@ -550,7 +760,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 **#10**
 - Check the Tauri 2 config schema (`tauri.conf.json` `$schema`) for an MSI file-name option. If none, add `scripts/release-msi.mjs` (D8). It:
   - reads the version from `src-tauri/tauri.conf.json`;
-  - copies the built MSI to `dist\ClearVault-CA_<v>_x64.msi`, creating `dist\`;
+  - copies the built MSI to `dist\ClearVault_<v>_x64.msi`, creating `dist\`;
   - prints its SHA-256 (`node:crypto`);
   - exits non-zero if the source is missing.
 - Add `dist/` to `.gitignore`. Add the step to README's build section.
@@ -577,34 +787,38 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
 ---
 
-### Chunk 12 — Release candidate 0.9.5
+### Chunk 12 — Release candidate 0.9.6
 
 **Edits**
-- **Version 0.9.4 → 0.9.5:**
+- **Version 0.9.5 → 0.9.6** (the demo build, chunk D, set 0.9.5):
   - `Cargo.toml` (`[workspace.package]`), `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`;
   - then `cargo update -w --offline`;
   - `git diff Cargo.lock` shows only the workspace crates' version lines.
   - `ui/package.json` stays as it is; it was never bumped.
 - **`docs/INSTALL.md`:**
-  - The file name is `ClearVault-CA_<version>_x64.msi` (now true, #10).
+  - The file name is `ClearVault_<version>_x64.msi` (now true, #10).
   - New section **"Searching the results"**: the three ways to search (section 2.1), the "in folder" tag, and the note that a mapped drive (`Z:`) and its network path (`\\server\share`) are different. Search with the path the scan used.
   - Under Deleting: "Files that were already moved or deleted by hand leave the list after a delete run. The deletion log still lists them as skipped."
   - #9 note: "Reports for scans made with 0.9.3 show totals rebuilt from the deletions; scan again for exact totals."
 - **`docs/prd/ClearVault_CA_PRD_Addendum_UI_and_Decisions.md`:**
-  - new section **13 "Beta 6 fixes (0.9.5)"**: U1–U3, U5, D1, D2 and D5–D7;
+  - new section **13 "Beta 6 fixes (0.9.6)"**: U1–U3, U5, D1, D2 and D5–D7;
   - in section 12 item 7, "Open folder" → "Open Reports Folder".
 - **`docs/prd/ClearVault_CA_Product_Requirements_Document.md` 7.3:** a pointer saying the search rule is superseded by Addendum 13, with the new placeholder.
 - **`docs/plan/PRODUCTION_PLAN.md`:** a status line for beta 6 / the RC.
 - **`node scripts/gen-notices.mjs`.** Needs `cargo-about` and `npm ci` in `ui`. Commit `THIRD_PARTY_NOTICES.md` and `ui/app/third_party_notices.txt` if they changed. Check there are no placeholders, and that the LGPL-2.1 and MPL-2.0 texts and the source offer are present.
-- **Release notes** `docs/release/0.9.5.md`: what changed, by issue; known limitations (#9, unsigned installer, mapped drive vs UNC); the #16 check result.
+- **Rename and activation docs:**
+  - `docs/LICENSING_GUIDE.md`: the new flow (Computer ID by email, reply with a code; `keygen-cli` / `keygen-web` print the code; old `.cvresp` files still accepted when pasted);
+  - `docs/KEYGEN_WEB.md`: the "Activation code" field;
+  - `docs/INSTALL.md`: the product name, the activation steps, and one line "ClearVault was formerly called ClearVault CA; upgrading keeps your licence, trial and results."
+- **Release notes** `docs/release/0.9.6.md`: what changed, by issue; known limitations (#9, unsigned installer, mapped drive vs UNC); the #16 check result.
 
 **Steps**
-1. Haiku runs all of chunk 9's commands again. Version check: `Cargo.toml` (`[workspace.package]`), `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and the workspace entries in `Cargo.lock` all say 0.9.5, and so does About in the click-through. Do **not** grep the whole tree for `0.9.4`: the D8 line "files deleted before 0.9.4 are not listed" (in `crates/reporting` and its tests) and the storage migration comments must stay.
+1. Haiku runs all of chunk 9's commands again. Version check: `Cargo.toml` (`[workspace.package]`), `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and the workspace entries in `Cargo.lock` all say 0.9.6, and so does About in the click-through. Do **not** grep the whole tree for `0.9.4`: the D8 line "files deleted before 0.9.4 are not listed" (in `crates/reporting` and its tests) and the storage migration comments must stay.
 2. Build the MSI with `cd ui && npm run tauri build`, then run `node scripts/release-msi.mjs`. Copy the MSI out, and delete `target\release\bundle` (disk).
 3. **Claude click-through (C rows)** on this PC: install over 0.9.4, then go through every C row in the sweep table on a test folder only, at 1024×768. Record the results in `RELEASE_SWEEP.md`.
 4. **Opus final review** of the whole diff against section 1 and the DELETE_PLAN safety rules.
-5. Push the branch, open the PR to `main` ("Fixes" lines are already in the commits), and tag **`v0.9.5`** on the branch head.
-6. Create the GitHub **pre-release** "ClearVault CA 0.9.5 (release candidate)" with `gh release create v0.9.5 --prerelease --notes-file docs/release/0.9.5.md dist/ClearVault-CA_0.9.5_x64.msi`. **Only after the user says go.**
+5. Push the branch, open the PR to `main` ("Fixes" lines are already in the commits), and tag **`v0.9.6`** on the branch head.
+6. Create the GitHub **pre-release** "ClearVault 0.9.6 (release candidate)" with `gh release create v0.9.6 --prerelease --notes-file docs/release/0.9.6.md dist/ClearVault_0.9.6_x64.msi`. **Only after the user says go.**
 
 **Acceptance**
 - All automated checks are green.
@@ -633,7 +847,7 @@ Only items observed in code or measured. Each item is one small commit and must 
 From #13 and the PRODUCTION_PLAN release checklist. Use test copies only, never client data. The order puts the most important first.
 
 **Friday afternoon, this PC (Windows 11), on the installed RC**
-1. Upgrade over 0.9.4: settings, results and licence are kept. Previous Scan Results opens.
+1. Upgrade over 0.9.4 (chunk B upgrade test): one "ClearVault" entry in Apps & features, the old folder and shortcut gone; settings, results, trial count and licence kept; Previous Scan Results opens.
 2. A scan of a test folder; Search (name, folder, pasted path); expand / collapse speed.
 3. Delete a file by hand, then tick it and run a delete: it leaves the list (U1). Unplug a USB stick that holds results, then delete: the rows stay (D1).
 4. Recycle Bin and permanent delete; Stop; Try again; Open Reports Folder.
@@ -645,7 +859,7 @@ From #13 and the PRODUCTION_PLAN release checklist. Use test copies only, never 
 **Saturday, the Server 2016 box (Remote Desktop, normal user, 1024×768) and a clean PC**
 9. Clean install (WebView2 added offline), SmartScreen "Run anyway", the ProgramData folder, uninstall.
 10. Trial: 2 scans, then "trial used"; the 50-group limit; the PDF trial banner.
-11. Activation with a real key on a clean PC.
+11. Activation on a clean PC with a real key: copy the Computer ID, make the code in the Licence Console, email it to yourself, and paste it from the email (D10). Also paste an old `.cvresp`'s text on a second test install.
 12. Delete on a network share, a USB stick, exFAT / FAT32, and a read-only or locked file.
 13. Turning a protection switch off: UAC on a second admin account.
 14. If time allows: a Data Deduplication volume, the Recycle Bin size limit, and the 6.E load test.
@@ -658,32 +872,35 @@ Testers get the RC on Friday, with the release notes and a short list: items 2�
 
 | Day | Work |
 |---|---|
-| **Wed 12-09** (today, afternoon and evening) | Chunks 0, 1 (with safety review), 2. Then a first run of chunk 9's automated commands, so existing breakage surfaces with a day left to fix it. |
-| **Thu 12-10** | Chunks 3, 4, 5, 6 (morning); 7, 8 (afternoon); 9 and 10 (evening), including a **dev-build pass of every C row** of the sweep table; 11 (fixes) until 22:00. Friday's installed-RC click-through is then only a confirmation. |
-| **Fri 12-11** | Morning: chunk 12 steps 1–5 (MSI, click-through, final review). Noon: the user says go, and we publish the `v0.9.5` pre-release. Afternoon: user tests 1–8; testers start. Chunk 13 only if everything is green and there is time. |
+| **Wed 12-09** (today, evening) | Demo tier 1–3: chunks 0, B, 2. |
+| **Thu 12-10** | Demo tier 4–12: chunks 3, 4, 7, 6, 5, 1, then 9 + C-row pass + 11, then 13 (1 hour). Cut line 13:00; chunk D by 15:00, demo MSI to the user by about 17:00. Evening: chunk A starts. |
+| **Fri 12-11** | Morning: chunks A (finish, with safety review), 8 and 10, and anything cut from the demo. Afternoon: chunk 12 (RC 0.9.6: MSI, click-through, final review). Then the user says go, we publish the `v0.9.6` pre-release, the user runs tests 1–8 and testers start. |
 | **Sat 12-12** | User tests 9–14 on the server and a clean PC. Tester feedback comes in. **Decision at 18:00:** path A or path B. |
 | **Sun 12-13** | Path A: release 1.0.0. Path B: RC2 testing. |
 
 **Path A: no problems found → 1.0.0 (version change only)**
 1. The user merges the PR into `main`.
 2. On `main`, one commit "Release 1.0.0":
-   - the version 0.9.5 → 1.0.0 in the three files and `Cargo.lock` (`cargo update -w --offline`);
+   - the version 0.9.6 → 1.0.0 in the three files and `Cargo.lock` (`cargo update -w --offline`);
    - INSTALL.md: "Beta builds" becomes a short "Versions" note (licences from betas stay valid);
-   - release notes `docs/release/1.0.0.md`, the 0.9.5 notes plus "first public release";
+   - release notes `docs/release/1.0.0.md`, the 0.9.6 notes plus "first public release";
    - the PRODUCTION_PLAN checklist row "tag v1.0.0" marked done.
-3. `git diff v0.9.5 HEAD --stat` must show only those files; any other change goes through path B.
+3. `git diff v0.9.6 HEAD --stat` must show only those files; any other change goes through path B.
 4. Haiku runs `cargo test --release --workspace`, `cargo clippy --workspace --all-targets -- -D warnings` and `node scripts/check-ui-actions.mjs`. Then build the MSI and run `release-msi.mjs`.
-5. A smoke test (Claude): install over 0.9.5; About shows 1.0.0; one scan, one search, one delete, Create Report.
-6. Tag `v1.0.0` on `main`. `gh release create v1.0.0 --latest --notes-file docs/release/1.0.0.md dist/ClearVault-CA_1.0.0_x64.msi`, after the user says go.
+5. A smoke test (Claude): install over 0.9.6; About shows 1.0.0; one scan, one search, one delete, Create Report.
+6. Tag `v1.0.0` on `main`. `gh release create v1.0.0 --latest --notes-file docs/release/1.0.0.md dist/ClearVault_1.0.0_x64.msi`, after the user says go.
 
-**Path B: a problem is found → RC2 (0.9.6)**
+**Path B: a problem is found → RC2 (0.9.7)**
 1. Fix on `feat/beta6-tester-fixes`, one commit per issue, with a test, the full automated checks and the affected C rows.
-2. Version 0.9.6, an MSI, tag `v0.9.6`, and a pre-release on Saturday night or Sunday morning.
-3. Testers recheck only the affected items, plus a short smoke test. If it is clean by Sunday evening, follow path A from 0.9.6. Otherwise, V1 moves to Monday or Tuesday: the user decides. We do not ship a known-broken build.
+2. Version 0.9.7, an MSI, tag `v0.9.7`, and a pre-release on Saturday night or Sunday morning.
+3. Testers recheck only the affected items, plus a short smoke test. If it is clean by Sunday evening, follow path A from 0.9.7. Otherwise, V1 moves to Monday or Tuesday: the user decides. We do not ship a known-broken build.
 
 ---
 
 ## 6. Open questions for the owner
 
 1. **D1 (guard):** a missing file stays in the list when its drive or share cannot be reached (for example, a USB stick is unplugged). Keep it this way? *The plan assumes yes.*
-2. **Publishing:** confirm who presses "publish" for the pre-release and the final release. *The plan assumes the user says go, and Claude runs `gh release create`.*
+2. **Demo time:** what time is the client demo on Thursday? The plan aims for the MSI by about 17:00 Thu. If the demo is earlier, the cut line moves earlier, and the tail of the demo tier moves to the RC.
+3. **Versions:** the demo is 0.9.5 (not published), so the RC becomes **0.9.6** and RC2 0.9.7, because each MSI must install over the last. Is that OK? *Assumed yes.*
+4. **Publishing:** confirm who presses "publish" for the pre-release and the final release. *The plan assumes the user says go, and Claude runs `gh release create`.*
+5. **Activation code tracking:** should A and B get GitHub issues for the release notes? *The plan assumes yes; Opus opens them at chunk A.*
