@@ -334,13 +334,13 @@
   }
 
   function groupHtml(g) {
-    const rows = g.expanded ? `
-      <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface">
+    const rows = `
+      <div data-rows class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface ${g.expanded ? "" : "hidden"}">
         ${g.files.map((f) => rowHtml(f, g)).join("")}
-      </div>` : "";
+      </div>`;
     return `
       <div>
-        <button type="button" data-on-click="toggleGroup('${esc(g.id)}')" aria-expanded="${g.expanded}"
+        <button type="button" data-group-id="${esc(g.id)}" data-on-click="toggleGroup('${esc(g.id)}')" aria-expanded="${g.expanded}"
           class="w-full px-gutter-lg py-3.5 bg-light-surface-container hover:bg-light-surface-variant flex flex-wrap items-center justify-between gap-gutter-md text-left transition-colors duration-state-change">
           <div class="flex items-center gap-gutter-sm min-w-0">
             <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant shrink-0" aria-hidden="true">${g.expanded ? "expand_more" : "chevron_right"}</span>
@@ -356,8 +356,30 @@
       </div>`;
   }
 
-  // Renders the groups of the current page. The mockup's toggleGroup/toggleAllGroups call this by
-  // name after changing DUPLICATE_GROUPS[i].expanded, so it must not refetch.
+  // Shows or hides one group's rows without re-rendering. The rows (and their tick-boxes) stay in
+  // the DOM while collapsed, so tick state is never rebuilt.
+  function applyExpanded(btn, expanded) {
+    const rows = btn.parentElement.querySelector("[data-rows]");
+    if (rows) rows.classList.toggle("hidden", !expanded);
+    const chev = btn.querySelector(".material-symbols-outlined");
+    if (chev) chev.textContent = expanded ? "expand_more" : "chevron_right";
+    btn.setAttribute("aria-expanded", String(expanded));
+  }
+
+  window.toggleGroup = function (id) {
+    const g = DUPLICATE_GROUPS.find((x) => x.id === id);
+    if (!g) return;
+    g.expanded = !g.expanded;
+    const btn = container.querySelector(`button[data-group-id="${CSS.escape(id)}"]`);
+    if (btn) applyExpanded(btn, g.expanded);
+  };
+
+  window.toggleAllGroups = function (expand) {
+    DUPLICATE_GROUPS.forEach((g) => { g.expanded = expand; });
+    container.querySelectorAll("button[data-group-id]").forEach((btn) => applyExpanded(btn, expand));
+  };
+
+  // Renders the groups of the current page. Expand/collapse does not call this (see toggleGroup).
   window.renderGroups = function () {
     updateBars();
     filePaths.clear();
