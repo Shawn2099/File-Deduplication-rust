@@ -164,7 +164,7 @@ From chunk 2a on, the first dev-build start migrates that database to V7, and 0.
    - `reg import backup-0.9.4\hkcu.reg`;
    - check that the SHA-256 of `snapshot.sqlite3` equals the one recorded in chunk S;
    - start the installed 0.9.4 once. Previous Scan Results opens. Close it.
-4. Build:
+4. Build (Haiku):
    - `cd ui && npm run tauri build`;
    - copy `target\release\bundle\msi\ClearVault_0.9.5_x64_en-US.msi` to `C:\Users\malliath\Desktop\deduplication CA\installers\ClearVault_0.9.5_x64.msi`, outside the repo, next to the saved `ClearVault CA_0.9.4_x64_en-US.msi` (chunk 10's script and `dist\` come in the RC);
    - print its SHA-256 (`Get-FileHash`);
@@ -525,6 +525,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
 
     Chunk 7 rewrites `layout.rs` afterwards, so a plain replacement is enough here.
   - **The notices:** in `scripts/gen-notices.mjs`, `THIRD_PARTY_NOTICES.md` and the shipped `ui/app/third_party_notices.txt`, replace "ClearVault CA" with "ClearVault" in the same lines, by hand. Do not run the generator now: it needs `cargo-about`. The RC regenerates the notices, and the result must equal the hand edit.
+- **Inside the demo grep scope (check 1 below), replace every occurrence, comments included.** For example, the `//!` line of `src-tauri/src/lib.rs` and the `//` header of `scripts/gen-notices.mjs`. The RC part covers only comments outside that scope.
 - Wording: "ClearVault CA's own code" becomes "ClearVault's own code". Check that no sentence reads badly, for example a doubled "ClearVault — ClearVault" in `<title>`. In that case keep only the page name plus "— ClearVault".
 
 **Files (RC part, Friday)**
@@ -585,6 +586,7 @@ The parser is `crates/storage/src/search.rs`, a new module. It normalises the bo
   - `write_snapshot`: `ins_file` also writes `name_lower = fold(&f.file_name)` and `folder_lower = search::folder_key(&path)`.
   - `open_connection` and `open_in_memory`: after `migrate`, call the new `backfill_search_columns(&mut conn)`. In one transaction it selects `id, file_name, path FROM file WHERE folder_lower = ''` and updates both columns, computed in Rust. With nothing to do, it costs one scan.
   - A backfill error is returned like a migration error. The transaction rolls back, nothing is half-written, and `store::init` falls back to memory as it does today. It must never be treated as corruption: no quarantine.
+  - **Dev-build hygiene:** if the V7 SQL or `folder_key` changes after any dev build has already run, the live database stays at `user_version = 7` in its old shape, and the next dev build does not migrate it again. So, before the next dev build, restore `snapshot.sqlite3` from `backup-0.9.4` (chunk S).
   - `file_removed` and `remove_rows` are unchanged: their column lists are explicit.
 - `crates/storage/src/query.rs`
   - `where_clause` uses `search::sql` in place of the current `instr(name_lower …) OR EXISTS(path_lower)`.
