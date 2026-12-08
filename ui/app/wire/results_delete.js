@@ -683,9 +683,9 @@
       r.append(path, what);
       rowsWrap.appendChild(r);
     });
-    const more = out.length > MAX_ROWS ? para("The full list is in Deletion log.csv in the scan folder.", "font-body text-body-sm text-light-on-surface-variant") : null;
+    const more = out.length > MAX_ROWS ? para("The full list is in Deletion log.csv in the scan's reports folder.", "font-body text-body-sm text-light-on-surface-variant") : null;
 
-    const buttons = [{ act: "record", label: "Open folder" }];
+    const buttons = [{ act: "record", label: "Open Reports Folder" }];
     if (again.length) buttons.push({ act: "again", label: "Try again" });
     if (refused.length) buttons.push({ act: "perm", label: "Delete these permanently…", kind: "dangerOutline" });
     buttons.push({ act: "done", label: "Done", kind: "primary" });

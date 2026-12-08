@@ -191,7 +191,7 @@
     if (del > 0) {
       const when = s.last_deleted_at_utc ? new Date(s.last_deleted_at_utc) : null;
       const day = when && !isNaN(when) ? ` on ${when.toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "";
-      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault${day}. They are listed in Deletion log.csv in the scan folder.`)}</span>`));
+      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault${day}. They are listed in Deletion log.csv in the scan's reports folder.`)}</span>`));
     }
     const skipped = (s.skipped && s.skipped.count) || 0;
     if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
@@ -526,8 +526,21 @@
     host.classList.remove("hidden");
   }
 
+  // Keeps the toast just above the footer. The footer wraps at 1024x768 and the delete bar changes
+  // its height, so it is measured every time the toast is shown.
+  function placeToast() {
+    const footer = document.querySelector("footer");
+    const toast = $("results-toast");
+    if (footer && toast) toast.style.bottom = footer.offsetHeight + 16 + "px";
+  }
+  const pageShowToast = window.showToast;
+  if (typeof pageShowToast === "function") {
+    window.showToast = (m) => { placeToast(); pageShowToast(m); };
+  }
+
   // A longer toast than the page's usual one: it can carry the "folder was created again" line.
   function longToast(msg) {
+    placeToast();
     showToast(msg);
     clearTimeout(window._toastTimer);
     window._toastTimer = setTimeout(() => $("results-toast").classList.add("hidden"), 8000);
