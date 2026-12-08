@@ -191,7 +191,7 @@
     if (del > 0) {
       const when = s.last_deleted_at_utc ? new Date(s.last_deleted_at_utc) : null;
       const day = when && !isNaN(when) ? ` on ${when.toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "";
-      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault CA${day}. They are listed in Deletion log.csv in the scan folder.`)}</span>`));
+      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault${day}. They are listed in Deletion log.csv in the scan folder.`)}</span>`));
     }
     const skipped = (s.skipped && s.skipped.count) || 0;
     if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
@@ -540,7 +540,7 @@
       const found = await cv.pickReportFolder();
       if (!found) return false;
       if (!found.writable) {
-        showToast(`ClearVault can't save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+        showToast(`ClearVault is unable to save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
         return false;
       }
       let cloudOk = false;

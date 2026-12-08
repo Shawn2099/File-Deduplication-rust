@@ -133,7 +133,7 @@ ot\here\setup.exe",
         assert_eq!(e.code, ErrorCode::AccessDenied);
         assert_eq!(
             e.message,
-            "ClearVault CA does not have permission to open this file."
+            "ClearVault does not have permission to open this file."
         );
     }
 

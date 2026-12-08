@@ -50,7 +50,7 @@ pub fn render(
         foot.push_str("TRIAL VERSION · ");
     }
     foot.push_str(&format!(
-        "Report ID {report_id} · Generated {generated} · ClearVault CA {version}"
+        "Report ID {report_id} · Generated {generated} · ClearVault {version}"
     ));
 
     let mut doc = Document::new();
@@ -173,7 +173,7 @@ pub fn render(
     doc.set_metadata(
         Metadata::new()
             .title(title)
-            .creator("ClearVault CA".to_string()),
+            .creator("ClearVault".to_string()),
     );
     doc.finish().map_err(|e| format!("PDF error: {e:?}"))
 }

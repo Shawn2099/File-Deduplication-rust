@@ -107,7 +107,7 @@
       return folderNote(String(e));
     }
     if (!found) return;
-    if (!found.writable) return folderNote(`ClearVault can't save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+    if (!found.writable) return folderNote(`ClearVault is unable to save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
     folderNote("");
     if (found.in_cloud) {
       candidate = found.path;
@@ -169,7 +169,7 @@
     const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
     refreshProtection();
-    showToast(perfChanged ? "Applies the next time you start ClearVault CA." : okMessage);
+    showToast(perfChanged ? "Applies the next time you start ClearVault." : okMessage);
     return true;
   }
 

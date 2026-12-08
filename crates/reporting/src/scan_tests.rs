@@ -78,7 +78,7 @@ fn about_and_sheets_match_the_model() {
         6_000_000_000.0
     );
     assert_eq!(
-        about_value(&mut wb, "ClearVault CA version"),
+        about_value(&mut wb, "ClearVault version"),
         Some(Data::String("0.9.4".into()))
     );
     let finished = about_value(&mut wb, "Scan finished").unwrap().to_string();

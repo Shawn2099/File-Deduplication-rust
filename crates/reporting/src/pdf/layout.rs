@@ -266,22 +266,13 @@ impl<'e, 'a> Layout<'e, 'a> {
         // Title block.
         self.rect(ML, self.y + 16.4, 14.0, 14.0, BRAND);
         self.y += 14.0;
-        self.text(
-            ML + 23.0,
-            self.y,
-            18.85,
-            "ClearVault CA",
-            13.0,
-            true,
-            INK,
-            0.0,
-        );
+        self.text(ML + 23.0, self.y, 18.85, "ClearVault", 13.0, true, INK, 0.0);
         self.y += 18.85 + 20.0;
         self.text(
             ML,
             self.y,
             34.5,
-            "ClearVault CA — Duplicate files summary",
+            "ClearVault — Duplicate files summary",
             24.0,
             true,
             INK,
@@ -455,7 +446,7 @@ impl<'e, 'a> Layout<'e, 'a> {
 
         // Closing.
         self.y += 10.0;
-        let text = "This report supports the firm's review and record-keeping. ClearVault CA read files to find duplicates and deleted only the copies the user selected, always keeping at least one copy. It does not identify personal data and is not a certificate of compliance.";
+        let text = "This report supports the firm's review and record-keeping. ClearVault read files to find duplicates and deleted only the copies the user selected, always keeping at least one copy. It does not identify personal data and is not a certificate of compliance.";
         let lines = self.plain_lines(text, 10.5, false, CW - 28.0);
         let note_h = lines.len() as f32 * 16.8 + 22.0;
         self.ensure(note_h + 4.0);

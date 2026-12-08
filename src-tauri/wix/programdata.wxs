@@ -18,7 +18,7 @@
       <RegistrySearch Id="CvOsBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
                       Name="CurrentBuildNumber" Type="raw" Win64="yes" />
     </Property>
-    <Condition Message="ClearVault CA needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.">
+    <Condition Message="ClearVault needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.">
       <![CDATA[Installed OR NOT CV_OS_BUILD OR CV_OS_BUILD >= 14393]]>
     </Condition>
     <DirectoryRef Id="TARGETDIR">

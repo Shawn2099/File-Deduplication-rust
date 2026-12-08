@@ -62,7 +62,7 @@
   }).catch(() => {
     setText("lic-badge-icon", "error");
     setText("lic-badge-text", "UNKNOWN");
-    setText("lic-org", "Licence details could not be read. Restart ClearVault CA and try again.");
+    setText("lic-org", "Licence details could not be read. Restart ClearVault and try again.");
   });
 
 })();

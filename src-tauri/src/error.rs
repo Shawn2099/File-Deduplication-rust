@@ -53,8 +53,7 @@ pub const MSG_BLOCKED: &str =
     "For safety, ClearVault does not open program files. Use Open Containing Folder instead.";
 pub const MSG_EXPORT_FAILED: &str =
     "Could not save the report. Close the file if it is open in another program and try again.";
-pub const MSG_TRIAL_EXHAUSTED: &str =
-    "Your free trial has ended. Activate ClearVault CA to continue.";
+pub const MSG_TRIAL_EXHAUSTED: &str = "Your free trial has ended. Activate ClearVault to continue.";
 pub const MSG_LICENCE_INVALID: &str = "This licence could not be verified.";
 pub const MSG_INVALID_LICENCE_KEY: &str =
     "The licence key you entered could not be verified. Please check the key and try again.";
@@ -79,7 +78,7 @@ pub const MSG_INVALID_ORGANISATION: &str =
 pub const MSG_LICENCE_NOT_SAVED: &str =
     "The licence could not be saved on this computer. Please try again.";
 
-pub const MSG_ACCESS_DENIED: &str = "ClearVault CA does not have permission to open this file.";
+pub const MSG_ACCESS_DENIED: &str = "ClearVault does not have permission to open this file.";
 
 pub const MSG_SCAN_FAILED: &str =
     "The scan could not be completed. Please check the selected locations and try again.";
@@ -88,7 +87,7 @@ pub const MSG_NO_SCAN_RESULTS: &str = "There are no scan results to export.";
 pub const MSG_LIST_DRIVES_FAILED: &str = "Could not list the drives on this computer.";
 /// Shown when protected locations or the saved settings cannot be confirmed; no scan starts.
 pub const MSG_PROTECTIONS_UNCONFIRMED: &str =
-    "ClearVault CA could not confirm which folders are protected, so the scan did not start.";
+    "ClearVault could not confirm which folders are protected, so the scan did not start.";
 pub const MSG_SAVE_SETTINGS_FAILED: &str = "Could not save your settings. Please try again.";
 pub const MSG_OPEN_LOGS_FAILED: &str = "Could not open the logs folder.";
 pub const MSG_EXPORT_LOGS_FAILED: &str = "Could not save the logs. Please choose another folder.";

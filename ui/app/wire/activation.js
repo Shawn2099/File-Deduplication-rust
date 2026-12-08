@@ -171,7 +171,7 @@
           <div class="w-10 h-10 rounded-full bg-light-secondary-container text-light-secondary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[24px]">check_circle</span></div>
           <div class="flex flex-col gap-1">
             <h2 class="font-headline text-title-md text-light-on-surface">Licence Activated Successfully</h2>
-            <p class="font-body text-body-md text-light-on-surface-variant">ClearVault CA is now activated for your organisation.</p>
+            <p class="font-body text-body-md text-light-on-surface-variant">ClearVault is now activated for your organisation.</p>
           </div>
         </div>
         <div class="rounded border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">
@@ -179,7 +179,7 @@
           <div class="px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="font-body text-body-sm text-light-on-surface-variant">Licence Type</span><span class="font-label text-label-sm text-light-on-surface">Lifetime</span></div>
         </div>
       </div>`,
-      `<a href="licence_management.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue to ClearVault CA</a>`
+      `<a href="licence_management.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue to ClearVault</a>`
     );
   }
 
