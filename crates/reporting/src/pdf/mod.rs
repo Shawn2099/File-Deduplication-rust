@@ -28,6 +28,19 @@ fn fill(c: Rgb) -> Fill {
     }
 }
 
+/// Test helper: the page count and the layout's final y.
+#[cfg(test)]
+pub fn layout_end(m: &SummaryModel, files: &FontFiles) -> (usize, f32) {
+    let fonts = FontSet::new(files);
+    let eng = TextEngine::new(&fonts);
+    let (pages, y) = Layout::new(&eng, m).build_with_y();
+    (pages.len(), y)
+}
+
+/// Test helper: the lowest y body content may reach.
+#[cfg(test)]
+pub const BODY_BOTTOM: f32 = layout::BOTTOM;
+
 pub fn render(
     m: &SummaryModel,
     files: &FontFiles,

@@ -13,7 +13,7 @@ pub const ML: f32 = 64.0;
 pub const CW: f32 = PAGE_W - 2.0 * ML;
 const BODY_TOP: f32 = 58.0;
 /// Lowest y that body content may reach (the footer sits below).
-const BOTTOM: f32 = 1058.0;
+pub const BOTTOM: f32 = 1058.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Rgb(pub u8, pub u8, pub u8);
@@ -22,7 +22,6 @@ pub const INK2: Rgb = Rgb(0x33, 0x41, 0x55);
 pub const MUTED: Rgb = Rgb(0x64, 0x74, 0x8B);
 pub const RULE: Rgb = Rgb(0xE2, 0xE8, 0xF0);
 pub const FILL: Rgb = Rgb(0xF1, 0xF5, 0xF9);
-pub const BRAND: Rgb = Rgb(0x00, 0x37, 0xB0);
 pub const WARN: Rgb = Rgb(0xB4, 0x53, 0x09);
 pub const WARN_FILL: Rgb = Rgb(0xFE, 0xF6, 0xEC);
 pub const WARN_TEXT: Rgb = Rgb(0x7C, 0x2D, 0x12);
@@ -214,12 +213,12 @@ impl<'e, 'a> Layout<'e, 'a> {
 
     /// A section heading with a thin rule above it.
     fn section(&mut self, title: &str) {
-        self.ensure(19.6 + 110.0);
-        self.y += 22.0;
+        self.ensure(70.0);
+        self.y += 12.0;
         self.rect(ML, self.y, CW, 1.0, RULE);
-        self.y += 1.0 + 12.0;
-        self.text(ML, self.y, 19.6, title, 13.5, true, INK, 0.0);
-        self.y += 19.6 + 8.0;
+        self.y += 1.0 + 8.0;
+        self.text(ML, self.y, 17.0, title, 13.5, true, INK, 0.0);
+        self.y += 17.0 + 8.0;
     }
 
     /// A label on the left and a value (wrapped) on the right.
@@ -228,7 +227,7 @@ impl<'e, 'a> Layout<'e, 'a> {
         let lw = 240.0;
         self.text(ML, self.y, 17.0, label, 11.5, false, MUTED, 0.0);
         let h = self.rich(ML + lw, self.y, CW - lw, 17.0, 11.5, runs, INK, INK);
-        self.y += h.max(17.0) + 5.0;
+        self.y += h.max(17.0) + 3.0;
     }
 
     fn plain_row(&mut self, label: &str, value: &str) {
@@ -256,39 +255,75 @@ impl<'e, 'a> Layout<'e, 'a> {
             self.text(ML + 18.0, self.y, 17.6, &line, 11.0, false, INK2, 0.0);
             self.y += 17.6;
         }
-        self.y += 8.0;
+        self.y += 4.0;
     }
 
+    /// A 2 x 2 grid of number tiles. The label is drawn before the number so the text reads
+    /// "label number" when extracted.
+    fn tiles(&mut self, items: &[(&str, String); 4]) {
+        let gap = 10.0;
+        let w = (CW - gap) / 2.0;
+        let h = 56.0;
+        self.ensure(2.0 * h + gap);
+        for (i, (label, value)) in items.iter().enumerate() {
+            let x = ML + (i % 2) as f32 * (w + gap);
+            let y = self.y + (i / 2) as f32 * (h + gap);
+            self.rect(x, y, w, h, FILL);
+            self.text(x + 14.0, y + 32.0, 17.0, label, 11.0, false, MUTED, 0.0);
+            self.text(x + 14.0, y + 6.0, 27.0, value, 18.0, true, INK, 0.0);
+        }
+        self.y += 2.0 * h + gap + 4.0;
+    }
+
+    fn notes(&self) -> Vec<&'static str> {
+        let mut notes = vec![
+            "Keep the original; work on a copy.",
+            "If Get-FileHash shows a different value, the workbook was changed or re-saved after it was made.",
+            "ClearVault keeps deletion records only until the next scan. Keep this folder if you need them.",
+        ];
+        if self.m.is_trial {
+            notes.push("TRIAL VERSION: first 50 duplicate groups only.");
+        }
+        notes
+    }
+
+    const CLOSING: &'static str = "This report supports the firm's review and record-keeping. ClearVault read files to find duplicates and deleted only the copies the user selected, always keeping at least one copy. It does not identify personal data and is not a certificate of compliance.";
+
     pub fn build(mut self) -> Vec<Page> {
+        self.build_inner();
+        self.pages
+    }
+
+    /// Pages plus the y after the last drawn item.
+    #[cfg(test)]
+    pub fn build_with_y(mut self) -> (Vec<Page>, f32) {
+        self.build_inner();
+        (self.pages, self.y)
+    }
+
+    fn build_inner(&mut self) {
         let m = self.m;
         self.new_page();
 
-        // Title block.
-        self.rect(ML, self.y + 16.4, 14.0, 14.0, BRAND);
-        self.y += 14.0;
-        self.text(ML + 23.0, self.y, 18.85, "ClearVault", 13.0, true, INK, 0.0);
-        self.y += 18.85 + 20.0;
+        // Title.
         self.text(
             ML,
             self.y,
-            34.5,
-            "ClearVault — Duplicate files summary",
-            24.0,
+            32.0,
+            "Duplicate files summary",
+            22.0,
             true,
             INK,
             0.0,
         );
-        self.y += 34.5 + 14.0;
-        self.text(ML, self.y, 14.5, "PREPARED FOR", 10.0, true, MUTED, 1.2);
-        self.y += 14.5 + 2.0;
-        let org = self.org_text();
+        self.y += 32.0 + 2.0;
         let color = if m.is_trial { WARN } else { INK };
-        for line in self.plain_lines(&org, 17.0, true, CW) {
-            self.text(ML, self.y, 25.0, &line, 17.0, true, color, 0.0);
-            self.y += 25.0;
-        }
+        let org = self.eng.fit(&self.org_text(), 12.5, true, CW - 110.0);
+        self.text(ML, self.y, 20.0, "Prepared for", 12.5, false, MUTED, 0.0);
+        let pw = self.eng.width("Prepared for ", 12.5, false);
+        self.text(ML + pw, self.y, 20.0, &org, 12.5, true, color, 0.0);
+        self.y += 20.0 + 10.0;
         if m.is_trial {
-            self.y += 12.0;
             let text = "TRIAL VERSION: first 50 duplicate groups only. The trial keeps the first 50 duplicate groups in A–Z order by file name. Activate a licence and scan again for the full results.";
             let lines = self.plain_lines(text, 10.5, false, CW - 28.0);
             let h = lines.len() as f32 * 16.3 + 20.0;
@@ -302,8 +337,66 @@ impl<'e, 'a> Layout<'e, 'a> {
             self.y += h;
         }
 
-        // Scan.
-        self.section("Scan");
+        // Key numbers.
+        let c = &m.counts;
+        self.section("Key numbers");
+        let gone = c.recycled + c.permanent + c.by_windows + c.unconfirmed;
+        self.tiles(&[
+            ("Duplicate groups found", indian(m.found_groups)),
+            ("Extra copies", indian(m.found_extra_copies)),
+            (
+                "Space used by extra copies",
+                human_size(m.found_extra_bytes),
+            ),
+            (
+                "Files deleted",
+                if gone == 0 {
+                    "None".to_string()
+                } else {
+                    indian(gone)
+                },
+            ),
+        ]);
+        self.para(
+            "A duplicate group is a set of files with exactly the same content. Extra copies are all copies beyond one in each group.",
+            10.5,
+            false,
+            MUTED,
+        );
+
+        // What was deleted.
+        if c.rows == 0 {
+            self.y += 4.0;
+            self.para(
+                "No files have been deleted from these results.",
+                11.5,
+                false,
+                INK,
+            );
+        } else {
+            self.section("What was deleted");
+            self.plain_row("Moved to the Recycle Bin", &indian(c.recycled));
+            self.plain_row("Deleted permanently", &indian(c.permanent));
+            if c.by_windows > 0 {
+                self.plain_row("Deleted permanently by Windows", &indian(c.by_windows));
+            }
+            if c.unconfirmed > 0 {
+                self.plain_row("Gone, not confirmed", &indian(c.unconfirmed));
+            }
+            if c.skipped > 0 {
+                self.plain_row("Not deleted (skipped)", &indian(c.skipped));
+            }
+            if c.not_attempted > 0 {
+                self.plain_row("Not reached (stopped)", &indian(c.not_attempted));
+            }
+            self.plain_row(
+                "Space no longer used by these copies",
+                &human_size(c.gone_bytes),
+            );
+        }
+
+        // About this scan.
+        self.section("About this scan");
         let when = match m.scan_unix {
             Some(t) => format!("{} {}", m.clock.date_time(t), m.clock.short_zone()),
             None => m.scan_fallback.clone(),
@@ -320,15 +413,6 @@ impl<'e, 'a> Layout<'e, 'a> {
             indian(m.not_scanned.unreadable)
         };
         self.plain_row("Files that could not be read", &unreadable);
-
-        // Found at scan.
-        self.section("Found at scan");
-        self.plain_row("Duplicate groups", &indian(m.found_groups));
-        self.plain_row("Extra copies", &indian(m.found_extra_copies));
-        self.plain_row(
-            "Space used by extra copies",
-            &human_size(m.found_extra_bytes),
-        );
         if m.found_estimated {
             self.y += 2.0;
             self.para(
@@ -339,42 +423,11 @@ impl<'e, 'a> Layout<'e, 'a> {
             );
         }
 
-        // Deleted from this scan's results.
-        self.section("Deleted from this scan's results");
-        let c = &m.counts;
-        if c.rows == 0 {
-            self.para(
-                "No files have been deleted from these results.",
-                11.5,
-                false,
-                INK,
-            );
-        } else {
-            self.plain_row("Moved to the Recycle Bin", &indian(c.recycled));
-            self.plain_row("Deleted permanently", &indian(c.permanent));
-            if c.by_windows > 0 {
-                self.plain_row("Deleted permanently by Windows", &indian(c.by_windows));
-            }
-            if c.unconfirmed > 0 {
-                self.plain_row("Gone, not confirmed", &indian(c.unconfirmed));
-            }
-            if c.skipped > 0 {
-                self.plain_row("Skipped", &indian(c.skipped));
-            }
-            if c.not_attempted > 0 {
-                self.plain_row("Not reached (stopped)", &indian(c.not_attempted));
-            }
-            self.plain_row(
-                "Space no longer used by these copies",
-                &human_size(c.gone_bytes),
-            );
-        }
-
-        // Files in this folder.
-        self.section("Files in this folder");
+        // Where to find the full lists.
+        self.section("Where to find the full lists");
         if m.xlsx_present {
             self.lead_and_para(
-                &format!("{} — every duplicate file found at scan time.", m.xlsx_name),
+                &format!("{}: every duplicate file found by this scan.", m.xlsx_name),
                 &self.xlsx_text(),
             );
             if !m.xlsx_sha256.is_empty() {
@@ -404,11 +457,11 @@ impl<'e, 'a> Layout<'e, 'a> {
                 WARN,
             );
         }
-        self.y += 6.0;
+        self.y += 4.0;
         if c.rows > 0 {
             self.lead_and_para(
                 &format!(
-                    "{} — one row per file ClearVault tried to delete ({} {}).",
+                    "{}: every file ClearVault tried to delete and what happened ({} {}).",
                     m.csv_name,
                     indian(c.rows),
                     if c.rows == 1 { "row" } else { "rows" }
@@ -419,25 +472,20 @@ impl<'e, 'a> Layout<'e, 'a> {
             self.para("No deletion log: nothing was deleted.", 11.5, false, INK);
         }
 
-        // Notes.
-        self.section("Notes");
-        let mut notes = vec![
-            "Keep the original; work on a copy.",
-            "If Get-FileHash shows a different value, the workbook was changed or re-saved after it was made.",
-            "ClearVault keeps deletion records only until the next scan. Keep this folder if you need them.",
-        ];
-        if m.is_trial {
-            notes.push("TRIAL VERSION: first 50 duplicate groups only.");
-        }
-        for n in notes {
-            self.ensure(40.0);
+        // Good to know and the closing box, kept together on one page.
+        let notes = self.notes();
+        let note_lines: Vec<Vec<String>> = notes
+            .iter()
+            .map(|n| self.plain_lines(n, 11.0, false, CW - 18.0))
+            .collect();
+        let notes_h: f32 = note_lines.iter().map(|l| l.len() as f32 * 17.6 + 4.0).sum();
+        let closing_lines = self.plain_lines(Self::CLOSING, 10.5, false, CW - 28.0);
+        let closing_h = closing_lines.len() as f32 * 16.8 + 22.0;
+        self.ensure(46.0 + notes_h + 10.0 + closing_h + 4.0);
+        self.section("Good to know");
+        for lines in &note_lines {
             self.rect(ML + 2.0, self.y + 7.0, 4.0, 4.0, INK2);
-            for (i, line) in self
-                .plain_lines(n, 11.0, false, CW - 18.0)
-                .iter()
-                .enumerate()
-            {
-                let _ = i;
+            for line in lines {
                 self.text(ML + 18.0, self.y, 17.6, line, 11.0, false, INK2, 0.0);
                 self.y += 17.6;
             }
@@ -445,19 +493,14 @@ impl<'e, 'a> Layout<'e, 'a> {
         }
 
         // Closing.
-        self.y += 10.0;
-        let text = "This report supports the firm's review and record-keeping. ClearVault read files to find duplicates and deleted only the copies the user selected, always keeping at least one copy. It does not identify personal data and is not a certificate of compliance.";
-        let lines = self.plain_lines(text, 10.5, false, CW - 28.0);
-        let note_h = lines.len() as f32 * 16.8 + 22.0;
-        self.ensure(note_h + 4.0);
-        self.rect(ML, self.y, CW, note_h, FILL);
+        self.y += 6.0;
+        self.rect(ML, self.y, CW, closing_h, FILL);
         let mut ty = self.y + 11.0;
-        for l in &lines {
+        for l in &closing_lines {
             self.text(ML + 14.0, ty, 16.8, l, 10.5, false, INK2, 0.0);
             ty += 16.8;
         }
-        self.y += note_h;
-        self.pages
+        self.y += closing_h;
     }
 
     fn xlsx_text(&self) -> String {
@@ -471,19 +514,19 @@ impl<'e, 'a> Layout<'e, 'a> {
 
     /// The hash, on one line (64 hex characters fit the page at this size).
     fn mono_hash(&mut self, hash: &str) {
-        self.ensure(24.0);
-        self.rect(ML, self.y, CW, 24.0, FILL);
+        self.ensure(22.0);
+        self.rect(ML, self.y, CW, 22.0, FILL);
         let shown = self.eng.fit(hash, 10.5, false, CW - 20.0);
-        self.text(ML + 10.0, self.y, 24.0, &shown, 10.5, false, INK, 0.0);
-        self.y += 24.0 + 8.0;
+        self.text(ML + 10.0, self.y, 22.0, &shown, 10.5, false, INK, 0.0);
+        self.y += 22.0 + 4.0;
     }
 
     fn code_box(&mut self, cmd: &str) {
-        self.ensure(24.0);
-        self.rect(ML, self.y, CW, 24.0, FILL);
+        self.ensure(22.0);
+        self.rect(ML, self.y, CW, 22.0, FILL);
         let shown = self.eng.fit(cmd, 10.5, true, CW - 20.0);
-        self.text(ML + 10.0, self.y, 24.0, &shown, 10.5, true, INK, 0.0);
-        self.y += 24.0 + 6.0;
+        self.text(ML + 10.0, self.y, 22.0, &shown, 10.5, true, INK, 0.0);
+        self.y += 22.0 + 4.0;
     }
 
     fn location_runs(&self) -> Vec<Run> {
