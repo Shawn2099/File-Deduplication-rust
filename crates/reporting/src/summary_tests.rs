@@ -92,7 +92,7 @@ fn shows_the_scan_time_totals_counts_hash_and_files() {
         "Get-FileHash -Algorithm SHA256",
         "Deletion log.csv",
         "(11 rows)",
-        "Keep the original; work on a copy.",
+        "Keep these report files as they are; work on a copy of the workbook.",
         "until the next scan",
         "supports",
         "D:\\Clients",

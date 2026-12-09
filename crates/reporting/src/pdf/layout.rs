@@ -277,7 +277,7 @@ impl<'e, 'a> Layout<'e, 'a> {
 
     fn notes(&self) -> Vec<&'static str> {
         let notes = vec![
-            "Keep the original; work on a copy.",
+            "Keep these report files as they are; work on a copy of the workbook.",
             "If Get-FileHash shows a different value, the workbook was changed or re-saved after it was made.",
             "SoleCopy keeps deletion records only until the next scan. Keep this folder if you need them.",
         ];
