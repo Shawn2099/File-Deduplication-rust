@@ -28,6 +28,19 @@ fn fill(c: Rgb) -> Fill {
     }
 }
 
+/// Test helper: the page count and the layout's final y.
+#[cfg(test)]
+pub fn layout_end(m: &SummaryModel, files: &FontFiles) -> (usize, f32) {
+    let fonts = FontSet::new(files);
+    let eng = TextEngine::new(&fonts);
+    let (pages, y) = Layout::new(&eng, m).build_with_y();
+    (pages.len(), y)
+}
+
+/// Test helper: the lowest y body content may reach.
+#[cfg(test)]
+pub const BODY_BOTTOM: f32 = layout::BOTTOM;
+
 pub fn render(
     m: &SummaryModel,
     files: &FontFiles,
@@ -39,7 +52,7 @@ pub fn render(
     let pages = Layout::new(&eng, m).build();
     let total = pages.len();
 
-    let report_id = format!("CV-{}-{}", generated_unix, m.clock.stamp(generated_unix));
+    let report_id = format!("SC-{}-{}", generated_unix, m.clock.stamp(generated_unix));
     let generated = format!(
         "{} {}",
         m.clock.date_time(generated_unix),
@@ -50,7 +63,7 @@ pub fn render(
         foot.push_str("TRIAL VERSION · ");
     }
     foot.push_str(&format!(
-        "Report ID {report_id} · Generated {generated} · ClearVault CA {version}"
+        "Report ID {report_id} · Generated {generated} · SoleCopy {version}"
     ));
 
     let mut doc = Document::new();
@@ -170,10 +183,6 @@ pub fn render(
         pg.finish();
     }
     let title = format!("Duplicate files summary - {}", m.organisation);
-    doc.set_metadata(
-        Metadata::new()
-            .title(title)
-            .creator("ClearVault CA".to_string()),
-    );
+    doc.set_metadata(Metadata::new().title(title).creator("SoleCopy".to_string()));
     doc.finish().map_err(|e| format!("PDF error: {e:?}"))
 }

@@ -30,7 +30,6 @@ pub enum ErrorCode {
     DeletionDisabled,
     KeepOneCopy,
     Busy,
-    RecordUnavailable,
     TooManyFiles,
     ReportsFolderUnavailable,
     DeletionLogUnsaved,
@@ -50,25 +49,22 @@ pub const MSG_FOLDER_NOT_ACCESSIBLE: &str =
 pub const MSG_MISSING: &str = "This file no longer exists at this location.";
 pub const MSG_NEEDS_CONFIRMATION: &str = "Please confirm that you want to open this file.";
 pub const MSG_BLOCKED: &str =
-    "For safety, ClearVault does not open program files. Use Open Containing Folder instead.";
+    "For safety, SoleCopy does not open program files. Use Open Containing Folder instead.";
 pub const MSG_EXPORT_FAILED: &str =
     "Could not save the report. Close the file if it is open in another program and try again.";
-pub const MSG_TRIAL_EXHAUSTED: &str =
-    "Your free trial has ended. Activate ClearVault CA to continue.";
+pub const MSG_TRIAL_EXHAUSTED: &str = "Your free trial has ended. Activate SoleCopy to continue.";
 pub const MSG_LICENCE_INVALID: &str = "This licence could not be verified.";
 pub const MSG_INVALID_LICENCE_KEY: &str =
     "The licence key you entered could not be verified. Please check the key and try again.";
 pub const MSG_INVALID_ACTIVATION_RESPONSE: &str =
-    "The activation response could not be verified. Please check the response supplied by the ClearVault team.";
+    "The activation response could not be verified. Please check the response supplied by the SoleCopy team.";
 pub const MSG_WRONG_COMPUTER: &str =
-    "This activation response was issued for a different computer. Please contact the ClearVault team.";
+    "This activation response was issued for a different computer. Please contact the SoleCopy team.";
 pub const MSG_DELETION_DISABLED: &str =
     "Deleting files is turned off. Turn it on in Settings to delete files.";
 pub const MSG_KEEP_ONE_COPY: &str =
     "At least one copy of every file must stay. Untick at least one copy in each group.";
 pub const MSG_BUSY: &str = "A scan or a delete is already running. Please wait for it to finish.";
-pub const MSG_RECORD_UNAVAILABLE: &str =
-    "The deletion record could not be created, so nothing was deleted.";
 pub const MSG_TOO_MANY_FILES: &str = "At most 100,000 files per delete. Untick some files.";
 pub const MSG_REPORTS_FOLDER_UNAVAILABLE: &str =
     "The reports folder could not be used. Choose another folder and try again.";
@@ -79,7 +75,7 @@ pub const MSG_INVALID_ORGANISATION: &str =
 pub const MSG_LICENCE_NOT_SAVED: &str =
     "The licence could not be saved on this computer. Please try again.";
 
-pub const MSG_ACCESS_DENIED: &str = "ClearVault CA does not have permission to open this file.";
+pub const MSG_ACCESS_DENIED: &str = "SoleCopy does not have permission to open this file.";
 
 pub const MSG_SCAN_FAILED: &str =
     "The scan could not be completed. Please check the selected locations and try again.";
@@ -88,7 +84,7 @@ pub const MSG_NO_SCAN_RESULTS: &str = "There are no scan results to export.";
 pub const MSG_LIST_DRIVES_FAILED: &str = "Could not list the drives on this computer.";
 /// Shown when protected locations or the saved settings cannot be confirmed; no scan starts.
 pub const MSG_PROTECTIONS_UNCONFIRMED: &str =
-    "ClearVault CA could not confirm which folders are protected, so the scan did not start.";
+    "SoleCopy could not confirm which folders are protected, so the scan did not start.";
 pub const MSG_SAVE_SETTINGS_FAILED: &str = "Could not save your settings. Please try again.";
 pub const MSG_OPEN_LOGS_FAILED: &str = "Could not open the logs folder.";
 pub const MSG_EXPORT_LOGS_FAILED: &str = "Could not save the logs. Please choose another folder.";
@@ -120,7 +116,6 @@ impl ErrorCode {
             Self::DeletionDisabled => MSG_DELETION_DISABLED,
             Self::KeepOneCopy => MSG_KEEP_ONE_COPY,
             Self::Busy => MSG_BUSY,
-            Self::RecordUnavailable => MSG_RECORD_UNAVAILABLE,
             Self::TooManyFiles => MSG_TOO_MANY_FILES,
             Self::ReportsFolderUnavailable => MSG_REPORTS_FOLDER_UNAVAILABLE,
             Self::DeletionLogUnsaved => MSG_DELETION_LOG_UNSAVED,
@@ -178,7 +173,7 @@ impl std::error::Error for IpcError {}
 mod tests {
     use super::*;
 
-    const ALL: [(ErrorCode, &str); 25] = [
+    const ALL: [(ErrorCode, &str); 24] = [
         (ErrorCode::Internal, "internal"),
         (ErrorCode::NotImplemented, "not_implemented"),
         (ErrorCode::InvalidInput, "invalid_input"),
@@ -203,7 +198,6 @@ mod tests {
         (ErrorCode::DeletionDisabled, "deletion_disabled"),
         (ErrorCode::KeepOneCopy, "keep_one_copy"),
         (ErrorCode::Busy, "busy"),
-        (ErrorCode::RecordUnavailable, "record_unavailable"),
         (ErrorCode::TooManyFiles, "too_many_files"),
         (
             ErrorCode::ReportsFolderUnavailable,

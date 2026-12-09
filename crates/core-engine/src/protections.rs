@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ProtectionReason {
     /// System or installed-application location (Windows, Program Files, Recycle Bin, ...),
-    /// ClearVault's own data folder, and the user's custom excluded folders.
+    /// SoleCopy's own data folder, and the user's custom excluded folders.
     Protected,
     /// A cloud sync root (OneDrive, ...). Excluded while the user's cloud switch is on.
     Cloud,
@@ -195,7 +195,7 @@ const PER_VOLUME_RECYCLE: [&str; 1] = ["$Recycle.Bin"];
 
 /// Which built-in categories a scan skips. System = Windows folders and per-volume system
 /// entries; apps = Program Files, ProgramData, per-profile app data and `MSOCache`;
-/// recycle = `$Recycle.Bin`; cloud = OneDrive and other cloud sync roots. ClearVault's data
+/// recycle = `$Recycle.Bin`; cloud = OneDrive and other cloud sync roots. SoleCopy's data
 /// folder and the user's excluded folders are skipped whatever these say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Skips {
@@ -242,7 +242,7 @@ impl Skips {
     }
 }
 
-const PROTECTION_OFF_KEY: &str = r"SOFTWARE\Innovizta\ClearVaultCA";
+const PROTECTION_OFF_KEY: &str = r"SOFTWARE\Innovizta\SoleCopy";
 const PROTECTION_OFF_VALUE: &str = "ProtectionOff";
 
 fn unresolved(what: &str) -> ProtectionError {
@@ -268,7 +268,7 @@ pub fn resolve_protections(
     resolve_protections_with(volumes, settings, own_data_dir, skips)
 }
 
-/// True when the machine flag `HKLM\SOFTWARE\Innovizta\ClearVaultCA\ProtectionOff` is non-zero.
+/// True when the machine flag `HKLM\SOFTWARE\Innovizta\SoleCopy\ProtectionOff` is non-zero.
 fn protection_flag_set() -> Result<bool, ProtectionError> {
     Ok(
         platform::registry::read_hklm_dword(PROTECTION_OFF_KEY, PROTECTION_OFF_VALUE)?
@@ -363,7 +363,7 @@ pub fn resolve_protections_with(
 
     if !is_absolute_key(&component_key(own_data_dir)) {
         return Err(unresolved(
-            "the ClearVault data folder is not an absolute path",
+            "the SoleCopy data folder is not an absolute path",
         ));
     }
     out.push((own_data_dir.to_path_buf(), ProtectionReason::Protected));

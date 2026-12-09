@@ -236,7 +236,7 @@ pub fn rebuild(path: &Path, store: &StoreHandle) -> Result<(i64, u64), RebuildEr
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| FILE_NAME.into());
-    let tmp = path.with_file_name(format!(".{name}.clearvault-tmp"));
+    let tmp = path.with_file_name(format!(".{name}.solecopy-tmp"));
     let failed = |e: &dyn std::fmt::Display| RebuildError::Failed(e.to_string());
     let _ = std::fs::remove_file(&tmp);
     let written = (|| -> Result<i64, RebuildError> {

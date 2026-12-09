@@ -78,7 +78,7 @@ fn about_and_sheets_match_the_model() {
         6_000_000_000.0
     );
     assert_eq!(
-        about_value(&mut wb, "ClearVault CA version"),
+        about_value(&mut wb, "SoleCopy version"),
         Some(Data::String("0.9.4".into()))
     );
     let finished = about_value(&mut wb, "Scan finished").unwrap().to_string();
@@ -126,7 +126,7 @@ fn trial_estimated_and_recreated_lines_appear_only_when_they_apply() {
     assert!(about_value(&mut wb, "Earlier version")
         .unwrap()
         .to_string()
-        .contains("before 0.9.4 are not listed"));
+        .contains("with an earlier version are not listed"));
     assert!(about_value(&mut wb, "Re-created")
         .unwrap()
         .to_string()
@@ -235,6 +235,38 @@ fn every_sheet_is_protected_and_read_only_is_recommended() {
 }
 
 #[test]
+fn document_properties_and_share_format_are_set() {
+    let r = sample();
+    let dir = tempfile::tempdir().unwrap();
+    for (org, company) in [("T", "T"), ("TRIAL VERSION", "SoleCopy")] {
+        let sub = dir.path().join(company);
+        std::fs::create_dir(&sub).unwrap();
+        let file = write(&r, org, facts(), &sub);
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&file.path).unwrap()).unwrap();
+        let mut read = |name: &str| -> String {
+            let mut s = String::new();
+            zip.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+            s
+        };
+        let core = read("docProps/core.xml");
+        assert!(
+            core.contains("<dc:title>SoleCopy scan result</dc:title>"),
+            "{core}"
+        );
+        assert!(core.contains("<dc:creator>SoleCopy</dc:creator>"), "{core}");
+        let app = read("docProps/app.xml");
+        assert!(
+            app.contains(&format!("<Company>{company}</Company>")),
+            "{app}"
+        );
+        // The Share % columns carry an explicit number format, and so do the counts.
+        let styles = read("xl/styles.xml");
+        assert!(styles.contains(r#"formatCode="0.0""#), "{styles}");
+        assert!(styles.contains("[&gt;=10000000]"), "{styles}");
+    }
+}
+
+#[test]
 fn write_scan_result_hashes_sets_read_only_and_never_overwrites() {
     let r = sample();
     let dir = tempfile::tempdir().unwrap();
@@ -265,7 +297,7 @@ fn write_scan_result_hashes_sets_read_only_and_never_overwrites() {
 #[test]
 fn a_failed_write_leaves_no_temp_file_and_a_stale_one_is_replaced() {
     let dir = tempfile::tempdir().unwrap();
-    let tmp = dir.path().join(".Scan result.xlsx.clearvault-tmp");
+    let tmp = dir.path().join(".Scan result.xlsx.solecopy-tmp");
     std::fs::write(&tmp, b"stale").unwrap();
     let err = crate::write_scan_file(dir.path(), crate::SCAN_RESULT_NAME, |t| {
         std::fs::write(t, b"half").unwrap();
@@ -326,7 +358,7 @@ fn folder_name_is_year_first_24_hour() {
 #[test]
 fn claim_scan_folder_never_reuses_a_folder() {
     let dir = tempfile::tempdir().unwrap();
-    let parent = dir.path().join("Reports").join("ClearVault Reports");
+    let parent = dir.path().join("Reports").join("SoleCopy Reports");
     let a = claim_scan_folder(&parent, "Scan 2026-12-08 1405").unwrap();
     assert_eq!(a, parent.join("Scan 2026-12-08 1405"));
     std::fs::write(a.join("keep.txt"), b"x").unwrap();
@@ -394,15 +426,15 @@ impl Fs for Fake {
 
 #[test]
 fn folder_state_tells_present_missing_and_unreachable_apart() {
-    let scan = Path::new(r"E:\ClearVault Reports\Scan 2026-12-08 1405");
+    let scan = Path::new(r"E:\SoleCopy Reports\Scan 2026-12-08 1405");
     // B1: the folder is there.
     let fs = Fake::new(
-        &[r"E:\", r"E:\ClearVault Reports", scan.to_str().unwrap()],
+        &[r"E:\", r"E:\SoleCopy Reports", scan.to_str().unwrap()],
         &[],
     );
     assert_eq!(folder_state(&fs, scan), FolderState::Present);
     // B2: the folder is gone but its parent can be written.
-    let fs = Fake::new(&[r"E:\", r"E:\ClearVault Reports"], &[]);
+    let fs = Fake::new(&[r"E:\", r"E:\SoleCopy Reports"], &[]);
     assert_eq!(folder_state(&fs, scan), FolderState::MissingReachable);
     // B2 with the whole reports folder gone: the drive is still there.
     let fs = Fake::new(&[r"E:\"], &[]);
@@ -414,10 +446,7 @@ fn folder_state_tells_present_missing_and_unreachable_apart() {
         FolderState::Unreachable(_)
     ));
     // B3: the nearest existing folder is read-only.
-    let fs = Fake::new(
-        &[r"E:\", r"E:\ClearVault Reports"],
-        &[r"E:\ClearVault Reports"],
-    );
+    let fs = Fake::new(&[r"E:\", r"E:\SoleCopy Reports"], &[r"E:\SoleCopy Reports"]);
     assert!(matches!(
         folder_state(&fs, scan),
         FolderState::Unreachable(_)
@@ -427,7 +456,7 @@ fn folder_state_tells_present_missing_and_unreachable_apart() {
 #[test]
 fn real_folder_state_on_a_temp_dir() {
     let dir = tempfile::tempdir().unwrap();
-    let scan = dir.path().join("ClearVault Reports").join("Scan x");
+    let scan = dir.path().join("SoleCopy Reports").join("Scan x");
     assert_eq!(
         folder_state(&folder::RealFs, &scan),
         FolderState::MissingReachable

@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use clearvault_ca_lib::{panic, run_with_services, AppServices};
 use core_engine::CzkawkaEngineAdapter;
 use licensing::OfflineLicenseManager;
-use reporting::ClearVaultReportExporter;
+use reporting::SoleCopyReportExporter;
+use solecopy_lib::{panic, run_with_services, AppServices};
 use std::sync::Arc;
 
 /// The privileged helper: sets the machine `ProtectionOff` flag and returns an exit code. It
@@ -14,7 +14,7 @@ fn run_protection_helper() -> u32 {
         Ok(true) => {}
         _ => return elevation::EXIT_NOT_ELEVATED,
     }
-    match registry::write_hklm_dword(registry::CLEARVAULT_KEY, registry::PROTECTION_OFF_VALUE, 1) {
+    match registry::write_hklm_dword(registry::SOLECOPY_KEY, registry::PROTECTION_OFF_VALUE, 1) {
         Ok(()) => elevation::EXIT_OK,
         Err(_) => elevation::EXIT_WRITE_FAILED,
     }
@@ -36,8 +36,8 @@ fn main() {
     panic::install();
     if !platform::os::is_supported(platform::os::build_number()) {
         platform::fatal::show(
-            "ClearVault CA",
-            "ClearVault CA needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.",
+            "SoleCopy",
+            "SoleCopy needs Windows 10 (version 1607 or later), Windows 11, or Windows Server 2016 or later.",
         );
         std::process::exit(1);
     }
@@ -48,7 +48,7 @@ fn main() {
     let services = AppServices {
         scanner: Arc::new(CzkawkaEngineAdapter::new()),
         licensing: Arc::new(OfflineLicenseManager::system()),
-        reporting: Arc::new(ClearVaultReportExporter::new()),
+        reporting: Arc::new(SoleCopyReportExporter::new()),
     };
 
     run_with_services(services);

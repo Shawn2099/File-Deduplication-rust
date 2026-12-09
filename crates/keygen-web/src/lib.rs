@@ -1,4 +1,4 @@
-//! Local web console for issuing ClearVault CA licences.
+//! Local web console for issuing SoleCopy licences.
 //!
 //! The handlers are pure: `handle(state, request) -> response`, so they are tested without
 //! sockets. `main.rs` is the thin tiny_http loop around them. Internal-only.
@@ -215,12 +215,10 @@ fn register(state: &AppState) -> Response {
 fn sign_request(state: &AppState, body: SignRequestBody) -> Response {
     let req = match parse_request(&body.request_text) {
         Ok(r) => r,
-        Err(_) => {
-            return error(
-                400,
-                "This does not look like a ClearVault activation request (.cvreq) file.",
-            )
-        }
+        Err(_) => return error(
+            400,
+            "This does not look like a SoleCopy activation request (.screq file or SCR1- code).",
+        ),
     };
     let org = body
         .org_override
@@ -271,6 +269,10 @@ fn issue(state: &AppState, result: Result<ActivationResponse, String>) -> Respon
         200,
         json!({
             "response_text": text,
+            "activation_code": match licensing::response_code(&resp) {
+                Ok(c) => c,
+                Err(_) => return error(500, "Could not make the activation code."),
+            },
             "file_name": file_name(&resp),
             "organisation": resp.organisation_name,
             "machine_id": resp.machine_id,
@@ -281,7 +283,7 @@ fn issue(state: &AppState, result: Result<ActivationResponse, String>) -> Respon
     )
 }
 
-/// `<org-safe>_<last4 of key>.cvresp`
+/// `<org-safe>_<last4 of key>.scresp`
 fn file_name(resp: &ActivationResponse) -> String {
     let mut org = String::new();
     for c in resp.organisation_name.chars() {
@@ -303,7 +305,7 @@ fn file_name(resp: &ActivationResponse) -> String {
         .filter(char::is_ascii_alphanumeric)
         .collect();
     let last4: String = key[key.len().saturating_sub(4)..].iter().collect();
-    format!("{org}_{last4}.cvresp")
+    format!("{org}_{last4}.scresp")
 }
 
 fn verify(state: &AppState, body: VerifyBody) -> Response {
@@ -329,7 +331,7 @@ fn verify(state: &AppState, body: VerifyBody) -> Response {
                     "Not valid: the signature does not match your key (or the text was changed)."
                         .to_string()
                 } else {
-                    "This is not a ClearVault activation response (.cvresp).".to_string()
+                    "This is not a SoleCopy activation response (.scresp).".to_string()
                 },
             }),
         ),
@@ -384,7 +386,7 @@ mod tests {
         )
     }
 
-    fn cvreq(key: &str, machine: &str, org: &str) -> String {
+    fn screq(key: &str, machine: &str, org: &str) -> String {
         serde_json::to_string_pretty(&ActivationRequest {
             request_version: 1,
             machine_id: machine.into(),
@@ -459,7 +461,7 @@ mod tests {
         let dir = temp("sign");
         let s = state(&dir);
         let key = make_key([7; 15]);
-        let (code, v) = sign(&s, &cvreq(&key, M1, "Iyer Associates"), None);
+        let (code, v) = sign(&s, &screq(&key, M1, "Iyer Associates"), None);
         assert_eq!(code, 200, "{v}");
         assert_eq!(v["warnings"].as_array().unwrap().len(), 0);
         assert_eq!(v["organisation"], "Iyer Associates");
@@ -471,7 +473,7 @@ mod tests {
             .into_iter()
             .rev()
             .collect();
-        assert_eq!(v["file_name"], format!("Iyer_Associates_{last4}.cvresp"));
+        assert_eq!(v["file_name"], format!("Iyer_Associates_{last4}.scresp"));
         let resp = licensing::parse_response(v["response_text"].as_str().unwrap()).unwrap();
         assert!(
             licensing::verify_activation_signature(&test_signing_key().verifying_key(), &resp)
@@ -479,7 +481,7 @@ mod tests {
         );
         assert_eq!(read_register_rows(&s.register_path).unwrap().len(), 1);
 
-        let (code, v) = sign(&s, &cvreq(&key, M2, "Iyer Associates"), None);
+        let (code, v) = sign(&s, &screq(&key, M2, "Iyer Associates"), None);
         assert_eq!(code, 200);
         let w = v["warnings"][0].as_str().unwrap();
         assert!(w.contains("already activated on 1 other computer(s)") && w.contains(M1));
@@ -493,17 +495,37 @@ mod tests {
     }
 
     #[test]
+    fn a_request_code_gives_an_activation_code_that_matches_the_file() {
+        let dir = temp("codes");
+        let s = state(&dir);
+        let key = make_key([6; 15]);
+        let text = screq(&key, M1, "Rao & Co");
+        let req_code = licensing::code::encode(licensing::code::REQUEST_PREFIX, text.as_bytes());
+        let (c, v) = sign(&s, &req_code, None);
+        assert_eq!(c, 200, "{v}");
+        let act = v["activation_code"].as_str().unwrap();
+        assert!(act.starts_with("SCA1-"));
+        let bytes = licensing::code::decode("SCA1", act).unwrap();
+        assert_eq!(bytes, v["response_text"].as_str().unwrap().as_bytes());
+        // The verify route accepts the code too.
+        let body = json!({ "response_text": act }).to_string();
+        let (_, vv) = call(&s, &req("POST", "/api/verify", &body));
+        assert_eq!(vv["valid"], true, "{vv}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn bad_input_is_a_400_with_a_plain_message() {
         let dir = temp("bad");
         let s = state(&dir);
         let key = make_key([8; 15]);
-        let (c, v) = sign(&s, &cvreq(&key, "OTHER-PC", "Org"), None);
+        let (c, v) = sign(&s, &screq(&key, "OTHER-PC", "Org"), None);
         assert_eq!(c, 400);
         assert!(v["error"].as_str().unwrap().contains("machine ID"));
-        let (c, v) = sign(&s, &cvreq(&key, M1, "A|B"), None);
+        let (c, v) = sign(&s, &screq(&key, M1, "A|B"), None);
         assert_eq!(c, 400);
         assert!(v["error"].as_str().unwrap().contains("organisation"));
-        let (c, v) = sign(&s, &cvreq("CVCA-ABCD-1234", M1, "Org"), None);
+        let (c, v) = sign(&s, &screq("SC-ABCD-1234", M1, "Org"), None);
         assert_eq!(c, 400);
         assert!(v["error"].as_str().unwrap().contains("licence key"));
         let (c, _) = sign(&s, "not json", None);
@@ -524,7 +546,7 @@ mod tests {
         let (c, v) = call(&s, &req("POST", "/api/sign-manual", &body.to_string()));
         assert_eq!(c, 200, "{v}");
         assert_eq!(v["organisation"], "Rao & Co");
-        let (_, v) = sign(&s, &cvreq(&key, M1, "Old Name"), Some("New Name"));
+        let (_, v) = sign(&s, &screq(&key, M1, "Old Name"), Some("New Name"));
         assert_eq!(v["organisation"], "New Name");
         let (c, _) = call(&s, &req("POST", "/api/new-key", ""));
         assert_eq!(c, 200);
@@ -535,7 +557,7 @@ mod tests {
     fn verify_valid_and_tampered() {
         let dir = temp("verify");
         let s = state(&dir);
-        let (_, v) = sign(&s, &cvreq(&make_key([5; 15]), M1, "Org One"), None);
+        let (_, v) = sign(&s, &screq(&make_key([5; 15]), M1, "Org One"), None);
         let text = v["response_text"].as_str().unwrap().to_string();
         let ask = |t: &str| {
             call(
@@ -565,8 +587,8 @@ mod tests {
         assert_eq!(empty["rows"].as_array().unwrap().len(), 0);
         let k1 = make_key([1; 15]);
         let k2 = make_key([2; 15]);
-        sign(&s, &cvreq(&k1, M1, "First"), None);
-        sign(&s, &cvreq(&k2, M2, "=1+1"), None);
+        sign(&s, &screq(&k1, M1, "First"), None);
+        sign(&s, &screq(&k2, M2, "=1+1"), None);
         let (_, v) = call(&s, &req("GET", "/api/register", ""));
         let rows = v["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 2);

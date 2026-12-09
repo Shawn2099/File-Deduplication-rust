@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Settings — ClearVault CA</title>
+  <title>Settings — SoleCopy</title>
   <link href="vendor/material-symbols.css" rel="stylesheet">
   <link href="app.css" rel="stylesheet">
   <link href="vendor/tailwind.css" rel="stylesheet">
@@ -18,7 +18,7 @@
           <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
             <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
           </div>
-          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">SoleCopy</span>
         </div>
 
         <div class="flex items-center gap-gutter-sm">
@@ -45,9 +45,9 @@
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
                 <span data-design-text-token="body-sm">Licence Management</span>
               </a>
-              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+              <a href="about_solecopy.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
-                <span data-design-text-token="body-sm">About ClearVault</span>
+                <span data-design-text-token="body-sm">About SoleCopy</span>
               </a>
               <div class="my-1 border-t border-light-outline-variant"></div>
               <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
@@ -115,7 +115,7 @@
               <div class="flex flex-col gap-1">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Scan Safety</h2>
                 <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                  Choose which locations ClearVault should skip during a scan to help protect important system and application files.
+                  Choose which locations SoleCopy should skip during a scan to help protect important system and application files.
                 </p>
               </div>
 
@@ -174,7 +174,7 @@
                 </button>
                 <div id="default-exclusions-panel" class="hidden border-t border-light-outline-variant px-gutter-md py-3 bg-light-surface flex flex-col gap-1.5">
                   <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                    These built-in folders are managed automatically by ClearVault and cannot be edited individually:
+                    These built-in folders are managed automatically by SoleCopy and cannot be edited individually:
                   </p>
                   <ul class="font-body text-body-sm text-light-on-surface space-y-1 pl-4 list-disc">
                     <li>C:\Windows</li>
@@ -211,7 +211,7 @@
               <div class="flex flex-col gap-1">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Deleting Files</h2>
                 <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                  Choose whether ClearVault CA lets you delete duplicate copies from the results.
+                  Choose whether SoleCopy lets you delete duplicate copies from the results.
                 </p>
               </div>
 
@@ -244,7 +244,7 @@
               <div class="flex flex-col gap-1">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Scan Performance</h2>
                 <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                  Choose how much of your computer&#39;s resources ClearVault can use while scanning.
+                  Choose how much of your computer&#39;s resources SoleCopy may use while scanning.
                 </p>
               </div>
 
@@ -284,7 +284,7 @@
                   </p>
                 </button>
               </div>
-              <p class="font-body text-body-sm text-light-on-surface-variant">Changes to scan performance apply after you restart ClearVault CA.</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant">Changes to scan performance apply after you restart SoleCopy.</p>
             </section>
 
             <!-- 3. Report Preferences -->
@@ -355,7 +355,7 @@
               <div class="flex flex-col gap-1">
                 <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Diagnostics</h2>
                 <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                  Tools that can help when troubleshooting an issue with ClearVault.
+                  Tools that can help when troubleshooting an issue with SoleCopy.
                 </p>
               </div>
 
@@ -373,7 +373,7 @@
                 <div class="p-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
                   <div class="flex flex-col gap-0.5">
                     <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Diagnostic Log Files</span>
-                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Open the folder where logs are saved, or export a ZIP file for support.</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Technical logs for support. They are opened only from here. They are not the deletion log: Deletion log.csv is in each scan's reports folder.</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-gutter-sm">
                     <button type="button" data-on-click="showToast(&#39;Opened logs folder in Windows Explorer&#39;)" class="h-10 inline-flex items-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors duration-state-change">
@@ -425,7 +425,7 @@
           <h2 id="admin-dialog-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Administrator authorisation required</h2>
         </div>
         <p id="admin-dialog-desc" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-          Disabling this protection allows ClearVault to scan critical system or application folders, which may slow down scans and surface sensitive files. Administrator approval is required to continue.
+          Disabling this protection allows SoleCopy to scan critical system or application folders, which may slow down scans and surface sensitive files. Administrator approval is required to continue.
         </p>
       </div>
       <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
@@ -441,18 +441,18 @@
 
   <!-- Restore Defaults Confirmation Dialog -->
   <div id="restore-dialog" role="dialog" aria-modal="true" aria-labelledby="restore-dialog-title" class="hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md">
-    <div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">
+    <div class="w-full max-w-lg bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">
       <div class="flex flex-col gap-gutter-sm">
         <h2 id="restore-dialog-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Restore default settings?</h2>
         <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-          Scan protections, performance and diagnostic logging return to their defaults, and custom excluded folders are removed. Your licence and saved scan results are not affected.
+          Scan protections, performance, diagnostic logging and Allow deleting files return to their defaults, the reports folder goes back to Documents\SoleCopy Reports, and custom excluded folders are removed. Your licence, saved scan results and reports already saved are not affected.
         </p>
       </div>
-      <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
-        <button type="button" data-on-click="closeRestoreDialog()" class="h-11 px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change">
+      <div class="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+        <button type="button" data-on-click="closeRestoreDialog()" class="h-11 whitespace-nowrap px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Keep Current Settings</span>
         </button>
-        <button type="button" data-on-click="confirmRestoreDefaults()" class="h-11 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
+        <button type="button" data-on-click="confirmRestoreDefaults()" class="h-11 whitespace-nowrap px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg transition-colors duration-state-change">
           <span data-design-text-token="label-lg">Restore Defaults</span>
         </button>
       </div>

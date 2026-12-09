@@ -1,19 +1,18 @@
 # Licensing guide (for the person who issues licences)
 
-ClearVault CA licences work offline. The customer sends a request file. You sign it. They import your reply.
+SoleCopy licences work offline. Licences issued for ClearVault CA do not work in SoleCopy; issue new ones (key format `SC-`). Never commit or print the private key. The customer sends a request code (or file). You sign it. They paste your activation code (or import your file).
 You sign with a private key. Only you have it.
 
 ## Getting keygen-cli
 
-Build it from this repository with `cargo build --release -p keygen-cli`; the program is `target
-elease\keygen-cli.exe`.
+Build it from this repository with `cargo build --release -p keygen-cli`; the program is `target\release\keygen-cli.exe`.
 Keep a copy in the same folder as your keys and run it from there in PowerShell as `.\keygen-cli.exe` (PowerShell needs the `.\`).
 Never give keygen-cli or the private key to customers.
 
 ## One-time setup
 
 1. Pick an empty folder on a safe computer. Run:
-   `keygen-cli generate-keys --out-dir D:\clearvault-keys`
+   `keygen-cli generate-keys --out-dir D:\solecopy-keys`
 2. This makes two files:
    - `private_key.hex`: SECRET. It signs licences.
    - `public_key.hex`: safe to share. The app uses it to check licences.
@@ -22,18 +21,19 @@ Never give keygen-cli or the private key to customers.
 5. Give `public_key.hex` to whoever builds the app. They save it as
    `crates/licensing/keys/production_public_key.hex`, then build the release.
 6. The release build stops with a clear message if that file is missing. That is on purpose.
-   (For a local test build only, set `CLEARVAULT_ALLOW_TEST_KEY=1`. Never ship that build.)
+   (For a local test build only, set `SOLECOPY_ALLOW_TEST_KEY=1`. Never ship that build.)
 
 If the public key in the app changes, every old licence stops working. Generate keys once. Do not redo it.
 
 ## Issue a licence
 
-1. Make a licence key: `keygen-cli new-key`. It prints `CVCA-XXXX-XXXX-XXXX-XXXX`. Give it to the customer.
-2. The customer enters the key in the app and saves a `.cvreq` request file. They send it to you.
+1. Make a licence key: `keygen-cli new-key`. It prints `SC-XXXX-XXXX-XXXX-XXXX`. Give it to the customer.
+2. The customer enters the key in the app and clicks **Get request code** (a `SCR1-...` code), or saves `SoleCopy_Activation_Request.screq`. They send it to you.
 3. Sign it:
-   `keygen-cli sign-request --private-key D:\clearvault-keys\private_key.hex --request customer.cvreq --out customer.cvresp`
-4. Send `customer.cvresp` back. They import it in the app.
-5. Optional check: `keygen-cli verify --public-key D:\clearvault-keys\public_key.hex --response customer.cvresp`
+   `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request customer.screq --out customer.scresp`
+4. Send the activation code (`SCA1-...`, shown by the console and printed by `keygen-cli`) to the customer. They paste it in the app. You can send the `customer.scresp` file instead (the console names it `<org>_<last 4 of key>.scresp`); they choose it in the app.
+   With a request code: `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request-code SCR1-...`
+5. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.scresp`
 
 Each signing adds one line to `licence_register.csv`, next to the private key.
 Use `--register <file>` to keep it somewhere else. It has the time, key, organisation, machine ID and licence ID.
@@ -54,7 +54,7 @@ See [KEYGEN_WEB.md](KEYGEN_WEB.md).
 
 A licence works on one computer only. The new PC has a new machine ID.
 
-1. Ask the customer for a new `.cvreq` from the new PC. Use the same licence key.
+1. Ask the customer for a new request code (or `.screq`) from the new PC. Use the same licence key.
 2. Check the register. Confirm the old PC is retired.
 3. Sign the new request as usual.
 4. The tool warns that the key was issued to another computer. This is expected here.
@@ -65,5 +65,5 @@ A licence works on one computer only. The new PC has a new machine ID.
 - Never share, email or upload `private_key.hex`.
 - Never keep the private key on the build machine or in the repository.
 - Never sign a customer licence with `--private-key test`. Anyone can forge that key. The tool prints a warning when you use it.
-- Never ship a build made with `CLEARVAULT_ALLOW_TEST_KEY=1`.
+- Never ship a build made with `SOLECOPY_ALLOW_TEST_KEY=1`.
 - Never reuse one licence key on two computers at the same time.

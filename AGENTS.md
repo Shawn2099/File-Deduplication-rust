@@ -1,17 +1,17 @@
-# ClearVault CA — Project Context
+# SoleCopy — Project Context
 
 ## Product
 
-**ClearVault CA** (by Innovizta Technologies) is a Windows desktop application for duplicate-file detection, reporting and user-confirmed deletion of selected duplicate copies, designed primarily for CA firms and office users.
+**SoleCopy** (by Innovizta Technologies) is a Windows desktop application for duplicate-file detection, reporting and user-confirmed deletion of selected duplicate copies, designed primarily for CA firms and office users.
 
 **Core principle:** Scanning is read-only. Files change only when the user ticks duplicate copies and confirms deletion; at least one copy of each group always stays.
 
 ## Source of Truth
 
 All product behaviour, screens, business rules, trial/licensing, and UI decisions are defined in:
-- `docs/prd/ClearVault_CA_Product_Requirements_Document.md` — Primary PRD (consolidated requirements baseline)
-- `docs/prd/ClearVault_CA_PRD_Addendum_UI_and_Decisions.md` — Companion UI details, sorting, launch behaviour, and confirmed V1 decisions
-- `docs/ui/stitch_auditclips_file_deduplication_software/` — UI mockups and `clearvault_ca_design_system.md`
+- `docs/prd/SoleCopy_CA_Product_Requirements_Document.md` — Primary PRD (consolidated requirements baseline)
+- `docs/prd/SoleCopy_CA_PRD_Addendum_UI_and_Decisions.md` — Companion UI details, sorting, launch behaviour, and confirmed V1 decisions
+- `docs/ui/stitch_auditclips_file_deduplication_software/` — UI mockups and `solecopy_design_system.md`
 - `docs/plan/IMPLEMENTATION_PLAN.md` — **Current implementation plan**: settled decisions, safety design, IPC contract, phases and work packages. Read it before starting any work.
 - `docs/prd/Dedup_Product_and_Engineering_Plan.md` — Earlier R&D plan (historical only; its Go/Fyne/CLI design is superseded)
 
@@ -25,7 +25,7 @@ R&D experiments, benchmarks, and reports are archived on the **`experiments`** b
 - **Exact duplicate detection:** Group exact duplicate files across locations (BLAKE3 hashing / Rust deduplication core), showing full paths, names, sizes and extensions. Summary: duplicate groups, extra copies (copies beyond one per group) and space used by extra copies. Never say "recoverable" or "reclaim".
 - **Results & persistence:** Search, filter, and sort duplicate groups (Current Scan Results & persisted Previous Scan Results); reveal files in Windows Explorer.
 - **Delete selected duplicates:** The user ticks duplicate copies on the results pages and deletes them to the Recycle Bin or by a confirmed permanent delete. Each scan's folder holds `Deletion log.csv`. Controlled by the "Allow deleting files" setting (on by default). See PRD Addendum sections 11 and 12.
-- **Reporting:** `Scan result.xlsx` is written automatically when a scan finishes, and Create Report makes `Summary report.pdf`, both in `Documents\ClearVault Reports\Scan ...` (folder changeable in Settings). See PRD Addendum section 12.
+- **Reporting:** `Scan result.xlsx` is written automatically when a scan finishes, and Create Report makes `Summary report.pdf`, both in `Documents\SoleCopy Reports\Scan ...` (folder changeable in Settings). See PRD Addendum section 12.
 - **Trial & Licensing:** 2-scan trial (first 50 duplicate groups A–Z per trial scan) and **offline** lifetime licence activation. Online activation is deferred to a later version.
 - **Settings:** Built-in scan protections, Low/Balanced/High scan performance (Balanced default), Light/Dark/System appearance (Light default), Diagnostic Logging toggle, custom excluded folders, and Restore Defaults.
 

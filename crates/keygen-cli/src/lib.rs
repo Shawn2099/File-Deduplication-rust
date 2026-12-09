@@ -87,17 +87,22 @@ fn write_new(path: &Path, text: &str) -> Result<(), String> {
         .map_err(|e| format!("Failed writing {}: {e}", path.display()))
 }
 
-/// A new random `CVCA-...` licence key.
+/// A new random `SC-...` licence key.
 pub fn new_licence_key() -> Result<String, String> {
     let mut random = [0u8; 15];
     getrandom::fill(&mut random).map_err(|e| format!("No random source: {e}"))?;
     Ok(make_key(random))
 }
 
-/// Parses the text of a `.cvreq` file.
+/// Parses the text of a `.screq` file, or a request code (`SCR1-...`).
 pub fn parse_request(text: &str) -> Result<ActivationRequest, String> {
-    serde_json::from_str(text.trim().trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("Invalid request file: {e}"))
+    licensing::parse_request(text)
+        .map_err(|_| "Invalid request: not a request file or a complete request code.".to_string())
+}
+
+/// The activation code (`SCA1-...`) for a response: the same bytes as the response file.
+pub fn response_code(resp: &ActivationResponse) -> Result<String, String> {
+    licensing::response_code(resp).map_err(|_| "Could not make the activation code.".to_string())
 }
 
 /// A request built by hand (manual activation).
@@ -115,7 +120,7 @@ pub fn manual_request(
     }
 }
 
-/// The exact `.cvresp` file content.
+/// The exact `.scresp` file content.
 pub fn response_json(resp: &ActivationResponse) -> Result<String, String> {
     serde_json::to_string_pretty(resp).map_err(|e| e.to_string())
 }
@@ -125,13 +130,14 @@ pub fn public_key_hex(key: &SigningKey) -> String {
     hex::encode(key.verifying_key().to_bytes())
 }
 
-/// Checks a `.cvresp` text against a public key. Returns the response if the signature holds.
+/// Checks a `.scresp` text against a public key. Returns the response if the signature holds.
 pub fn verify_response_text(
     verifying_key: &VerifyingKey,
     text: &str,
 ) -> Result<ActivationResponse, String> {
-    let resp: ActivationResponse =
-        serde_json::from_str(text).map_err(|e| format!("Invalid response JSON: {e}"))?;
+    let resp: ActivationResponse = licensing::parse_response(text).map_err(|_| {
+        "Invalid response: not a response file or a complete activation code.".to_string()
+    })?;
     verify_activation_signature(verifying_key, &resp)
         .map_err(|_| "INVALID: the signature does not match.".to_string())?;
     Ok(resp)
@@ -285,7 +291,7 @@ pub fn read_register_rows(path: &Path) -> Result<Vec<RegisterRow>, String> {
         .collect())
 }
 
-/// Signs a request: the key must be a valid `CVCA-...` key; the organisation is the override
+/// Signs a request: the key must be a valid `SC-...` key; the organisation is the override
 /// if given, else the one written in the request.
 pub fn issue_response(
     signing_key: &SigningKey,
@@ -354,7 +360,7 @@ mod tests {
         let resp = sign_activation_response(
             &signing_key,
             "ABCD-1234",
-            "CVCA-TEST-9999",
+            "SC-TEST-9999",
             "Test CA Firm",
             "2026-12-02T12:00:00Z",
         );
@@ -379,6 +385,47 @@ mod tests {
     }
 
     #[test]
+    fn request_code_to_activation_code_to_app_import() {
+        let (mgr, dir) = app("codes", MACHINE);
+        let key = make_key([8; 15]);
+        let request = mgr.create_request(&key, "Iyer Associates").unwrap();
+        // What the app shows, as the customer might paste it (wrapped by an email program).
+        let req_code = licensing::request_code(&request).unwrap();
+        assert!(req_code.starts_with("SCR1-"));
+        let wrapped = req_code.replace("-", "-\r\n ").to_lowercase();
+        let req = parse_request(&wrapped).unwrap();
+        assert_eq!(req.machine_id, request.machine_id);
+        let resp = issue_response(&test_signing_key(), &req, None).unwrap();
+        let act_code = response_code(&resp).unwrap();
+        assert!(act_code.starts_with("SCA1-"));
+        // The code and the file hold the same bytes.
+        assert_eq!(
+            licensing::code::decode("SCA1", &act_code).unwrap(),
+            response_json(&resp).unwrap().into_bytes()
+        );
+        let parsed = licensing::parse_response(&act_code.replace('-', "\n")).unwrap();
+        let info = mgr.activate(&parsed).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        assert_eq!(info.organisation.as_deref(), Some("Iyer Associates"));
+        // Changing a character in the middle breaks the signature or the format.
+        let mid = act_code.len() / 2;
+        let mut bytes = act_code.clone().into_bytes();
+        bytes[mid] = if bytes[mid] == b'7' { b'8' } else { b'7' };
+        let tampered = String::from_utf8(bytes).unwrap();
+        if tampered != act_code {
+            let (other, dir2) = app("codes2", MACHINE);
+            let bad = licensing::parse_response(&tampered)
+                .map_err(|_| ())
+                .and_then(|r| other.activate(&r).map_err(|_| ()));
+            assert!(bad.is_err());
+            let _ = fs::remove_dir_all(dir2);
+        }
+        // A cut-off code is refused outright.
+        assert!(licensing::parse_response(&act_code[..act_code.len() - 20]).is_err());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn org_override_wins_and_a_missing_org_is_refused() {
         let key = make_key([2; 15]);
         let mut req = ActivationRequest {
@@ -399,7 +446,7 @@ mod tests {
         let mut req = ActivationRequest {
             request_version: 1,
             machine_id: MACHINE.into(),
-            licence_key: "CVCA-ABCD-1234".into(),
+            licence_key: "SC-ABCD-1234".into(),
             organisation_name: "Org".into(),
             created_at_utc: now_utc_rfc3339(),
         };

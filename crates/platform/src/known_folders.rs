@@ -178,7 +178,7 @@ mod tests {
         ];
         let inside = |p: &str| under_any_root(std::path::Path::new(p), &roots);
         assert!(inside(r"C:\Users\a\OneDrive"));
-        assert!(inside(r"c:\users\A\onedrive\Documents\ClearVault Reports"));
+        assert!(inside(r"c:\users\A\onedrive\Documents\SoleCopy Reports"));
         assert!(inside(r"\\?\C:\Users\a\OneDrive\x"));
         assert!(inside(r"\\?\UNC\srv\share\sync\x"));
         assert!(inside("C:/Users/a/OneDrive/x"));
@@ -207,9 +207,9 @@ mod tests {
 
     #[test]
     fn env_expansion() {
-        std::env::set_var("CVCA_TEST_X", r"D:\Users");
-        assert_eq!(expand_env(r"%CVCA_TEST_X%\bob").unwrap(), r"D:\Users\bob");
-        assert!(expand_env(r"%CVCA_NOPE_NOPE%\bob").is_err());
+        std::env::set_var("SC_TEST_X", r"D:\Users");
+        assert_eq!(expand_env(r"%SC_TEST_X%\bob").unwrap(), r"D:\Users\bob");
+        assert!(expand_env(r"%SC_NOPE_NOPE%\bob").is_err());
         assert_eq!(expand_env("50%").unwrap(), "50%");
     }
 }

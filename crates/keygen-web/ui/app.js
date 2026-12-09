@@ -81,13 +81,25 @@
     });
     card.appendChild(dl);
     (data.warnings || []).forEach(function (w) { card.appendChild(el("div", "warn", w)); });
+    if (data.activation_code) {
+      card.appendChild(el("h3", "", "Activation code (send this to the customer)"));
+      var codeBox = el("textarea");
+      codeBox.readOnly = true; codeBox.rows = 6; codeBox.value = data.activation_code;
+      card.appendChild(codeBox);
+      var codeActions = el("div", "actions");
+      var copyCode = el("button", "", "Copy activation code"); copyCode.type = "button";
+      copyCode.addEventListener("click", function () { copyText(data.activation_code, copyCode); });
+      codeActions.appendChild(copyCode);
+      card.appendChild(codeActions);
+      card.appendChild(el("p", "hint", "Or send the file instead:"));
+    }
     var ta = el("textarea");
     ta.readOnly = true; ta.rows = 10; ta.value = data.response_text;
     card.appendChild(ta);
     var actions = el("div", "actions");
     var copy = el("button", "", "Copy"); copy.type = "button";
     copy.addEventListener("click", function () { copyText(data.response_text, copy); });
-    var dl2 = el("button", "secondary", "Download .cvresp"); dl2.type = "button";
+    var dl2 = el("button", "secondary", "Download .scresp"); dl2.type = "button";
     dl2.addEventListener("click", function () {
       var blob = new Blob([data.response_text], { type: "application/json" });
       var url = URL.createObjectURL(blob);
@@ -98,7 +110,7 @@
     });
     actions.appendChild(copy); actions.appendChild(dl2);
     card.appendChild(actions);
-    card.appendChild(el("p", "hint", "Send this file (or the copied text) to the customer. In ClearVault CA they choose Activate and paste or open it."));
+    card.appendChild(el("p", "hint", "Send this file (or the copied text) to the customer. In SoleCopy they choose Activate and paste or open it."));
     container.appendChild(card);
   }
 
@@ -160,7 +172,7 @@
     showError("activate-error", "");
     $("activate-result").textContent = "";
     var text = $("request-text").value;
-    if (!text.trim()) { showError("activate-error", "Choose a .cvreq file or paste the request text first."); return; }
+    if (!text.trim()) { showError("activate-error", "Choose a .screq file or paste the request code first."); return; }
     var body = { request_text: text };
     var org = $("org-override").value.trim();
     if (org) { body.org_override = org; }

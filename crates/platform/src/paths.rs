@@ -171,6 +171,43 @@ fn os_error(api: &'static str, e: &windows::core::Error) -> PlatformError {
     }
 }
 
+/// The `\\server\share` that drive `letter` is mapped to, from `WNetGetConnectionW`. It reads
+/// the local connection table and opens nothing on the share. `None` for a drive that is not
+/// a connected network mapping, or on any error.
+#[cfg(windows)]
+pub fn mapped_drive_target(letter: char) -> Option<String> {
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::NO_ERROR;
+    use windows::Win32::NetworkManagement::WNet::WNetGetConnectionW;
+
+    if !letter.is_ascii_alphabetic() {
+        return None;
+    }
+    let local: Vec<u16> = format!("{letter}:").encode_utf16().chain([0]).collect();
+    let mut buf = vec![0u16; 1024];
+    let mut len = buf.len() as u32;
+    // SAFETY: `local` is NUL-terminated; `buf` holds `len` writable units.
+    let rc = unsafe {
+        WNetGetConnectionW(
+            PCWSTR(local.as_ptr()),
+            Some(PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
+    };
+    if rc != NO_ERROR {
+        return None;
+    }
+    let end = buf.iter().position(|&c| c == 0)?;
+    let remote = String::from_utf16(&buf[..end]).ok()?;
+    remote.starts_with(r"\\").then_some(remote)
+}
+
+/// Not available off Windows.
+#[cfg(not(windows))]
+pub fn mapped_drive_target(_letter: char) -> Option<String> {
+    None
+}
+
 /// Not available off Windows.
 #[cfg(not(windows))]
 pub fn final_path(_path: &Path) -> Result<PathBuf> {
@@ -186,6 +223,14 @@ pub fn is_reparse_point(_path: &Path) -> Result<bool> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_drive_has_no_mapped_share() {
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        let letter = system.chars().next().unwrap_or('C');
+        assert_eq!(mapped_drive_target(letter), None);
+        assert_eq!(mapped_drive_target('1'), None);
+    }
 
     #[test]
     fn display_form_strips_prefixes() {
@@ -210,7 +255,7 @@ mod tests {
 
     #[test]
     fn final_path_of_missing_item_is_not_found() {
-        let p = std::env::temp_dir().join("clearvault_no_such_dir_b2");
+        let p = std::env::temp_dir().join("solecopy_no_such_dir_b2");
         assert_eq!(final_path(&p), Err(PlatformError::NotFound));
     }
 
@@ -220,6 +265,6 @@ mod tests {
         let fp = final_path(&dir).unwrap();
         assert!(!fp.to_string_lossy().starts_with(r"\\?\"));
         assert_eq!(is_reparse_point(&dir), Ok(false));
-        assert!(is_reparse_point(&dir.join("clearvault_no_such_b2")).is_err());
+        assert!(is_reparse_point(&dir.join("solecopy_no_such_b2")).is_err());
     }
 }

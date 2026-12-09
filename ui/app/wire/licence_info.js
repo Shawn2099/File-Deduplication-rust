@@ -51,7 +51,7 @@
     ["lic-row-type", "lic-row-date", "lic-row-device", "lic-row-id"].forEach((id) => show(id, false));
     show("lic-activate", true);
     setText("lic-note", invalid
-      ? "The saved licence is not valid on this computer. Activate again with the response supplied by the ClearVault team."
+      ? "The saved licence is not valid on this computer. Activate again with the response supplied by the SoleCopy team."
       : "Trial reports show \u201CTRIAL VERSION\u201D as the organisation, and results are limited to the first 50 duplicate groups. Activate a lifetime licence to remove these limits.");
   }
 
@@ -62,7 +62,7 @@
   }).catch(() => {
     setText("lic-badge-icon", "error");
     setText("lic-badge-text", "UNKNOWN");
-    setText("lic-org", "Licence details could not be read. Restart ClearVault CA and try again.");
+    setText("lic-org", "Licence details could not be read. Restart SoleCopy and try again.");
   });
 
 })();

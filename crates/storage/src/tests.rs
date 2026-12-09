@@ -359,24 +359,400 @@ fn every_sort_orders_with_stable_tiebreak() {
     assert_eq!(&ids(&s, &q)[3..5], &n(&["6", "7"])[..]);
 }
 
-#[test]
-fn search_is_case_insensitive_on_name_and_path() {
-    let s = loaded(&sample());
+/// Fixture for the search rule. File names never contain the folder needles.
+fn search_fixture() -> Store {
+    loaded(&result(vec![
+        group(
+            "1",
+            10,
+            &[
+                r"D:\FY 2526\Finance\budget.xlsx",
+                r"D:\FY 2526\Al Shab Group\budget.xlsx",
+            ],
+        ),
+        group(
+            "2",
+            20,
+            &[r"D:\Data\finance2\photo.jpg", r"E:\Data\finance\photo.jpg"],
+        ),
+        group(
+            "3",
+            30,
+            &[
+                r"C:\Clients\2023\notes.txt",
+                r"C:\Archive\Clients2\notes.txt",
+            ],
+        ),
+        group(
+            "4",
+            40,
+            &[r"\\NAS\Share\x\tax.pdf", r"\\?\UNC\NAS\Share\x\tax.pdf"],
+        ),
+        group("5", 50, &[r"C:\misc\a.txt", r"C:\misc\copy of a.txt"]),
+        group(
+            "6",
+            60,
+            &[r"C:\Users\zed\report.doc", r"\\?\C:\Backup\report.doc"],
+        ),
+    ]))
+}
+
+fn found(s: &Store, search: &str) -> Vec<String> {
     let mut q = query();
-    q.search = "BRAVO".into();
-    assert_eq!(names(&s, &q), vec!["Bravo.txt"]);
-    q.search = r"d:\y".into(); // path fragment only
-    assert_eq!(names(&s, &q), vec!["alpha.PDF"]);
-    q.search = "  alpha ".into(); // trimmed
-    assert_eq!(names(&s, &q), vec!["alpha.PDF"]);
-    q.search = ".pdf".into(); // extension
-    assert_eq!(names(&s, &q), vec!["alpha.PDF"]);
-    q.search = "nothing-matches".into();
+    q.search = search.into();
+    let mut n = names(s, &q);
+    n.sort();
+    n
+}
+
+#[test]
+fn search_matches_names_whole_folders_and_paths() {
+    let s = search_fixture();
+    // 1. Part of a file name in any case, and the extension.
+    assert_eq!(found(&s, "BUDG"), vec!["budget.xlsx"]);
+    assert_eq!(found(&s, ".xlsx"), vec!["budget.xlsx"]);
+    // 2. Any copy's file name, not only the group's display name.
+    assert_eq!(found(&s, "copy of"), vec!["a.txt"]);
+    // 3. A whole folder.
+    assert_eq!(found(&s, "finance"), vec!["budget.xlsx", "photo.jpg"]);
+    assert_eq!(found(&s, "FINANCE"), vec!["budget.xlsx", "photo.jpg"]);
+    // 4. Part of a folder name does not match.
+    assert!(found(&s, "fin").is_empty());
+    assert!(found(&s, "inance").is_empty());
+    // 5. Folder sequences.
+    assert_eq!(found(&s, r"Clients\2023"), vec!["notes.txt"]);
+    assert!(found(&s, r"2023\Clients").is_empty());
+    assert!(found(&s, r"ients\2023").is_empty());
+    assert!(found(&s, r"Clients\Archive").is_empty());
+    // 6. Folders plus the exact file name.
+    assert_eq!(found(&s, r"finance\budget.xlsx"), vec!["budget.xlsx"]);
+    assert!(found(&s, r"finance\budg").is_empty());
+    // 7. A UNC server or share is not a folder.
+    assert!(found(&s, "nas").is_empty());
+    assert!(found(&s, "share").is_empty());
+    // 8. Folder names with spaces.
+    assert_eq!(found(&s, "al shab group"), vec!["budget.xlsx"]);
+    assert_eq!(found(&s, "FY 2526"), vec!["budget.xlsx"]);
+    // 9. Pasted paths: quotes, trailing backslash, forward slashes; subfolders match too.
+    for p in [
+        r#""D:\FY 2526\Finance""#,
+        r"D:\FY 2526\Finance\",
+        "d:/fy 2526/finance",
+    ] {
+        assert_eq!(found(&s, p), vec!["budget.xlsx"], "{p}");
+    }
+    for p in [r"D:\FY 2526", r"D:\FY 2526\", r"D:\FY 2526\Al Shab Group"] {
+        assert_eq!(found(&s, p), vec!["budget.xlsx"], "{p}");
+    }
+    assert_eq!(found(&s, r"D:\"), vec!["budget.xlsx", "photo.jpg"]);
+    // 10. `finance` is not `finance2`.
+    assert!(found(&s, r"D:\Data\finance").is_empty());
+    assert_eq!(found(&s, r"D:\Data\finance2"), vec!["photo.jpg"]);
+    assert_eq!(found(&s, r"E:\Data\finance"), vec!["photo.jpg"]);
+    // 11. UNC paths, short and long form, either way round.
+    assert_eq!(found(&s, r"\\nas\share\x"), vec!["tax.pdf"]);
+    assert_eq!(found(&s, r"\\NAS\Share"), vec!["tax.pdf"]);
+    assert_eq!(found(&s, r"\\?\UNC\nas\share\x\"), vec!["tax.pdf"]);
+    assert_eq!(found(&s, r"c:\backup"), vec!["report.doc"]); // stored as \\?\C:\Backup
+    assert!(found(&s, r"\\nas\sha").is_empty());
+    // 12. A full file path finds its group.
+    assert_eq!(
+        found(&s, r#""C:\Users\zed\report.doc""#),
+        vec!["report.doc"]
+    );
+    assert_eq!(found(&s, r"C:\Backup\report.doc"), vec!["report.doc"]);
+    // 13. Empty kinds are no filter.
+    let mut q = query();
+    for e in [r"\", r"\\", "\"\"", "  ", r"\\\"] {
+        q.search = e.into();
+        assert_eq!(s.query_groups(&q).unwrap().total_matching, 6, "{e:?}");
+    }
+    // 14. Every copy comes back even when one matched.
+    q.search = "copy of".into();
     let page = s.query_groups(&q).unwrap();
-    assert_eq!((page.total_matching, page.groups.len()), (0, 0));
-    // A match through one copy still returns every copy of the group.
-    q.search = r"\z\".into();
-    assert_eq!(s.query_groups(&q).unwrap().groups[0].files.len(), 3);
+    assert_eq!(page.groups[0].files.len() as u64, page.groups[0].copies);
+    q.search = r"D:\FY 2526\Finance".into();
+    let page = s.query_groups(&q).unwrap();
+    assert_eq!(page.groups[0].files.len(), 2);
+    assert_eq!(page.groups[0].copies, 2);
+}
+
+#[test]
+fn drive_and_unc_roots_are_not_folders() {
+    let s = loaded(&result(vec![
+        group("1", 1, &[r"C:\p\one.txt", r"D:\p\one.txt"]),
+        group("2", 1, &[r"\\NAS\Share\k\two.txt", r"E:\k\two.txt"]),
+    ]));
+    assert!(found(&s, "c").is_empty());
+    assert!(found(&s, "d").is_empty());
+    assert_eq!(found(&s, "c:"), vec!["one.txt"]); // `c:` is a pasted drive
+    assert!(found(&s, "nas").is_empty());
+    assert!(found(&s, "share").is_empty());
+    assert_eq!(found(&s, "p"), vec!["one.txt"]);
+}
+
+#[test]
+fn search_count_and_pages_agree() {
+    let s = search_fixture();
+    for needle in [
+        "finance",
+        "budg",
+        r"Clients\2023",
+        r"D:\FY 2526",
+        r"\\nas\share",
+        "zzzz",
+        "",
+        r"\",
+    ] {
+        let mut q = query();
+        q.search = needle.into();
+        q.limit = 100;
+        let total = s.query_groups(&q).unwrap().total_matching;
+        q.limit = 2;
+        let mut seen = 0u64;
+        loop {
+            q.offset = seen;
+            let page = s.query_groups(&q).unwrap();
+            assert_eq!(page.total_matching, total, "{needle:?}");
+            if page.groups.is_empty() {
+                break;
+            }
+            seen += page.groups.len() as u64;
+        }
+        assert_eq!(seen, total, "{needle:?}");
+    }
+}
+
+fn flags(s: &Store, search: &str) -> Vec<(String, bool, Option<String>)> {
+    let mut q = query();
+    q.search = search.into();
+    s.query_groups(&q)
+        .unwrap()
+        .groups
+        .into_iter()
+        .flat_map(|g| g.files)
+        .map(|f| {
+            (
+                f.path.to_string_lossy().into_owned(),
+                f.name_match,
+                f.folder_match,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn search_explains_why_each_copy_matched() {
+    let s = search_fixture();
+    // Folder name: original case on the copy in that folder only.
+    let f = flags(&s, "FINANCE");
+    let hit = f.iter().find(|x| x.0 == r"D:\FY 2526\Finance\budget.xlsx");
+    assert_eq!(hit.unwrap().2.as_deref(), Some("Finance"));
+    assert!(!hit.unwrap().1);
+    let other = f
+        .iter()
+        .find(|x| x.0 == r"D:\FY 2526\Al Shab Group\budget.xlsx");
+    assert_eq!((other.unwrap().1, other.unwrap().2.clone()), (false, None));
+    // File name.
+    let f = flags(&s, "budg");
+    assert!(f.iter().all(|x| x.1 && x.2.is_none()));
+    // Folder sequence, and folders plus the exact name.
+    let f = flags(&s, r"clients\2023");
+    let hit = f.iter().find(|x| x.0 == r"C:\Clients\2023\notes.txt");
+    assert_eq!(hit.unwrap().2.as_deref(), Some(r"Clients\2023"));
+    let f = flags(&s, r"finance\budget.xlsx");
+    let hit = f.iter().find(|x| x.0 == r"D:\FY 2526\Finance\budget.xlsx");
+    assert_eq!(
+        (hit.unwrap().1, hit.unwrap().2.as_deref()),
+        (true, Some("Finance"))
+    );
+    // A full file path: name match. A pasted folder: its own name, in the copy's case.
+    let f = flags(&s, r#""C:\Users\zed\report.doc""#);
+    assert!(
+        f.iter()
+            .find(|x| x.0 == r"C:\Users\zed\report.doc")
+            .unwrap()
+            .1
+    );
+    let f = flags(&s, r"d:\fy 2526");
+    assert!(f.iter().any(|x| x.2.as_deref() == Some("FY 2526")));
+    let f = flags(&s, r"\NAS\Share\x");
+    assert!(f.iter().all(|x| !x.1 && x.2.as_deref() == Some("x")));
+    let f = flags(&s, r"c:\backup"); // stored as \?\C:\Backup
+    assert!(f.iter().any(|x| x.2.as_deref() == Some("Backup")));
+    // A drive root gives no label; no search gives no flags.
+    assert!(flags(&s, r"D:\").iter().all(|x| !x.1 && x.2.is_none()));
+    assert!(flags(&s, "").iter().all(|x| !x.1 && x.2.is_none()));
+}
+
+#[test]
+fn explain_agrees_with_the_search_rule() {
+    let s = search_fixture();
+    let all = s.query_groups(&query()).unwrap().groups;
+    for needle in [
+        "finance",
+        "FINANCE",
+        "budg",
+        ".xlsx",
+        "copy of",
+        "al shab group",
+        "FY 2526",
+        r"Clients\2023",
+        r"2023\Clients",
+        r"finance\budget.xlsx",
+        r"finance\budg",
+        r#""D:\FY 2526\Finance""#,
+        r"D:\FY 2526",
+        r"D:\",
+        r"D:\Data\finance",
+        r"D:\Data\finance2",
+        r"E:\Data\finance",
+        r"\nas\share\x",
+        r"\NAS\Share",
+        r"\?\UNC\nas\share\x\",
+        r"c:\backup",
+        r"C:\Backup\report.doc",
+        r"\nas\sha",
+        "nas",
+        "fin",
+        "zzzz",
+    ] {
+        let mut q = query();
+        q.search = needle.into();
+        let returned: Vec<String> = s
+            .query_groups(&q)
+            .unwrap()
+            .groups
+            .into_iter()
+            .map(|g| g.id)
+            .collect();
+        let kind = crate::search::parse(needle);
+        // Iff: a group is returned exactly when one of its copies is explained. A pasted
+        // drive or share root matches the whole tree without a label, so it has no flag.
+        let root_only = matches!(needle, r"D:\" | r"\NAS\Share");
+        for g in &all {
+            let explained = g.files.iter().any(|f| {
+                let (n, d) = crate::search::explain(&kind, &f.file_name, &f.path.to_string_lossy());
+                n || d.is_some()
+            });
+            let was_returned = returned.contains(&g.id);
+            if !root_only {
+                assert_eq!(explained, was_returned, "{needle:?} group {}", g.id);
+            }
+        }
+    }
+}
+
+/// A V6 database: no `name_lower` / `folder_lower` columns yet.
+fn write_v6_database(path: &Path, r: &ScanResult) {
+    let mut conn = Connection::open(path).unwrap();
+    schema::migrate(&mut conn, &schema::MIGRATIONS[..6]).unwrap();
+    for (gi, g) in r.groups.iter().enumerate() {
+        conn.execute(
+            "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, \
+             extra_bytes) VALUES (?1, ?2, 'txt', 1, 2, 1)",
+            params![g.file_name, fold(&g.file_name)],
+        )
+        .unwrap();
+        for f in &g.files {
+            let p = f.path.to_string_lossy().into_owned();
+            conn.execute(
+                "INSERT INTO file (group_id, file_name, path, path_lower, drive) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![gi as i64 + 1, f.file_name, p, fold(&p), drive_of(&p)],
+            )
+            .unwrap();
+        }
+    }
+    conn.execute(
+        "INSERT INTO scan (id, scan_id, completed_at_utc, roots_json, total_files_scanned, \
+         skipped_json, changed_during_scan, trial_limited, total_groups, extra_copies, \
+         extra_bytes) VALUES (1, 's', 't', '[]', 8, '{\"count\":0,\"examples\":[]}', 0, 0, \
+         4, 4, 4)",
+        [],
+    )
+    .unwrap();
+}
+
+fn search_columns(c: &Connection) -> Vec<(i64, String, String)> {
+    c.prepare("SELECT id, name_lower, folder_lower FROM file ORDER BY id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn v7_backfills_a_v6_database_like_a_fresh_write() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("v6.sqlite3");
+    let r = result(vec![
+        group("1", 1, &[r"C:\ÉCOLE\a.txt", r"D:\Data\Finance\a.txt"]),
+        group(
+            "2",
+            1,
+            &[r"\\NAS\Share\x\b.txt", r"\\?\UNC\NAS\Share\x\b.txt"],
+        ),
+        group("3", 1, &[r"C:\x\c.txt", r"\\?\C:\x\c.txt"]),
+        group("4", 1, &[r"C:\top.txt", r"C:\ഫോട്ടോ\top.txt"]),
+    ]);
+    let mut fresh = Store::open_in_memory().unwrap();
+    fresh.replace_snapshot(&r).unwrap();
+    let expected = search_columns(&fresh.conn);
+    assert_eq!(expected.len(), 8);
+    assert!(expected
+        .iter()
+        .all(|(_, n, f)| !n.is_empty() && !f.is_empty()));
+
+    write_v6_database(&path, &r);
+    let s = Store::open(&path).unwrap();
+    assert_eq!(search_columns(&s.conn), expected);
+    // Long form and short form give the same folder key.
+    assert_eq!(expected[2].2, expected[3].2);
+    assert_eq!(expected[4].2, expected[5].2);
+    assert_eq!(found(&s, "école"), vec!["a.txt"]);
+    assert_eq!(found(&s, r"\\nas\share\x"), vec!["b.txt"]);
+    assert_eq!(found(&s, r"c:\x"), vec!["c.txt"]);
+    drop(s);
+    // A second open does nothing.
+    let s = Store::open(&path).unwrap();
+    assert_eq!(search_columns(&s.conn), expected);
+    let v: i64 = s
+        .conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(v, 7);
+}
+
+#[test]
+fn a_failed_backfill_rolls_back_and_is_not_corruption() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    schema::migrate(&mut conn, schema::MIGRATIONS).unwrap();
+    conn.execute_batch(
+        "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, extra_bytes) \
+         VALUES ('a.txt', 'a.txt', 'txt', 1, 2, 1);
+         INSERT INTO file (group_id, file_name, path, path_lower, drive) VALUES
+           (1, 'a.txt', 'C:\\x\\a.txt', 'c:\\x\\a.txt', 'C:'),
+           (1, 'a.txt', 'D:\\y\\a.txt', 'd:\\y\\a.txt', 'D:');
+         CREATE TRIGGER stop_second BEFORE UPDATE ON file WHEN NEW.id = 2
+           BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+    )
+    .unwrap();
+    let err = backfill_search_columns(&mut conn).unwrap_err();
+    assert!(matches!(err, StorageError::Backfill(_)));
+    assert!(!err.is_corruption());
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM file WHERE folder_lower <> ''",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 0, "nothing half-written");
+    conn.execute_batch("DROP TRIGGER stop_second").unwrap();
+    backfill_search_columns(&mut conn).unwrap();
+    assert_eq!(search_columns(&conn)[0].2, r"\x\");
 }
 
 #[test]
@@ -401,7 +777,7 @@ fn search_treats_wildcards_and_quotes_literally() {
     assert_eq!(
         s.query_groups(&q).unwrap().total_matching,
         3,
-        "backslash is a literal (in every path)"
+        "a lone backslash is Empty: no filter"
     );
     q.search = "'; DROP TABLE grp; --".into();
     assert!(names(&s, &q).is_empty());
@@ -429,6 +805,15 @@ fn search_handles_unicode_names() {
     assert_eq!(names(&s, &q), vec!["ÉCOLE.txt"]);
     q.search = "straße".into();
     assert_eq!(names(&s, &q), vec!["Straße.txt"]);
+    let s2 = loaded(&result(vec![group(
+        "1",
+        1,
+        &[r"C:\ÉCOLE\x.txt", r"D:\ÉCOLE\x.txt"],
+    )]));
+    q.search = "école".into(); // a whole folder, folded across non-ASCII case
+    assert_eq!(names(&s2, &q), vec!["x.txt"]);
+    q.search = r"d:\école".into();
+    assert_eq!(names(&s2, &q), vec!["x.txt"]);
     // Extension filter and file ids on Unicode paths.
     q.search.clear();
     q.extensions = vec!["jpg".into()];
@@ -1015,6 +1400,80 @@ fn two_hundred_thousand_files_queries_are_fast() {
     if !cfg!(debug_assertions) {
         assert!(e.as_millis() < 1000, "search-only took {e:?}");
     }
+    // The new search kinds, each against the whole table.
+    for (label, needle) in [
+        ("whole folder", "project42"),
+        ("folder sequence", r"documents\project42"),
+        ("pasted path", r#""D:\Users\someone\Documents\project42""#),
+        (
+            "pasted file path",
+            r"D:\Users\someone\Documents\project1\copy0\file_000001.pdf",
+        ),
+        ("no match", "zzzz"),
+        ("no match (folder sequence)", r"zzzz\yyyy"),
+    ] {
+        let mut q = query();
+        q.search = needle.into();
+        let t = Instant::now();
+        let page = s.query_groups(&q).unwrap();
+        let e = t.elapsed();
+        println!(
+            "200k search {label}: {e:?} ({} matching)",
+            page.total_matching
+        );
+        if !cfg!(debug_assertions) {
+            assert!(e.as_millis() < 1000, "search {label} took {e:?}");
+        }
+    }
+    // First open of a V6 database: the V7 migration plus the backfill.
+    let v6_path = dir.path().join("v6-huge.sqlite3");
+    {
+        let mut conn = Connection::open(&v6_path).unwrap();
+        schema::migrate(&mut conn, &schema::MIGRATIONS[..6]).unwrap();
+        let tx = conn.transaction().unwrap();
+        {
+            let mut ig = tx
+                .prepare(
+                    "INSERT INTO grp (file_name, name_lower, ext_lower, size_bytes, copies, \
+                     extra_bytes) VALUES (?1, ?2, 'txt', 1, 2, 1)",
+                )
+                .unwrap();
+            let mut inf = tx
+                .prepare(
+                    "INSERT INTO file (group_id, file_name, path, path_lower, drive) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                )
+                .unwrap();
+            for g in &r.groups {
+                ig.execute(params![g.file_name, fold(&g.file_name)])
+                    .unwrap();
+                let gid = tx.last_insert_rowid();
+                for f in &g.files {
+                    let p = f.path.to_string_lossy().into_owned();
+                    inf.execute(params![gid, f.file_name, p, fold(&p), drive_of(&p)])
+                        .unwrap();
+                }
+            }
+        }
+        tx.commit().unwrap();
+    }
+    let t = Instant::now();
+    let s6 = Store::open(&v6_path).unwrap();
+    let e = t.elapsed();
+    println!("200k first open of a V6 database (migration + backfill): {e:?}");
+    if !cfg!(debug_assertions) {
+        assert!(e.as_secs() < 10, "V6 first open took {e:?}");
+    }
+    drop(s6);
+    let t = Instant::now();
+    let s6 = Store::open(&v6_path).unwrap();
+    println!("200k second open of the same database: {:?}", t.elapsed());
+    let mut q = query();
+    q.search = "project42".into();
+    assert_eq!(
+        s6.query_groups(&q).unwrap().total_matching,
+        s.query_groups(&q).unwrap().total_matching
+    );
     // Removing 100 files (moving rows to file_removed / grp_removed) stays quick.
     let mut q = query();
     q.limit = 100;
@@ -1492,6 +1951,31 @@ fn append_deletion_stores_skips_and_counts_only_gone_rows() {
         .query_row("SELECT group_name FROM deletion WHERE id = ?1", [a], |r| {
             r.get(0)
         })
+        .unwrap();
+    assert_eq!(name, "alpha.PDF");
+}
+
+#[test]
+fn append_deletions_writes_a_batch_in_order_and_empty_is_fine() {
+    let mut s = loaded(&sample());
+    assert!(s.append_deletions(&[]).unwrap().is_empty());
+    let recs = [
+        gone(r"C:\x\alpha.PDF", "not_attempted", 100),
+        gone(r"D:\y\alpha.pdf", "not_attempted", 100),
+        gone(r"D:\z\alpha.pdf", "not_attempted", 100),
+    ];
+    let ids = s.append_deletions(&recs).unwrap();
+    assert_eq!(ids.len(), 3);
+    assert!(ids[0] < ids[1] && ids[1] < ids[2]);
+    let counts = s.deletion_counts().unwrap();
+    assert_eq!((counts.rows, counts.not_attempted), (3, 3));
+    let name: String = s
+        .conn
+        .query_row(
+            "SELECT group_name FROM deletion WHERE id = ?1",
+            [ids[0]],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(name, "alpha.PDF");
 }

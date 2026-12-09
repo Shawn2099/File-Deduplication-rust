@@ -1,5 +1,5 @@
 //! Registry access: the `Fonts` key, cloud `SyncRootManager` roots, `MachineGuid`, and the
-//! ClearVault flags under `HKLM\SOFTWARE\Innovizta\ClearVaultCA` (WP2.A, WP2.F, Phase 7).
+//! SoleCopy flags under `HKLM\SOFTWARE\Innovizta\SoleCopy` (WP2.A, WP2.F, Phase 7).
 
 use crate::{PlatformError, Result};
 use std::ffi::OsString;
@@ -267,9 +267,9 @@ pub fn hklm_subkeys(subkey: &str) -> Result<Vec<String>> {
     }
 }
 
-/// The ClearVault machine key below `HKLM` (holds the `ProtectionOff` flag).
-pub const CLEARVAULT_KEY: &str = r"SOFTWARE\Innovizta\ClearVaultCA";
-/// The `REG_DWORD` value under [`CLEARVAULT_KEY`]: non-zero turns built-in protection off
+/// The SoleCopy machine key below `HKLM` (holds the `ProtectionOff` flag).
+pub const SOLECOPY_KEY: &str = r"SOFTWARE\Innovizta\SoleCopy";
+/// The `REG_DWORD` value under [`SOLECOPY_KEY`]: non-zero turns built-in protection off
 /// (together with the user preference, plan 4.7).
 pub const PROTECTION_OFF_VALUE: &str = "ProtectionOff";
 
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn missing_keys_are_ok_and_empty() {
-        let missing = r"SOFTWARE\ClearVaultCA-test-does-not-exist";
+        let missing = r"SOFTWARE\SoleCopy-test-does-not-exist";
         assert_eq!(sync_roots_under(HKEY_CURRENT_USER, missing), Ok(Vec::new()));
         assert_eq!(
             onedrive_folders_under(HKEY_CURRENT_USER, missing),
@@ -442,7 +442,7 @@ mod tests {
 
     #[test]
     fn dword_write_and_delete_round_trip_under_hkcu() {
-        let base = format!(r"Software\ClearVaultCA-test-w-{}", std::process::id());
+        let base = format!(r"Software\SoleCopy-test-w-{}", std::process::id());
         assert_eq!(write_dword(HKEY_CURRENT_USER, &base, "Flag", 1), Ok(()));
         let read = open(HKEY_CURRENT_USER, &base)
             .unwrap()
@@ -468,7 +468,7 @@ mod tests {
 
     #[test]
     fn sync_root_values_are_read() {
-        let base = format!(r"Software\ClearVaultCA-test-{}", std::process::id());
+        let base = format!(r"Software\SoleCopy-test-{}", std::process::id());
         let key = format!(r"HKCU\{base}\ProviderA\UserSyncRoots");
         let added = std::process::Command::new("reg")
             .args([

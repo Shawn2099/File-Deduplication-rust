@@ -13,7 +13,7 @@ pub fn machine_id() -> Result<String, LicenceError> {
 
 pub(crate) fn hash_machine(guid: &str) -> String {
     let mut hasher = Sha256::new();
-    hasher.update(b"CLEARVAULT_MACHINE_V2|");
+    hasher.update(b"SOLECOPY_MACHINE_V1|");
     hasher.update(guid.trim().as_bytes());
     let hex_id = hex::encode(&hasher.finalize()[..16]).to_uppercase();
     format!(

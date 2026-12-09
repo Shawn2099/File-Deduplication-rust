@@ -20,15 +20,13 @@
 //! ```
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stdout)]
 
-use clearvault_ca_lib::commands::delete::{
-    check_confirmation, check_groups, gate, DeleteMode, RealFs,
-};
 use core_engine::delete::{
     preview, run, FileOutcome, FileRef, FileResult, GroupCopies, Mode, Preview, RunEnd,
 };
 use core_engine::protections::{resolve_protections_with, ProtectionSet, Skips};
 use domain::AppSettings;
 use platform::delete::{identity, BinCheck, RecycleSession};
+use solecopy_lib::commands::delete::{check_confirmation, check_groups, gate, DeleteMode, RealFs};
 use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
@@ -113,7 +111,7 @@ fn protections(groups: &[GroupCopies]) -> ProtectionSet {
     resolve_protections_with(
         &vols,
         &AppSettings::default(),
-        &std::env::temp_dir().join("clearvault_e2e_own_data"),
+        &std::env::temp_dir().join("solecopy_e2e_own_data"),
         Skips::ALL,
     )
     .expect("protections")
@@ -228,7 +226,7 @@ fn group(gid: u64, files: Vec<FileRef>) -> GroupCopies {
 
 fn mk(dir: &Path, name: &str, size: usize) -> PathBuf {
     let p = dir.join(name);
-    let mut data = format!("clearvault e2e {name} {}\n", nonce()).into_bytes();
+    let mut data = format!("solecopy e2e {name} {}\n", nonce()).into_bytes();
     data.resize(size.max(data.len()), b'x');
     fs::write(&p, data).unwrap();
     p
@@ -568,7 +566,7 @@ fn general(root: &Path, r: &mut Rows) {
         fs::create_dir_all(verbatim(&long)).unwrap();
         let keep = mk(&dir, "r7_keep.txt", 100);
         let t = long.join("r7_t.txt");
-        fs::write(verbatim(&t), b"clearvault e2e long path").unwrap();
+        fs::write(verbatim(&t), b"solecopy e2e long path").unwrap();
         let units = t.to_string_lossy().encode_utf16().count();
         let g = [group(1, vec![snap(1, &keep), snap(2, &t)])];
         let a = pipeline(&g, &[2], DeleteMode::Recycle, false, &[], &|| {}).unwrap();

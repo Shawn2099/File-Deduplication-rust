@@ -5,7 +5,7 @@ use domain::ActivationResponse;
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use keygen_cli::{
     append_register, generate_keys, issue_response, manual_request, new_licence_key, parse_request,
-    read_hex_32, register_path, response_json, verify_response_text,
+    read_hex_32, register_path, response_code, response_json, verify_response_text,
 };
 use std::env;
 use std::fs;
@@ -42,14 +42,14 @@ fn run(args: Vec<String>) -> Result<(), String> {
 fn print_usage() {
     println!(
         "\
-ClearVault CA Internal Offline Keygen CLI
+SoleCopy Internal Offline Keygen CLI
 
 USAGE:
   keygen-cli generate-keys [--out-dir <dir>]
   keygen-cli new-key
-  keygen-cli sign-request --private-key <hex|path> --request <file.cvreq> [--org <name>] [--out <file.cvresp>] [--register <file.csv>]
-  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.cvresp>] [--register <file.csv>]
-  keygen-cli verify       --public-key <hex|path> --response <file.cvresp>
+  keygen-cli sign-request --private-key <hex|path> (--request <file.screq> | --request-code <SCR1-code>) [--org <name>] [--out <file.scresp>] [--register <file.csv>]
+  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.scresp>] [--register <file.csv>]
+  keygen-cli verify       --public-key <hex|path> --response <file.scresp>
 
   --org on sign-request overrides the organisation written in the request.
   --register: CSV log of issued licences (default: licence_register.csv next to the private key).
@@ -120,10 +120,15 @@ fn cmd_new_key() -> Result<(), String> {
 fn cmd_sign_request(args: &[String]) -> Result<(), String> {
     let priv_spec =
         flag_value(args, "--private-key").ok_or_else(|| "Missing --private-key".to_string())?;
-    let req_path = flag_value(args, "--request").ok_or_else(|| "Missing --request".to_string())?;
-
-    let req_json = fs::read_to_string(&req_path)
-        .map_err(|e| format!("Failed reading request '{req_path}': {e}"))?;
+    let req_json = match (
+        flag_value(args, "--request"),
+        flag_value(args, "--request-code"),
+    ) {
+        (Some(path), _) => fs::read_to_string(&path)
+            .map_err(|e| format!("Failed reading request '{path}': {e}"))?,
+        (None, Some(code)) => code,
+        (None, None) => return Err("Missing --request <file> or --request-code <code>".to_string()),
+    };
     let req = parse_request(&req_json)?;
 
     let signing_key = load_signing_key(&priv_spec)?;
@@ -169,5 +174,7 @@ fn emit_response(resp: &ActivationResponse, out: Option<&str>) -> Result<(), Str
     } else {
         println!("{json}");
     }
+    println!("Activation code (send this to the customer):");
+    println!("{}", response_code(resp)?);
     Ok(())
 }

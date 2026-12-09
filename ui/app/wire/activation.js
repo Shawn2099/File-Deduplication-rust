@@ -67,6 +67,8 @@
       $("saved-date").textContent = when ? " on " + when : "";
       $("saved-path").textContent = data.path || "";
       show("saved-path-row", !!data.path);
+      show("saved-file-note", !!data.path);
+      loadRequestCode(data);
     }
     setBadge(1, !isPending, isPending);
     setBadge(2, false, isPending);
@@ -79,8 +81,56 @@
     $("key-error").textContent = "Please enter your licence key.";
   }
 
+  // The request as text, for the Request code box.
+  async function loadRequestCode(p) {
+    const box = $("request-code");
+    box.value = "";
+    try { box.value = await cv.invoke("create_activation_request_code", { licenceKey: p.key, organisation: p.org }); }
+    catch (_) { box.value = ""; }
+  }
+
+  let codeTimer = null;
+  window.copyRequestCode = function (btn) {
+    const box = $("request-code");
+    try { navigator.clipboard.writeText(box.value).catch(() => {}); } catch (_) {}
+    box.select();
+    const label = btn && btn.querySelector("span:last-child");
+    if (!label) return;
+    label.textContent = "Copied";
+    clearTimeout(codeTimer);
+    codeTimer = setTimeout(() => { label.textContent = "Copy"; }, 2000);
+  };
+
+  // Check the two fields; on success show the request code (nothing is saved to disk).
+  window.showRequestCode = async function () {
+    clearErrors();
+    const org = $("org-name").value.trim();
+    const key = $("licence-key").value.trim();
+    if (!org) { show("org-error", true); $("org-name").focus(); }
+    if (!key) { show("key-error", true); if (org) $("licence-key").focus(); }
+    if (!org || !key) return;
+    try {
+      await cv.invoke("create_activation_request_code", { licenceKey: key, organisation: org });
+    } catch (e) {
+      if (e.code === "invalid_licence_key") {
+        $("key-error").textContent = "This licence key is not valid. Check it and try again.";
+        show("key-error", true);
+      } else if (e.code === "invalid_input") {
+        $("org-error").textContent = e.message || "Please check the organisation name.";
+        show("org-error", true);
+      } else {
+        $("step2-error-text").textContent = e.message || "Something went wrong. Please try again.";
+        show("step2-error", true);
+      }
+      return;
+    }
+    const p = { org, key, path: null, savedAt: new Date().toISOString() };
+    writePending(p);
+    render("pending", p);
+  };
+
   function setSaving(busy) {
-    ["save-request", "save-again"].forEach((id) => {
+    ["save-request", "save-again", "show-code"].forEach((id) => {
       const b = $(id);
       b.disabled = busy;
       b.classList.toggle("opacity-60", busy);
@@ -118,7 +168,7 @@
       if (e.code === "invalid_licence_key" || e.code === "invalid_input") {
         if (wasPending) window.startOver();
         if (e.code === "invalid_licence_key") {
-          $("key-error").textContent = "This licence key is not valid. Check it against your purchase email and try again.";
+          $("key-error").textContent = "This licence key is not valid. Check it and try again.";
           show("key-error", true);
         } else {
           $("org-error").textContent = e.message || "Please check the organisation name.";
@@ -145,12 +195,20 @@
     copyTimer = setTimeout(() => { label.textContent = "Copy"; }, 2000);
   };
 
-  function showImportError(e) {
+  function showImportError(e, fromText) {
     let title = "", text = "";
-    if (e === "empty") text = "Paste the reply text, or choose the response file.";
+    if (e === "empty") text = "Paste the activation code, or choose the response file.";
     else if (e.code === "invalid_activation_response") {
-      title = "This reply could not be read";
-      text = "Choose the file the ClearVault team sent, or paste the whole reply text, then try again.";
+      if (fromText && /^\s*scr1/i.test(fromText)) {
+        title = "This is your request code";
+        text = "Send it to " + EMAIL + ". Paste the activation code they send back here (it starts with SCA1-).";
+      } else if (fromText) {
+        title = "This activation code is not valid";
+        text = "Check that you copied all of it.";
+      } else {
+        title = "This reply could not be read";
+        text = "Choose the file the SoleCopy team sent, or paste the activation code, then try again.";
+      }
     } else if (e.code === "wrong_computer") {
       title = "This reply is for a different computer";
       text = "Activate on the computer that saved the request file, or email " + EMAIL + " for help.";
@@ -171,7 +229,7 @@
           <div class="w-10 h-10 rounded-full bg-light-secondary-container text-light-secondary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[24px]">check_circle</span></div>
           <div class="flex flex-col gap-1">
             <h2 class="font-headline text-title-md text-light-on-surface">Licence Activated Successfully</h2>
-            <p class="font-body text-body-md text-light-on-surface-variant">ClearVault CA is now activated for your organisation.</p>
+            <p class="font-body text-body-md text-light-on-surface-variant">SoleCopy is now activated for your organisation.</p>
           </div>
         </div>
         <div class="rounded border border-light-outline-variant bg-light-surface-container-low divide-y divide-light-outline-variant">
@@ -179,7 +237,7 @@
           <div class="px-3.5 py-2.5 flex items-center justify-between gap-2"><span class="font-body text-body-sm text-light-on-surface-variant">Licence Type</span><span class="font-label text-label-sm text-light-on-surface">Lifetime</span></div>
         </div>
       </div>`,
-      `<a href="licence_management.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue to ClearVault CA</a>`
+      `<a href="licence_management.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Continue to SoleCopy</a>`
     );
   }
 
@@ -200,7 +258,7 @@
       render("activated", info);
       success(info);
     } catch (e) {
-      showImportError(e);
+      showImportError(e, text || "");
     } finally {
       setImporting(false);
     }
@@ -217,6 +275,12 @@
     if (!text) { showImportError("empty"); return; }
     importResponse(text);
   };
+
+  // Esc closes the activation pop-up, same as its close (X) button.
+  document.addEventListener("keydown", (e) => {
+    const m = $("activation-modal-backdrop");
+    if (e.key === "Escape" && m && !m.classList.contains("hidden")) window.closeModal();
+  });
 
   // ---- on load: render from storage first, then switch to "activated" if licensed ----
   clearErrors();

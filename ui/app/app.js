@@ -44,6 +44,14 @@
         throw err;
       });
     },
+    // Display and copy only, never sent back to the backend: drops the verbatim prefix that
+    // Windows paths over 260 characters carry (UNC form becomes \\server\share, drive form C:\).
+    displayPath(p) {
+      const s = String(p);
+      if (/^\\\\\?\\UNC\\/i.test(s)) return "\\" + s.slice(7);
+      if (/^\\\\\?\\[A-Za-z]:\\/.test(s)) return s.slice(4);
+      return s;
+    },
     formatBytes(n) {
       if (!n) return "0 B";
       const u = ["B", "KB", "MB", "GB", "TB"];
@@ -103,13 +111,13 @@
         (toFocus || row.lastElementChild).focus();
       });
     },
-    // Asks for a folder and returns what check_report_folder says about `<picked>\ClearVault Reports`
+    // Asks for a folder and returns what check_report_folder says about `<picked>\SoleCopy Reports`
     // ({ path, writable, problem_text, in_cloud }), or null when nothing was picked.
     async pickReportFolder() {
       const picked = ((await this.invoke("pick_folders", { title: "Choose where to save reports" })) || [])[0];
       if (!picked) return null;
       const base = picked.replace(/[\\/]+$/, "");
-      const path = /(^|[\\/])ClearVault Reports$/i.test(base) ? base : `${base}\\ClearVault Reports`;
+      const path = /(^|[\\/])SoleCopy Reports$/i.test(base) ? base : `${base}\\SoleCopy Reports`;
       return this.invoke("check_report_folder", { path });
     },
     // Saves the reports-folder choice with the other stored settings.
@@ -118,6 +126,28 @@
       s.report_folder = path;
       s.report_folder_cloud_ok = !!cloudOk;
       await this.invoke("save_settings", { settings: s });
+    },
+    // After reports were saved in a folder the user picked because the usual one was unreachable:
+    // ask whether to keep using it. Saves it as the reports folder only on "Use for all reports".
+    async offerReportFolder(folder) {
+      const c = await this.dialog({
+        title: "Use this folder for reports?",
+        message: "Use this folder for reports from now on?",
+        icon: "info",
+        buttons: [
+          { value: "once", label: "Just this time" },
+          { value: "all", label: "Use for all reports", primary: true },
+        ],
+        focus: "all",
+      });
+      if (c !== "all") return false;
+      try {
+        await this.saveReportFolder(folder, false);
+        return true;
+      } catch (e) {
+        this.toast((e && e.message) || "Could not save the reports folder.");
+        return false;
+      }
     },
     toast(msg) {
       const t = document.getElementById("results-toast");

@@ -50,8 +50,8 @@ ui/tsconfig.tsbuildinfo
 
 # Licensing secrets and customer files: never commit (repo is public)
 private_key.hex
-*.cvreq
-*.cvresp
+*.screq
+*.scresp
 licence_register.csv
 **/private_key*
 *.pem

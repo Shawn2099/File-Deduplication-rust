@@ -1,8 +1,8 @@
 //! Where the trial count and the licence live.
 //!
-//! * `<dir>\trial.cvs`: the trial count, last-seen time and an HMAC over them.
-//! * a mirror of the same text in the registry (`HKCU\Software\ClearVaultCA`).
-//! * `<dir>\licence.cvl`: the signed activation response, exactly as issued. It is verified
+//! * `<dir>\trial.scs`: the trial count, last-seen time and an HMAC over them.
+//! * a mirror of the same text in the registry (`HKCU\Software\SoleCopy`).
+//! * `<dir>\licence.scl`: the signed activation response, exactly as issued. It is verified
 //!   with the public key on every load, so it needs no HMAC, mirror or clock.
 //!
 //! The trial data is a deterrent only: the HMAC secret is inside the program. Rules (fail
@@ -15,14 +15,14 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const TRIAL_FILE: &str = "trial.cvs";
-pub const LICENCE_FILE: &str = "licence.cvl";
+pub const TRIAL_FILE: &str = "trial.scs";
+pub const LICENCE_FILE: &str = "licence.scl";
 /// A clock this far behind the last time seen counts as tampering.
 pub const ROLLBACK_TOLERANCE_SECS: i64 = 24 * 60 * 60;
 /// `last_seen` is only rewritten when it moved forward by at least this much.
 const LAST_SEEN_STEP_SECS: i64 = 60 * 60;
 
-const SECRET: &[u8] = b"clearvault-ca/trial-state/v1/6f1d0c77a3b94e52";
+const SECRET: &[u8] = b"solecopy/trial-state/v1/6f1d0c77a3b94e52";
 
 /// A second copy of the trial text outside the data folder.
 pub trait Mirror: Send + Sync {
@@ -30,7 +30,7 @@ pub trait Mirror: Send + Sync {
     fn write(&self, text: &str) -> bool;
 }
 
-/// The real mirror: a value under `HKCU\Software\ClearVaultCA`.
+/// The real mirror: a value under `HKCU\Software\SoleCopy`.
 pub struct RegistryMirror;
 
 #[cfg(windows)]
@@ -39,7 +39,7 @@ impl Mirror for RegistryMirror {
         use winreg::enums::HKEY_CURRENT_USER;
         use winreg::RegKey;
         RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey(r"Software\ClearVaultCA")
+            .open_subkey(r"Software\SoleCopy")
             .ok()?
             .get_value::<String, _>("TrialState")
             .ok()
@@ -49,7 +49,7 @@ impl Mirror for RegistryMirror {
         use winreg::enums::HKEY_CURRENT_USER;
         use winreg::RegKey;
         RegKey::predef(HKEY_CURRENT_USER)
-            .create_subkey(r"Software\ClearVaultCA")
+            .create_subkey(r"Software\SoleCopy")
             .and_then(|(key, _)| key.set_value("TrialState", &text))
             .is_ok()
     }

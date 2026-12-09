@@ -1,6 +1,6 @@
 //! Trial and offline licence activation (Phase 7).
 //!
-//! Flow: `create_activation_request` / `export_activation_request` (a `.cvreq` file for the
+//! Flow: `create_activation_request` / `export_activation_request` (a `.screq` file for the
 //! vendor) then `import_activation_response` with the signed answer (file or pasted text).
 
 use crate::error::{
@@ -14,7 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 /// Largest response file the app will read.
 const MAX_RESPONSE_BYTES: u64 = 64 * 1024;
 
-/// Longest licence key text accepted (a real key is 24 characters; room for pasted spaces).
+/// Longest licence key text accepted (a real key is 22 characters; room for pasted spaces).
 const MAX_KEY_INPUT_CHARS: usize = 64;
 /// Longest organisation name text accepted (the licensing crate allows 120 once trimmed).
 const MAX_ORG_INPUT_CHARS: usize = 200;
@@ -70,6 +70,24 @@ pub fn create_activation_request(
     result
 }
 
+/// The activation request as a text code (`SCR1-...`): the same bytes as the request file,
+/// to paste into an email instead of sending the file.
+#[tauri::command(async)]
+pub fn create_activation_request_code(
+    services: State<'_, AppServices>,
+    licence_key: String,
+    organisation: String,
+) -> IpcResult<String> {
+    check_licence_input(&licence_key, &organisation)?;
+    let result = services
+        .licensing
+        .create_request(&licence_key, &organisation)
+        .map_err(licence_error)
+        .and_then(|r| licensing::request_code(&r).map_err(licence_error));
+    log_licence("activation request code created", &result);
+    result
+}
+
 /// Logs a licence step as `ok` or the IPC error code (never the key or organisation).
 fn log_licence<T>(what: &str, result: &IpcResult<T>) {
     let code = match result {
@@ -79,7 +97,7 @@ fn log_licence<T>(what: &str, result: &IpcResult<T>) {
     crate::events::licence_event(what, &code);
 }
 
-/// Saves the activation request as a `.cvreq` file; returns the saved path or `None` if the
+/// Saves the activation request as a `.screq` file; returns the saved path or `None` if the
 /// user cancelled the Save dialog.
 #[tauri::command]
 pub async fn export_activation_request(
@@ -99,8 +117,8 @@ pub async fn export_activation_request(
         .dialog()
         .file()
         .set_title("Save activation request")
-        .set_file_name("ClearVault_Activation_Request.cvreq")
-        .add_filter("ClearVault activation request", &["cvreq"])
+        .set_file_name("SoleCopy_Activation_Request.screq")
+        .add_filter("SoleCopy activation request", &["screq"])
         .blocking_save_file()
     else {
         return Ok(None);
@@ -131,7 +149,7 @@ pub async fn import_activation_response(
                 .dialog()
                 .file()
                 .set_title("Choose the activation response file")
-                .add_filter("ClearVault activation response", &["cvresp", "json", "txt"])
+                .add_filter("SoleCopy activation response", &["scresp", "json", "txt"])
                 .blocking_pick_file()
             else {
                 crate::events::licence_event("activation response import", "cancelled");
@@ -190,7 +208,7 @@ mod tests {
     #[test]
     fn licence_input_limits() {
         assert!(check_licence_input(&"K".repeat(MAX_KEY_INPUT_CHARS), "Rao & Co").is_ok());
-        assert!(check_licence_input("CVCA-X", &"o".repeat(MAX_ORG_INPUT_CHARS)).is_ok());
+        assert!(check_licence_input("SC-X", &"o".repeat(MAX_ORG_INPUT_CHARS)).is_ok());
         assert_eq!(
             check_licence_input(&"K".repeat(MAX_KEY_INPUT_CHARS + 1), "Rao")
                 .unwrap_err()
@@ -198,11 +216,71 @@ mod tests {
             ErrorCode::InvalidLicenceKey
         );
         assert_eq!(
-            check_licence_input("CVCA-X", &"o".repeat(MAX_ORG_INPUT_CHARS + 1))
+            check_licence_input("SC-X", &"o".repeat(MAX_ORG_INPUT_CHARS + 1))
                 .unwrap_err()
                 .code,
             ErrorCode::InvalidInput
         );
+    }
+
+    /// A key with the right shape but a wrong check character is refused before any request is
+    /// built (so `export_activation_request` never writes a file for it).
+    #[test]
+    fn request_refuses_a_key_with_a_bad_check_character() {
+        let (mgr, dir) = manager("badkey");
+        let good = keys::make_key([7; 15]);
+        assert!(mgr.create_request(&good, "Rao & Co").is_ok());
+        let mut bad = good.clone();
+        let last = bad.pop().unwrap();
+        bad.push(if last == '0' { '1' } else { '0' });
+        for key in [
+            bad.as_str(),
+            "SC-AAAA-BBBB-CCCC-DDDE",
+            "SC-1234",
+            "not a key",
+        ] {
+            let err = mgr.create_request(key, "Rao & Co").unwrap_err();
+            assert_eq!(
+                licence_error(err).code,
+                ErrorCode::InvalidLicenceKey,
+                "{key}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The activation code from the issuer imports like the file, whatever the line wrapping.
+    #[test]
+    fn an_activation_code_activates_like_the_file() {
+        let (mgr, dir) = manager("code");
+        let key = keys::make_key([7; 15]);
+        let req_code =
+            licensing::request_code(&mgr.create_request(&key, "Rao & Co").unwrap()).unwrap();
+        assert!(req_code.starts_with("SCR1-"));
+        let req = licensing::parse_request(&req_code).unwrap();
+        assert_eq!(req.licence_key, key);
+        let resp = licensing::sign_activation_response(
+            &test_signing_key(),
+            &req.machine_id,
+            &req.licence_key,
+            &req.organisation_name,
+            "2026-12-02T12:00:00Z",
+        );
+        let code = licensing::response_code(&resp).unwrap();
+        let wrapped = code
+            .replace(
+                '-', "
+",
+            )
+            .to_lowercase();
+        let info = apply_response_text(&mgr, &wrapped).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        // A cut-off code is refused with the usual code.
+        let (mgr2, dir2) = manager("code2");
+        let err = apply_response_text(&mgr2, &code[..code.len() - 30]).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidActivationResponse);
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(dir2);
     }
 
     #[test]
@@ -253,10 +331,10 @@ mod tests {
     fn response_files_over_the_limit_are_refused() {
         let dir = std::env::temp_dir().join(format!("cv-ipc-file-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let big = dir.join("big.cvresp");
+        let big = dir.join("big.scresp");
         std::fs::write(&big, vec![b'x'; 70_000]).unwrap();
         assert!(read_small_file(&big).is_err());
-        let ok = dir.join("ok.cvresp");
+        let ok = dir.join("ok.scresp");
         std::fs::write(&ok, b"{}").unwrap();
         assert_eq!(read_small_file(&ok).unwrap(), "{}");
         assert!(read_small_file(&dir).is_err());

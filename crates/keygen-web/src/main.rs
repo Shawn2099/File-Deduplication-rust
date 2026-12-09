@@ -1,4 +1,4 @@
-//! ClearVault CA Licence Console: a local web page for issuing licences.
+//! SoleCopy Licence Console: a local web page for issuing licences.
 //! Internal-only. Never distribute this program to end users.
 
 use keygen_web::{handle, new_token, AppState, Request, CSP, MAX_BODY};
@@ -33,7 +33,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
             "--no-browser" => o.no_browser = true,
             "-h" | "--help" => {
                 println!(
-                    "ClearVault CA Licence Console\n\n\
+                    "SoleCopy Licence Console\n\n\
                      USAGE: keygen-web [--private-key <file>] [--register <file.csv>] [--no-browser]\n\n\
                      Default private key: private_key.hex next to this program.\n\
                      Default register: licence_register.csv next to the private key."
@@ -90,7 +90,7 @@ fn start(args: &[String]) -> Result<(), String> {
     };
 
     let url = format!("http://127.0.0.1:{port}/#{token}");
-    println!("ClearVault CA Licence Console");
+    println!("SoleCopy Licence Console");
     if test_key {
         println!(
             "WARNING: using the built-in TEST key. Never issue a licence to a customer with it."

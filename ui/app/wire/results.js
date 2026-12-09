@@ -78,9 +78,9 @@
       <span class="material-symbols-outlined text-[26px]" aria-hidden="true">check_circle</span>
     </div>
     <div class="flex flex-col gap-1.5 max-w-[420px]">
-      <h2 class="font-headline text-headline-md text-light-on-surface">No Duplicate Files Found</h2>
-      <p class="font-body text-body-md text-light-on-surface-variant">Your scan is complete. No duplicate files were found in the selected locations.</p>
-    </div>${(() => { const n = noteRows(s); return n.length ? `<div class="flex flex-col gap-1 w-full text-left">${n.join("")}</div>` : ""; })()}${startLink}`);
+      <h2 class="font-headline text-headline-md text-light-on-surface">${s.trial_limited ? "All Trial Duplicates Handled" : "No Duplicate Files Found"}</h2>
+      <p class="font-body text-body-md text-light-on-surface-variant">${s.trial_limited ? "All duplicates shown in the trial have been handled. This scan found more duplicate groups than the trial shows. Activate SoleCopy to see them all." : "Your scan is complete. No duplicate files were found in the selected locations."}</p>
+    </div>${s.trial_limited ? '<a href="activate_lifetime_licence.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Activate SoleCopy</a>' : ""}${(() => { const n = noteRows(s); return n.length ? `<div class="flex flex-col gap-1 w-full text-left">${n.join("")}</div>` : ""; })()}${startLink}`);
 
   // state_search_returned_no_results (sits inside the list)
   const noMatchCard = () => `
@@ -191,7 +191,7 @@
     if (del > 0) {
       const when = s.last_deleted_at_utc ? new Date(s.last_deleted_at_utc) : null;
       const day = when && !isNaN(when) ? ` on ${when.toLocaleDateString("en-IN", { dateStyle: "medium" })}` : "";
-      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with ClearVault CA${day}. They are listed in Deletion log.csv in the scan folder.`)}</span>`));
+      notes.push(noteRow(`<span>${esc(`${plural(del, "file was", "files were")} deleted with SoleCopy${day}. They are listed in Deletion log.csv in the scan's reports folder.`)}</span>`));
     }
     const skipped = (s.skipped && s.skipped.count) || 0;
     if (skipped > 0) notes.push(noteRow(`<span>${esc(`${plural(skipped, "file", "files")} could not be read and ${skipped === 1 ? "was" : "were"} skipped.`)}</span>`));
@@ -208,7 +208,7 @@
       const head = `${plural(locs.length, "location was", "locations were")} skipped: ${parts}`;
       const items = locs.map((l) => `
           <li class="py-1">
-            <span class="font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]">${esc(String(l.path))}</span>
+            <span class="font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]">${esc(cv.displayPath(l.path))}</span>
             <span class="block text-light-on-surface-variant">${esc((REASONS[l.reason] || REASONS.other).why)}</span>
           </li>`).join("");
       notes.push(noteRow(`
@@ -264,7 +264,11 @@
       sizeBytes: g.size_bytes,
       sizeLabel: `${cv.formatBytes(g.size_bytes)} per copy`,
       expanded: old ? old.expanded : true,
-      files: g.files.map((f) => ({ id: f.id, path: String(f.path) })),
+      files: g.files.map((f) => ({
+        id: f.id, path: String(f.path),
+        nameMatch: f.name_match === true,
+        folderMatch: typeof f.folder_match === "string" ? f.folder_match : "",
+      })),
     };
   }
 
@@ -320,6 +324,22 @@
     nextBtn.classList.toggle("opacity-50", nextBtn.disabled);
   }
 
+  // The path as HTML. When the search matched the file name, only the name part is
+  // highlighted. The raw path is split first and each part is escaped on its own.
+  function pathHtml(f) {
+    const shown = cv.displayPath(f.path);
+    const cut = shown.lastIndexOf("\\") + 1;
+    const dir = esc(shown.slice(0, cut)).replace(/\\/g, "\\<wbr>");
+    const name = esc(shown.slice(cut));
+    return f.nameMatch ? `${dir}<span class="font-semibold bg-amber-50 rounded px-0.5">${name}</span>` : dir + name;
+  }
+
+  function folderTagHtml(f) {
+    if (!f.folderMatch) return "";
+    const label = `in folder ${f.folderMatch}`;
+    return `<span class="folder-tag shrink-0 max-w-[16rem] truncate px-2.5 py-0.5 rounded bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm whitespace-nowrap" title="${esc(label)}">${esc(label)}</span>`;
+  }
+
   function rowHtml(f, g) {
     const sel = selectedFileId === f.id;
     const gone = missingIds.has(f.id);
@@ -327,20 +347,21 @@
       <div role="button" tabindex="0" title="Double-click to show this file in Windows Explorer" data-file-id="${f.id}"
         class="path-row group pl-12 pr-gutter-lg py-3 flex items-start gap-gutter-sm cursor-pointer select-text transition-colors duration-state-change ${sel ? "bg-light-surface-variant border-l-4 border-l-light-primary" : "hover:bg-light-surface-container-low"}">
         <span class="material-symbols-outlined text-[18px] text-light-primary mt-0.5 shrink-0" aria-hidden="true">folder</span>
-        <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1">${esc(f.path).replace(/\\/g, "\\<wbr>")}</span>
+        <span class="font-body text-body-md text-light-primary group-hover:underline leading-relaxed [overflow-wrap:anywhere] min-w-0 flex-1">${pathHtml(f)}</span>
+        ${folderTagHtml(f)}
         ${DEL ? DEL.boxHtml(f, g) : ""}
         ${gone ? '<span class="missing-tag shrink-0 px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 font-label text-label-sm whitespace-nowrap">Moved or deleted</span>' : ""}
       </div>`;
   }
 
   function groupHtml(g) {
-    const rows = g.expanded ? `
-      <div class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface">
+    const rows = `
+      <div data-rows class="divide-y divide-light-outline-variant border-t border-light-outline-variant bg-light-surface ${g.expanded ? "" : "hidden"}">
         ${g.files.map((f) => rowHtml(f, g)).join("")}
-      </div>` : "";
+      </div>`;
     return `
       <div>
-        <button type="button" data-on-click="toggleGroup('${esc(g.id)}')" aria-expanded="${g.expanded}"
+        <button type="button" data-group-id="${esc(g.id)}" data-on-click="toggleGroup('${esc(g.id)}')" aria-expanded="${g.expanded}"
           class="w-full px-gutter-lg py-3.5 bg-light-surface-container hover:bg-light-surface-variant flex flex-wrap items-center justify-between gap-gutter-md text-left transition-colors duration-state-change">
           <div class="flex items-center gap-gutter-sm min-w-0">
             <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant shrink-0" aria-hidden="true">${g.expanded ? "expand_more" : "chevron_right"}</span>
@@ -356,12 +377,34 @@
       </div>`;
   }
 
-  // Renders the groups of the current page. The mockup's toggleGroup/toggleAllGroups call this by
-  // name after changing DUPLICATE_GROUPS[i].expanded, so it must not refetch.
+  // Shows or hides one group's rows without re-rendering. The rows (and their tick-boxes) stay in
+  // the DOM while collapsed, so tick state is never rebuilt.
+  function applyExpanded(btn, expanded) {
+    const rows = btn.parentElement.querySelector("[data-rows]");
+    if (rows) rows.classList.toggle("hidden", !expanded);
+    const chev = btn.querySelector(".material-symbols-outlined");
+    if (chev) chev.textContent = expanded ? "expand_more" : "chevron_right";
+    btn.setAttribute("aria-expanded", String(expanded));
+  }
+
+  window.toggleGroup = function (id) {
+    const g = DUPLICATE_GROUPS.find((x) => x.id === id);
+    if (!g) return;
+    g.expanded = !g.expanded;
+    const btn = container.querySelector(`button[data-group-id="${CSS.escape(id)}"]`);
+    if (btn) applyExpanded(btn, g.expanded);
+  };
+
+  window.toggleAllGroups = function (expand) {
+    DUPLICATE_GROUPS.forEach((g) => { g.expanded = expand; });
+    container.querySelectorAll("button[data-group-id]").forEach((btn) => applyExpanded(btn, expand));
+  };
+
+  // Renders the groups of the current page. Expand/collapse does not call this (see toggleGroup).
   window.renderGroups = function () {
     updateBars();
     filePaths.clear();
-    DUPLICATE_GROUPS.forEach((g) => g.files.forEach((f) => filePaths.set(f.id, f.path)));
+    DUPLICATE_GROUPS.forEach((g) => g.files.forEach((f) => filePaths.set(f.id, cv.displayPath(f.path))));
     container.innerHTML = DUPLICATE_GROUPS.length
       ? DUPLICATE_GROUPS.map(groupHtml).join("")
       : noMatchCard();
@@ -470,7 +513,17 @@
     openPathContextMenu(e, filePaths.get(id) || "");
   });
 
-  window.locateInExplorer = (id) => revealFile(Number(id));
+  // Esc closes the row's right-click menu (it already closes on an outside click).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const menu = $("path-context-menu");
+    if (menu && !menu.classList.contains("hidden")) {
+      menu.classList.add("hidden");
+      e.preventDefault();
+    }
+  });
+
+  window.locateInExplorer =(id) => revealFile(Number(id));
   window.handleContextAction = function (action) {
     $("path-context-menu").classList.add("hidden");
     const id = contextFileId;
@@ -526,8 +579,21 @@
     host.classList.remove("hidden");
   }
 
+  // Keeps the toast just above the footer. The footer wraps at 1024x768 and the delete bar changes
+  // its height, so it is measured every time the toast is shown.
+  function placeToast() {
+    const footer = document.querySelector("footer");
+    const toast = $("results-toast");
+    if (footer && toast) toast.style.bottom = footer.offsetHeight + 16 + "px";
+  }
+  const pageShowToast = window.showToast;
+  if (typeof pageShowToast === "function") {
+    window.showToast = (m) => { placeToast(); pageShowToast(m); };
+  }
+
   // A longer toast than the page's usual one: it can carry the "folder was created again" line.
   function longToast(msg) {
+    placeToast();
     showToast(msg);
     clearTimeout(window._toastTimer);
     window._toastTimer = setTimeout(() => $("results-toast").classList.add("hidden"), 8000);
@@ -540,7 +606,7 @@
       const found = await cv.pickReportFolder();
       if (!found) return false;
       if (!found.writable) {
-        showToast(`ClearVault can't save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+        showToast(`SoleCopy is unable to save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
         return false;
       }
       let cloudOk = false;
@@ -586,6 +652,7 @@
         const folder = ((await cv.invoke("pick_folders", { title: "Choose a folder for the reports" })) || [])[0];
         if (!folder) { $("results-toast").classList.add("hidden"); return; }
         await cv.invoke("save_scan_report_to", { folder });
+        await cv.offerReportFolder(folder);
         out = await cv.invoke("create_summary_report", { source });
       }
       const name = String(out.folder).split(/[\\/]/).filter(Boolean).pop() || out.folder;

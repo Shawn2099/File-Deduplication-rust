@@ -51,12 +51,12 @@
     },
     folder_not_accessible: {
       icon: "folder_off", tone: "amber", title: "Selected Folder Cannot Be Accessed",
-      fallback: "ClearVault CA does not have permission to open this folder, or the folder is no longer available. Choose another folder or check Windows folder permissions.",
+      fallback: "SoleCopy does not have permission to open this folder, or the folder is no longer available. Choose another folder or check Windows folder permissions.",
       actions: [[btnPrimary, "start_scan.html", "Choose Another Folder"]],
     },
     failed: {
       icon: "error", tone: "red", title: "Scan Failed",
-      fallback: "ClearVault CA could not complete this scan. Check your selected locations and try again.",
+      fallback: "SoleCopy could not complete this scan. Check your selected locations and try again.",
       actions: [[btnPrimary, "start_scan.html", "Try Again"], [btnSecondary, "settings_diagnostics.html", "View Diagnostics"]],
     },
   };
@@ -142,7 +142,7 @@
   }
 
   // start_scan.html's launch check must not bounce back here while a cancelled scan finishes stopping.
-  const markCancelled = () => { try { sessionStorage.setItem("cvCancelledAt", String(Date.now())); } catch (_) {} };
+  const markCancelled = () => { try { sessionStorage.setItem("scCancelledAt", String(Date.now())); } catch (_) {} };
 
   async function stop() {
     stopping = true;

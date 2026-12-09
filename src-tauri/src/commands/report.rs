@@ -131,8 +131,47 @@ fn scan_or_delete_running(app: &AppHandle) -> bool {
     s.status.state == "running" || s.delete_running
 }
 
+/// Only a folder that cannot be reached gets the "Choose folder" error code (#7); anything
+/// else is a plain failure the UI shows as the failure card.
 fn problem_error(p: &ReportProblem) -> IpcError {
-    IpcError::new(ErrorCode::ReportsFolderUnavailable, p.to_string())
+    match p {
+        ReportProblem::Unavailable { .. } => {
+            IpcError::new(ErrorCode::ReportsFolderUnavailable, p.to_string())
+        }
+        ReportProblem::Failed(text) => failed(text),
+        ReportProblem::NoScan => IpcError::internal(MSG_NO_SCAN_RESULTS),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn report_error_failed_is_export_failed_with_its_text() {
+        let e = problem_error(&ReportProblem::Failed(
+            "The scan results could not be read.".into(),
+        ));
+        assert!(matches!(e.code, ErrorCode::ExportFailed));
+        assert_eq!(e.message, "The scan results could not be read.");
+    }
+
+    #[test]
+    fn report_error_unavailable_keeps_its_code() {
+        let e = problem_error(&ReportProblem::Unavailable {
+            path: PathBuf::from(r"D:\Reports"),
+            reason: "not found".into(),
+        });
+        assert!(matches!(e.code, ErrorCode::ReportsFolderUnavailable));
+    }
+
+    #[test]
+    fn report_error_no_scan_is_internal() {
+        let e = problem_error(&ReportProblem::NoScan);
+        assert_eq!(e.message, MSG_NO_SCAN_RESULTS);
+        assert!(matches!(e.code, ErrorCode::Internal));
+    }
 }
 
 /// Where the scan's reports are: the folder, whether `Scan result.xlsx` is in it, and so on.

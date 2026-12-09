@@ -76,13 +76,14 @@ fn shows_the_scan_time_totals_counts_hash_and_files() {
     let t = flat(&bytes);
     for want in [
         "Duplicate files summary",
-        "Duplicate groups 5",
+        "Files deleted 4",
+        "Duplicate groups found 5",
         "Extra copies 6",
         "Space used by extra copies",
         "Moved to the Recycle Bin 2",
         "Deleted permanently 1",
         "Deleted permanently by Windows 1",
-        "Skipped 3",
+        "Not deleted (skipped) 3",
         "Not reached (stopped) 4",
         "Space no longer used by these copies",
         "Scan result.xlsx",
@@ -91,7 +92,7 @@ fn shows_the_scan_time_totals_counts_hash_and_files() {
         "Get-FileHash -Algorithm SHA256",
         "Deletion log.csv",
         "(11 rows)",
-        "Keep the original; work on a copy.",
+        "Keep these report files as they are; work on a copy of the workbook.",
         "until the next scan",
         "supports",
         "D:\\Clients",
@@ -132,9 +133,9 @@ fn no_deletions_says_so_and_has_no_csv_line() {
     let t = flat(&bytes);
     assert!(t.contains("No files have been deleted from these results."));
     assert!(t.contains("No deletion log: nothing was deleted."));
-    assert!(!t.contains("one row per file"));
+    assert!(!t.contains("every file SoleCopy tried"));
     assert!(!t.contains("Moved to the Recycle Bin"));
-    assert!(pages(&bytes) <= 3);
+    assert_eq!(pages(&bytes), 1);
 }
 
 #[test]
@@ -145,9 +146,9 @@ fn estimated_totals_carry_the_earlier_version_line() {
         ..facts()
     };
     let t = flat(&render(&model(&r, "Acme", &f, &counts())));
-    assert!(
-        t.contains("Scan made with an earlier version; files deleted before 0.9.4 are not listed.")
-    );
+    assert!(t.contains(
+        "Scan made with an earlier version; files deleted with an earlier version are not listed."
+    ));
     let t = flat(&render(&model(&r, "Acme", &facts(), &counts())));
     assert!(!t.contains("earlier version"));
 }
@@ -170,10 +171,10 @@ fn trial_has_banner_note_and_watermark_text() {
     let m = model(&r, "TRIAL VERSION", &facts(), &counts());
     let t = flat(&render(&m));
     assert!(t.contains("TRIAL VERSION · NOT FOR CLIENT USE"), "{t}");
-    assert!(t.contains("TRIAL VERSION: first 50 duplicate groups only."));
+    assert!(t.contains("TRIAL VERSION: only the first 50 duplicate groups"));
     assert!(t.matches("TRIAL VERSION").count() >= 3);
     let licensed = flat(&render(&model(&r, "Acme", &facts(), &counts())));
-    assert!(!licensed.contains("first 50 duplicate groups only"));
+    assert!(!licensed.contains("first 50 duplicate groups"));
 }
 
 #[test]
@@ -195,7 +196,7 @@ fn stays_short_for_200k_groups() {
     };
     let bytes = render(&model(&r, "Acme & Co", &f, &counts()));
     let n = pages(&bytes);
-    assert!((1..=3).contains(&n), "{n} pages");
+    assert!((1..=2).contains(&n), "{n} pages");
     assert!(bytes.len() < 200_000, "{} bytes", bytes.len());
 }
 
@@ -243,4 +244,108 @@ fn builds_with_only_bundled_fonts_for_every_script() {
     let bytes = render(&m);
     assert!(bytes.starts_with(b"%PDF"));
     assert!(bytes.len() > 5_000);
+}
+
+fn three_locations() -> ScanResult {
+    let mut r = sample();
+    r.scanned_roots = [r"D:\Clients", r"E:\Backup", r"C:\Users\Admin\Downloads"]
+        .iter()
+        .map(std::path::PathBuf::from)
+        .collect();
+    r
+}
+
+fn one_page_check(files: &FontFiles) {
+    let r = three_locations();
+    let m = model(&r, "Acme & Co", &facts(), &counts());
+    let (n, y) = pdf::layout_end(&m, files);
+    assert_eq!(n, 1, "pages (y={y})");
+    assert!(y < pdf::BODY_BOTTOM - 40.0, "ends too low: {y}");
+}
+
+#[test]
+fn with_deletions_fits_on_one_page() {
+    let dir = tempfile::tempdir().unwrap();
+    one_page_check(&FontFiles::load_from(dir.path()).unwrap());
+}
+
+#[test]
+fn with_deletions_fits_on_one_page_system_fonts() {
+    match FontFiles::load_system() {
+        Ok(files) => one_page_check(&files),
+        Err(_) => eprintln!("skipped: Windows fonts not present"),
+    }
+}
+
+fn trial_one_page_check(files: &FontFiles) {
+    let mut r = three_locations();
+    r.trial_limited = true;
+    let m = model(&r, "TRIAL VERSION", &facts(), &counts());
+    let (n, y) = pdf::layout_end(&m, files);
+    assert_eq!(n, 1, "pages (y={y})");
+    assert!(y < pdf::BODY_BOTTOM, "ends too low: {y}");
+}
+
+#[test]
+fn trial_with_deletions_fits_on_one_page() {
+    let dir = tempfile::tempdir().unwrap();
+    trial_one_page_check(&FontFiles::load_from(dir.path()).unwrap());
+}
+
+#[test]
+fn trial_with_deletions_fits_on_one_page_system_fonts() {
+    match FontFiles::load_system() {
+        Ok(files) => trial_one_page_check(&files),
+        Err(_) => eprintln!("skipped: Windows fonts not present"),
+    }
+}
+
+#[test]
+fn unc_location_keeps_both_backslashes() {
+    let mut r = sample();
+    r.scanned_roots = vec![std::path::PathBuf::from(r"\\server\share\x")];
+    let t = flat(&render(&model(&r, "Acme", &facts(), &counts())));
+    assert!(t.contains(r"\\server\share\x"), "{t}");
+}
+
+#[test]
+fn closing_never_alone() {
+    let mut r = sample();
+    r.trial_limited = true;
+    r.scanned_roots = (0..8)
+        .map(|i| std::path::PathBuf::from(format!(r"D:\Clients\Location number {i}")))
+        .collect();
+    let mut meta = meta("TRIAL VERSION");
+    meta.skipped_locations = (0..6)
+        .map(|i| domain::SkippedLocation {
+            path: std::path::PathBuf::from(format!(r"F:\Unavailable {i}")),
+            reason: "unavailable".into(),
+        })
+        .collect();
+    let all = DeletionCounts {
+        recycled: 2,
+        permanent: 1,
+        by_windows: 1,
+        unconfirmed: 1,
+        skipped: 3,
+        not_attempted: 4,
+        rows: 12,
+        gone_bytes: 5_000_000,
+    };
+    let m = SummaryModel::build(&r, &meta, &facts(), &all, true, Clock::UTC);
+    let bytes = render(&m);
+    let doc = lopdf::Document::load_mem(&bytes).unwrap();
+    let mut found = false;
+    for (no, _) in doc.get_pages() {
+        let t = doc.extract_text(&[no]).unwrap();
+        let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
+        if t.contains("not a certificate") {
+            found = true;
+            assert!(
+                t.contains("Good to know"),
+                "closing alone on page {no}: {t}"
+            );
+        }
+    }
+    assert!(found);
 }

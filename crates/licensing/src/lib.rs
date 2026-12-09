@@ -1,11 +1,12 @@
 //! Trial and offline licensing (Phase 7).
 //!
-//! Activation is offline: the app writes a `.cvreq` request (machine ID, licence key,
+//! Activation is offline: the app writes a `.screq` request (machine ID, licence key,
 //! organisation); the vendor signs it with `keygen-cli` (Ed25519); the user imports the
 //! response, which is verified against the public key in `public_key.rs` and the machine ID.
 //! The signed response is kept as is and re-verified on every start. The trial (2 scans, 50
 //! groups each) is counted in `store.rs`.
 
+pub mod code;
 pub mod keys;
 pub mod machine;
 pub mod public_key;
@@ -38,12 +39,12 @@ pub fn now_utc_rfc3339() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_string())
 }
 
-/// `%ProgramData%\ClearVaultCA`. The installer creates it with Modify for Users.
+/// `%ProgramData%\SoleCopy`. The installer creates it with Modify for Users.
 pub fn default_state_dir() -> PathBuf {
     std::env::var_os("ProgramData")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"))
-        .join("ClearVaultCA")
+        .join("SoleCopy")
 }
 
 /// The bytes the issuer signs: a hash of machine, key, organisation and issue time.
@@ -54,7 +55,7 @@ pub fn canonical_activation_payload(
     issued_at_utc: &str,
 ) -> Vec<u8> {
     let mut hasher = Sha256::new();
-    hasher.update(b"CLEARVAULT_CA_V1|");
+    hasher.update(b"SOLECOPY_V1|");
     hasher.update(machine_id.trim().as_bytes());
     hasher.update(b"|");
     hasher.update(licence_key.trim().as_bytes());
@@ -121,13 +122,45 @@ pub fn licence_id(response: &ActivationResponse) -> String {
     hex::encode(&hasher.finalize()[..8]).to_uppercase()
 }
 
-/// Parses a response from a `.cvresp` file or pasted text (any whitespace/line breaks).
+/// Parses a response from a `.scresp` file, pasted file text (any whitespace/line breaks) or an
+/// activation code (`SCA1-...`, the same file bytes written as text).
 pub fn parse_response(text: &str) -> Result<ActivationResponse, LicenceError> {
     if text.len() > MAX_FILE_BYTES {
         return Err(LicenceError::InvalidResponse);
     }
     let trimmed = text.trim().trim_start_matches('\u{feff}');
+    if !trimmed.starts_with('{') && code::has_prefix(code::RESPONSE_PREFIX, trimmed) {
+        let bytes =
+            code::decode(code::RESPONSE_PREFIX, trimmed).ok_or(LicenceError::InvalidResponse)?;
+        return serde_json::from_slice(&bytes).map_err(|_| LicenceError::InvalidResponse);
+    }
     serde_json::from_str(trimmed).map_err(|_| LicenceError::InvalidResponse)
+}
+
+/// Parses a request from a `.screq` file's text or a request code (`SCR1-...`).
+pub fn parse_request(text: &str) -> Result<ActivationRequest, LicenceError> {
+    if text.len() > MAX_FILE_BYTES {
+        return Err(LicenceError::InvalidResponse);
+    }
+    let trimmed = text.trim().trim_start_matches('\u{feff}');
+    if !trimmed.starts_with('{') && code::has_prefix(code::REQUEST_PREFIX, trimmed) {
+        let bytes =
+            code::decode(code::REQUEST_PREFIX, trimmed).ok_or(LicenceError::InvalidResponse)?;
+        return serde_json::from_slice(&bytes).map_err(|_| LicenceError::InvalidResponse);
+    }
+    serde_json::from_str(trimmed).map_err(|_| LicenceError::InvalidResponse)
+}
+
+/// The request as the text code: the exact bytes of the request file.
+pub fn request_code(request: &ActivationRequest) -> Result<String, LicenceError> {
+    let bytes = serde_json::to_vec_pretty(request).map_err(|_| LicenceError::Storage)?;
+    Ok(code::encode(code::REQUEST_PREFIX, &bytes))
+}
+
+/// The response as the text code: the exact bytes of the response file.
+pub fn response_code(response: &ActivationResponse) -> Result<String, LicenceError> {
+    let bytes = serde_json::to_vec_pretty(response).map_err(|_| LicenceError::Storage)?;
+    Ok(code::encode(code::RESPONSE_PREFIX, &bytes))
 }
 
 fn clean_organisation(org: &str) -> Result<String, LicenceError> {
@@ -469,7 +502,7 @@ mod tests {
         let bad_key = sign_activation_response(
             &test_signing_key(),
             MACHINE,
-            "CVCA-ABCD-1234",
+            "SC-ABCD-1234",
             "Org",
             "2026-12-06T10:00:00Z",
         );
@@ -526,7 +559,7 @@ mod tests {
     fn request_validation() {
         let r = rig("request", MACHINE);
         assert_eq!(
-            r.mgr.create_request("CVCA-ABCD-1234", "Org").unwrap_err(),
+            r.mgr.create_request("SC-ABCD-1234", "Org").unwrap_err(),
             LicenceError::InvalidKey
         );
         let mut bad_check = key();

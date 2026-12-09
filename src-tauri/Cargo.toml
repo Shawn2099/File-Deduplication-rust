@@ -1,11 +1,11 @@
 [package]
-name = "clearvault-ca"
-version = "0.9.4"
+name = "solecopy"
+version = "1.0.0"
 edition = "2021"
 publish = false
 
 [lib]
-name = "clearvault_ca_lib"
+name = "solecopy_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

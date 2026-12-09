@@ -1,7 +1,7 @@
 //! Optional diagnostic log. Off by default: while off nothing is written and no `.log` file is
 //! created (the file is opened on the first line written while on). Every line passes through
 //! `panic::redact`, so logs never hold file names or paths even when logging is on.
-//! Daily files `clearvault.<date>.log` in the logs folder; the newest 7 are kept.
+//! Daily files `solecopy.<date>.log` in the logs folder; the newest 7 are kept.
 
 use crate::panic::{logs_dir, redact_log_line};
 use std::io::Write;
@@ -48,7 +48,7 @@ impl Sink {
 fn open(dir: &PathBuf) -> Option<RollingFileAppender> {
     RollingFileAppender::builder()
         .rotation(Rotation::DAILY)
-        .filename_prefix("clearvault")
+        .filename_prefix("solecopy")
         .filename_suffix("log")
         .max_log_files(KEEP_DAYS)
         .build(dir)
@@ -92,7 +92,7 @@ fn subscriber(sink: Sink) -> impl tracing::Subscriber + Send + Sync {
         .finish()
 }
 
-/// Deletes `clearvault.*.log` files older than `KEEP_DAYS` days; errors are ignored.
+/// Deletes `solecopy.*.log` files older than `KEEP_DAYS` days; errors are ignored.
 fn prune_old(dir: &std::path::Path) {
     let limit = std::time::Duration::from_secs(KEEP_DAYS as u64 * 86_400);
     let Ok(rd) = std::fs::read_dir(dir) else {
@@ -101,7 +101,7 @@ fn prune_old(dir: &std::path::Path) {
     for e in rd.flatten() {
         let name = e.file_name();
         let name = name.to_string_lossy();
-        if !(name.starts_with("clearvault.") && name.ends_with(".log")) {
+        if !(name.starts_with("solecopy.") && name.ends_with(".log")) {
             continue;
         }
         let old = e
@@ -216,13 +216,22 @@ mod tests {
                 ScanPerformance::Balanced,
                 Some(2),
                 Some(false),
+                config.excluded_folders.len(),
             );
             let totals = std::sync::Mutex::new(None);
+            let timings = std::sync::Mutex::new(ScanTimings::default());
             let end = run_scan(
                 &CzkawkaEngineAdapter::new(),
                 &config,
                 std::sync::Arc::new(AtomicBool::new(false)),
-                &|_| {},
+                &|p| {
+                    timings.lock().unwrap().record(
+                        p.step,
+                        p.files_processed,
+                        p.done,
+                        started.elapsed().as_millis() as u64,
+                    );
+                },
                 &REAL_CHECKS,
                 &|r, _| {
                     *totals.lock().unwrap() = Some(ScanTotals::from(r));
@@ -230,6 +239,13 @@ mod tests {
                 },
             );
             assert!(matches!(end, ScanEnd::Completed { .. }));
+            scan_steps(
+                &timings.lock().unwrap(),
+                started.elapsed().as_millis() as u64,
+            );
+            system_facts();
+            delete_timing(2, 5, 1);
+            report_xlsx(true, 7);
             let skipped = [domain::SkippedLocation {
                 path: data.clone(),
                 reason: "protected".into(),
@@ -257,6 +273,15 @@ mod tests {
         assert!(text.contains("groups=1 extra_copies=1"), "{text}");
         assert!(text.contains("skipped_locations=protected=1"), "{text}");
         assert!(text.contains("<path>"), "{text}");
+        assert!(text.contains("scan step name="), "{text}");
+        assert!(text.contains("system windows_build="), "{text}");
+        assert!(text.contains("delete_timing files=2"), "{text}");
+        assert!(text.contains("report xlsx outcome=saved"), "{text}");
+        // No path separators anywhere except the one deliberate "oops" line (shown as <path>):
+        // every other line has none of the test files' separators.
+        for line in text.lines().filter(|l| !l.contains("oops")) {
+            assert!(!line.contains('\\') && !line.contains('/'), "{line}");
+        }
         for bad in ["SECRETNAME", ":\\", "invoice", "Smith"] {
             assert!(!text.contains(bad), "{bad} leaked: {text}");
         }

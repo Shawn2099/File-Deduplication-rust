@@ -1,4 +1,4 @@
-//! ClearVault CA desktop shell: the Tauri builder, plugins, setup and the one command list.
+//! SoleCopy desktop shell: the Tauri builder, plugins, setup and the one command list.
 //! Commands live in `commands/`, shared state in `state.rs`, IPC errors in `error.rs`.
 //! The UI is the Stitch HTML in ui/app/; pages call commands with `window.__TAURI__.core.invoke`.
 
@@ -63,6 +63,8 @@ pub fn run_with_services(services: AppServices) {
             commands::app::get_app_state,
             commands::app::app_version,
             commands::app::exit_app,
+            commands::app::active_scan_performance,
+            commands::app::restart_app,
             commands::scan::list_drives,
             commands::scan::pick_folders,
             commands::scan::start_scan,
@@ -87,6 +89,7 @@ pub fn run_with_services(services: AppServices) {
             commands::licence::get_licence_info,
             commands::licence::create_activation_request,
             commands::licence::export_activation_request,
+            commands::licence::create_activation_request_code,
             commands::licence::import_activation_response,
             commands::diagnostics::open_logs_folder,
             commands::diagnostics::export_diagnostic_logs,
@@ -102,8 +105,8 @@ pub fn run_with_services(services: AppServices) {
         Ok(app) => app,
         Err(_) => {
             platform::fatal::show(
-                "ClearVault CA",
-                "ClearVault CA could not start. Please restart your computer and try again. If the problem continues, reinstall the app or contact support.",
+                "SoleCopy",
+                "SoleCopy could not start. Please restart your computer and try again. If the problem continues, reinstall the app or contact support.",
             );
             std::process::exit(1);
         }

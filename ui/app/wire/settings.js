@@ -2,7 +2,9 @@
 (function () {
   if (!cv.inTauri) return;
   const esc = cv.escapeHtml;
+  let activePerf = null; // scan performance this process started with (changes only after a restart)
   let loaded = null; // last settings known to be stored
+  let snapshot = null; // page state (see stateKey) when last loaded or saved; null until settings load
 
   // Drop the page's demo excluded folders until real settings load.
   customExcludedFolders = [];
@@ -77,7 +79,7 @@
     return el ? el.getAttribute(attr) : null;
   };
 
-  // Reports folder: null means the default (Documents\ClearVault Reports). Saved with Save Changes.
+  // Reports folder: null means the default (Documents\SoleCopy Reports). Saved with Save Changes.
   let reportFolder = null;
   let reportCloudOk = false;
   let candidate = null; // a chosen folder inside OneDrive, waiting for Keep
@@ -88,7 +90,7 @@
     const el = document.getElementById("report-folder-path");
     if (!el) return;
     if (path) { el.textContent = path; return; }
-    try { el.textContent = (await cv.invoke("check_report_folder", {})).path; } catch (_) { el.textContent = "Documents\\ClearVault Reports"; }
+    try { el.textContent = (await cv.invoke("check_report_folder", {})).path; } catch (_) { el.textContent = "Documents\\SoleCopy Reports"; }
   }
 
   function folderNote(text) {
@@ -107,7 +109,7 @@
       return folderNote(String(e));
     }
     if (!found) return;
-    if (!found.writable) return folderNote(`ClearVault can't save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
+    if (!found.writable) return folderNote(`SoleCopy is unable to save reports in ${found.path}: ${found.problem_text || "the folder can't be used"}.`);
     folderNote("");
     if (found.in_cloud) {
       candidate = found.path;
@@ -166,11 +168,26 @@
       showToast(String(e));
       return false;
     }
-    const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
+    snapshot = stateKey();
     refreshProtection();
-    showToast(perfChanged ? "Applies the next time you start ClearVault CA." : okMessage);
+    showToast(okMessage);
+    updateRestartNote();
+    if (restartPending()) showRestartDialog();
     return true;
+  }
+
+  // A changed scan performance only applies after a restart.
+  const restartPending = () => !!activePerf && !!loaded && loaded.performance !== activePerf;
+  const PERF_NOTE = "Changes to scan performance apply after you restart SoleCopy.";
+  function updateRestartNote() {
+    const note = document.getElementById("perf-restart-note");
+    if (!note) return;
+    const pending = restartPending();
+    note.textContent = pending ? "Restart SoleCopy to use the new setting." : PERF_NOTE;
+    note.classList.toggle("text-light-primary", pending);
+    note.classList.toggle("font-semibold", pending);
+    note.setAttribute("role", pending ? "status" : "note");
   }
 
   window.renderCustomFolders = function () {
@@ -252,9 +269,116 @@
     cv.invoke("get_protection_state").then(showProtection).catch((e) => showToast(`Could not check built-in protection: ${e}`));
   }
 
-  Promise.all([cv.invoke("get_settings"), cv.invoke("get_protection_state")]).then(([s, state]) => {
+  // ---- Unsaved changes ---------------------------------------------------------------------
+  // The protection switches save themselves, so only the Save Changes fields count here.
+  function stateKey() {
+    return JSON.stringify([
+      selected(".perf-card", "data-perf") || "balanced",
+      selected(".theme-card", "data-theme") || "light",
+      isOn("toggle-diagnostics"),
+      isOn("toggle-allow-delete"),
+      customExcludedFolders.slice(),
+      reportFolder || null,
+      reportCloudOk,
+    ]);
+  }
+  const isDirty = () => snapshot !== null && stateKey() !== snapshot;
+
+  const discard = document.createElement("div");
+  discard.id = "discard-dialog";
+  discard.setAttribute("role", "dialog");
+  discard.setAttribute("aria-modal", "true");
+  discard.setAttribute("aria-labelledby", "discard-dialog-title");
+  discard.className = "hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md";
+  discard.innerHTML =
+    '<div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">' +
+      '<div class="flex items-start gap-gutter-md">' +
+        '<div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">edit_note</span></div>' +
+        '<div class="flex flex-col gap-gutter-sm">' +
+          '<h2 id="discard-dialog-title" class="font-headline text-headline-md text-light-on-surface">Discard Changes?</h2>' +
+          '<p class="font-body text-body-md text-light-on-surface-variant">You have unsaved changes. Do you want to discard them?</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">' +
+        '<button type="button" id="discard-leave" class="h-11 whitespace-nowrap px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg">Discard Changes</button>' +
+        '<button type="button" id="discard-stay" class="h-11 whitespace-nowrap px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg">Continue Editing</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(discard);
+  let leaveTo = null;
+  const closeDiscard = () => { discard.classList.add("hidden"); leaveTo = null; };
+  document.getElementById("discard-stay").addEventListener("click", closeDiscard);
+  document.getElementById("discard-leave").addEventListener("click", () => {
+    const href = leaveTo;
+    snapshot = null; // nothing left to protect
+    closeDiscard();
+    if (href) window.location.href = href;
+  });
+
+  const restart = document.createElement("div");
+  restart.id = "restart-dialog";
+  restart.setAttribute("role", "dialog");
+  restart.setAttribute("aria-modal", "true");
+  restart.setAttribute("aria-labelledby", "restart-dialog-title");
+  restart.className = "hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md";
+  restart.innerHTML =
+    '<div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">' +
+      '<div class="flex flex-col gap-gutter-sm">' +
+        '<h2 id="restart-dialog-title" class="font-headline text-headline-md text-light-on-surface">Restart SoleCopy?</h2>' +
+        '<p class="font-body text-body-md text-light-on-surface-variant">The new scan performance setting is used after SoleCopy restarts. Restart now?</p>' +
+      '</div>' +
+      '<div class="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">' +
+        '<button type="button" id="restart-later" class="h-11 whitespace-nowrap px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg">Later</button>' +
+        '<button type="button" id="restart-now" class="h-11 whitespace-nowrap px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg">Restart Now</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(restart);
+  const closeRestart = () => restart.classList.add("hidden");
+  function showRestartDialog() {
+    restart.classList.remove("hidden");
+    document.getElementById("restart-now").focus();
+  }
+  document.getElementById("restart-later").addEventListener("click", closeRestart);
+  document.getElementById("restart-now").addEventListener("click", async () => {
+    const btn = document.getElementById("restart-now");
+    btn.disabled = true;
+    try {
+      await cv.invoke("restart_app"); // the app ends here; this only returns on failure
+    } catch (e) {
+      closeRestart();
+      showToast(String(e));
+    }
+    btn.disabled = false;
+  });
+
+  // Links to another page: ask first when there are unsaved changes.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || !isDirty()) return;
+    const url = new URL(a.href, window.location.href);
+    if (url.protocol === "javascript:" || url.pathname === window.location.pathname) return; // same page (e.g. #anchor)
+    e.preventDefault();
+    leaveTo = url.href;
+    discard.classList.remove("hidden");
+    document.getElementById("discard-stay").focus();
+  }, true);
+
+  // Esc acts as the dialog's Cancel button.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const open = (id) => { const d = document.getElementById(id); return !!d && !d.classList.contains("hidden"); };
+    if (open("restart-dialog")) closeRestart();
+    else if (open("discard-dialog")) closeDiscard();
+    else if (open("admin-warning-dialog")) cancelProtectedDisable();
+    else if (open("restore-dialog")) closeRestoreDialog();
+  });
+
+  Promise.all([cv.invoke("get_settings"), cv.invoke("get_protection_state"), cv.invoke("active_scan_performance").catch(() => null)]).then(([s, state, active]) => {
+    activePerf = active;
     loaded = s;
+    updateRestartNote();
     apply(s);
     showProtection(state);
+    snapshot = stateKey();
   }).catch((e) => showToast(`Could not load settings: ${e}`));
 })();

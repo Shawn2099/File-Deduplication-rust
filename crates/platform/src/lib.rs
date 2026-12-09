@@ -1,4 +1,4 @@
-//! Safe wrappers around the Windows APIs ClearVault CA needs, one module per concern
+//! Safe wrappers around the Windows APIs SoleCopy needs, one module per concern
 //! (production plan section 1). Each later work package adds the `windows` crate features it
 //! uses; unsafe code stays inside this crate behind safe functions.
 
@@ -13,6 +13,7 @@ pub mod power;
 pub mod priority;
 pub mod registry;
 pub mod shell;
+pub mod sysinfo;
 
 use std::fmt;
 

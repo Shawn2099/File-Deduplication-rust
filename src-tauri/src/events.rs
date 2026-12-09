@@ -66,6 +66,49 @@ pub fn app_start(settings: &AppSettings, licence: &LicenceInfo) {
         licence,
     );
     tracing::info!("{line}");
+    system_facts_once();
+}
+
+/// One line of machine facts, once per session. The CPU text is last and unquoted (the log
+/// sink hides quoted text).
+pub fn format_system_facts(
+    windows_build: Option<u32>,
+    windows_release: Option<&str>,
+    logical_cores: Option<usize>,
+    total_ram_bytes: Option<u64>,
+    cpu_model: Option<&str>,
+) -> String {
+    let n = |v: Option<String>| v.unwrap_or_else(|| "unknown".to_string());
+    format!(
+        "system windows_build={} windows_release={} logical_cores={} total_ram_mb={} cpu={}",
+        n(windows_build.map(|b| b.to_string())),
+        windows_release.unwrap_or("unknown").replace(' ', "_"),
+        n(logical_cores.map(|c| c.to_string())),
+        n(total_ram_bytes.map(|b| (b / (1024 * 1024)).to_string())),
+        cpu_model.unwrap_or("unknown"),
+    )
+}
+
+static FACTS_LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Logs the machine facts once per session, and only while diagnostic logging is on (so it is
+/// also logged when the switch is turned on later: call it at app start and at each scan start).
+pub fn system_facts_once() {
+    use std::sync::atomic::Ordering;
+    if crate::logging::is_enabled() && !FACTS_LOGGED.swap(true, Ordering::Relaxed) {
+        system_facts();
+    }
+}
+
+pub fn system_facts() {
+    let line = format_system_facts(
+        platform::os::build_number(),
+        platform::sysinfo::windows_display_version().as_deref(),
+        std::thread::available_parallelism().ok().map(|n| n.get()),
+        platform::sysinfo::total_ram_bytes(),
+        platform::sysinfo::cpu_model().as_deref(),
+    );
+    tracing::info!("{line}");
 }
 
 /// How many scan roots are local drives, local folders and network shares.
@@ -111,6 +154,7 @@ pub fn format_scan_start(
     performance: ScanPerformance,
     threads: Option<usize>,
     background: Option<bool>,
+    exclusions: usize,
 ) -> String {
     let priority = match background {
         Some(true) => "background",
@@ -119,7 +163,7 @@ pub fn format_scan_start(
     };
     format!(
         "scan start roots={} local_drives={} local_folders={} network_shares={} performance={} \
-         scan_threads={} scan_priority={priority}",
+         scan_threads={} scan_priority={priority} exclusions={exclusions}",
         kinds.drives + kinds.folders + kinds.shares,
         kinds.drives,
         kinds.folders,
@@ -134,10 +178,11 @@ pub fn scan_start(
     performance: ScanPerformance,
     threads: Option<usize>,
     background: Option<bool>,
+    exclusions: usize,
 ) {
     tracing::info!(
         "{}",
-        format_scan_start(kinds, performance, threads, background)
+        format_scan_start(kinds, performance, threads, background, exclusions)
     );
 }
 
@@ -162,6 +207,101 @@ pub fn scan_stage(
             format_scan_stage(view.step, view.step_count, stage, elapsed_ms)
         );
     }
+}
+
+/// Names of the five scan steps in the log.
+const STEP_NAMES: [&str; 5] = [
+    "walk",
+    "size_grouping",
+    "quick_compare",
+    "full_hash",
+    "check",
+];
+
+#[derive(Debug, Clone, Copy, Default)]
+struct StepStat {
+    start_ms: Option<u64>,
+    files: u64,
+    bytes: u64,
+}
+
+/// Per-step timing and counts for the diagnostic log, fed from the progress events the scan
+/// already sends. Counts only, never a path.
+#[derive(Debug, Default)]
+pub struct ScanTimings {
+    steps: [StepStat; 5],
+}
+
+impl ScanTimings {
+    /// Notes one progress update for `step` (1..=5) at `elapsed_ms` into the scan. `files` is
+    /// the step's files so far; `done` is bytes in the two hashing steps when the engine
+    /// counts bytes (it then differs from `files`).
+    pub fn record(&mut self, step: u8, files: u64, done: u64, elapsed_ms: u64) {
+        let Some(s) = usize::from(step)
+            .checked_sub(1)
+            .and_then(|i| self.steps.get_mut(i))
+        else {
+            return;
+        };
+        s.start_ms.get_or_insert(elapsed_ms);
+        s.files = s.files.max(files);
+        if (step == 3 || step == 4) && done != files {
+            s.bytes = s.bytes.max(done);
+        }
+    }
+
+    /// One `scan step` line per step that ran. A step ends when the next one that ran starts;
+    /// the last one ends at `end_ms`.
+    pub fn lines(&self, end_ms: u64) -> Vec<String> {
+        let ran: Vec<usize> = (0..5)
+            .filter(|&i| self.steps[i].start_ms.is_some())
+            .collect();
+        ran.iter()
+            .enumerate()
+            .map(|(k, &i)| {
+                let s = self.steps[i];
+                let start = s.start_ms.unwrap_or(0);
+                let stop = ran
+                    .get(k + 1)
+                    .and_then(|&j| self.steps[j].start_ms)
+                    .unwrap_or(end_ms)
+                    .max(start);
+                format_scan_step(STEP_NAMES[i], stop - start, s.files, s.bytes)
+            })
+            .collect()
+    }
+}
+
+/// `scan step name=walk ms=120 files=5000 files_per_s=41666`, plus `bytes` and `mb_per_s`
+/// when bytes were counted.
+pub fn format_scan_step(name: &str, ms: u64, files: u64, bytes: u64) -> String {
+    let per_s = |n: u64| n.saturating_mul(1000).checked_div(ms).unwrap_or(0);
+    let mut line = format!(
+        "scan step name={name} ms={ms} files={files} files_per_s={}",
+        per_s(files)
+    );
+    if bytes > 0 {
+        line.push_str(&format!(
+            " bytes={bytes} mb_per_s={}",
+            per_s(bytes) / (1024 * 1024)
+        ));
+    }
+    line
+}
+
+/// Logs the per-step lines when a scan's work is done.
+pub fn scan_steps(timings: &ScanTimings, end_ms: u64) {
+    for line in timings.lines(end_ms) {
+        tracing::info!("{line}");
+    }
+}
+
+/// `report xlsx outcome=saved ms=N` (the workbook and scan folder, written after the results show).
+pub fn report_xlsx(saved: bool, elapsed_ms: u64) {
+    tracing::info!(
+        "report xlsx outcome={} ms={elapsed_ms}",
+        if saved { "saved" } else { "failed" }
+    );
 }
 
 /// What a finished scan found, from the stored result.
@@ -280,6 +420,24 @@ pub fn format_delete_finished(s: &crate::state::DeleteStatus) -> String {
 
 pub fn delete_finished(s: &crate::state::DeleteStatus) {
     tracing::info!("{}", format_delete_finished(s));
+}
+
+/// `delete_timing files=N total_ms=T ms_per_file=A log_write_ms=L`: how long a run took on
+/// average per file and how much of it went into the deletion log. Counts and times only.
+pub fn format_delete_timing(files: u64, total_ms: u64, log_write_ms: u64) -> String {
+    let avg = if files == 0 {
+        0.0
+    } else {
+        total_ms as f64 / files as f64
+    };
+    format!(
+        "delete_timing files={files} total_ms={total_ms} ms_per_file={avg:.1} \
+         log_write_ms={log_write_ms}"
+    )
+}
+
+pub fn delete_timing(files: u64, total_ms: u64, log_write_ms: u64) {
+    tracing::info!("{}", format_delete_timing(files, total_ms, log_write_ms));
 }
 
 /// "Start scan without saving": counts only, never a path.
@@ -407,11 +565,67 @@ mod tests {
     #[test]
     fn scan_start_line_shows_threads_and_priority() {
         let k = RootKinds::default();
-        let normal = format_scan_start(k, ScanPerformance::Balanced, Some(4), Some(false));
+        let normal = format_scan_start(k, ScanPerformance::Balanced, Some(4), Some(false), 0);
         assert!(normal.contains("scan_threads=4 scan_priority=normal"));
-        let low = format_scan_start(k, ScanPerformance::Low, Some(1), Some(true));
+        let low = format_scan_start(k, ScanPerformance::Low, Some(1), Some(true), 0);
         assert!(low.contains("scan_priority=background"));
-        let none = format_scan_start(k, ScanPerformance::Balanced, None, None);
-        assert!(none.contains("scan_threads=none scan_priority=none"));
+        let none = format_scan_start(k, ScanPerformance::Balanced, None, None, 3);
+        assert!(none.contains("scan_threads=none scan_priority=none exclusions=3"));
+    }
+
+    #[test]
+    fn scan_step_lines_have_times_and_rates() {
+        let mut t = ScanTimings::default();
+        t.record(1, 10, 10, 100);
+        t.record(1, 5000, 5000, 600);
+        t.record(3, 400, 4_194_304, 1000);
+        t.record(4, 100, 209_715_200, 1500);
+        t.record(4, 120, 209_715_200, 2500);
+        let lines = t.lines(3000);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(
+            lines[0],
+            "scan step name=walk ms=900 files=5000 files_per_s=5555"
+        );
+        assert!(lines[1].starts_with("scan step name=quick_compare ms=500 files=400"));
+        assert!(lines[2].contains("name=full_hash ms=1500 files=120 files_per_s=80"));
+        assert!(
+            lines[2].contains("bytes=209715200 mb_per_s=133"),
+            "{}",
+            lines[2]
+        );
+    }
+
+    #[test]
+    fn step_zero_and_out_of_range_are_ignored() {
+        let mut t = ScanTimings::default();
+        t.record(0, 1, 1, 1);
+        t.record(6, 1, 1, 1);
+        assert!(t.lines(10).is_empty());
+    }
+
+    #[test]
+    fn system_facts_line_has_no_quotes_and_unknowns_say_so() {
+        let l = format_system_facts(
+            Some(26100),
+            Some("24H2"),
+            Some(8),
+            Some(16 << 30),
+            Some("Intel(R) Core(TM) i5"),
+        );
+        assert_eq!(
+            l,
+            "system windows_build=26100 windows_release=24H2 logical_cores=8 total_ram_mb=16384 cpu=Intel(R) Core(TM) i5"
+        );
+        assert!(format_system_facts(None, None, None, None, None).contains("windows_build=unknown"));
+    }
+
+    #[test]
+    fn delete_timing_line_averages_per_file() {
+        assert_eq!(
+            format_delete_timing(4, 10, 3),
+            "delete_timing files=4 total_ms=10 ms_per_file=2.5 log_write_ms=3"
+        );
+        assert!(format_delete_timing(0, 0, 0).contains("ms_per_file=0.0"));
     }
 }

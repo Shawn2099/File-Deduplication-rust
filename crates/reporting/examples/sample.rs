@@ -15,7 +15,7 @@ fn main() {
         scanned_roots: [
             r"D:\Clients\Sri Lakshmi Traders\FY 2023-24",
             r"E:\Backup\Old Files",
-            r"\fileserver\accounts\Shared\Audit 2022",
+            r"\\fileserver\accounts\Shared\Audit 2022",
             r"C:\Users\Admin\Downloads",
         ]
         .iter()

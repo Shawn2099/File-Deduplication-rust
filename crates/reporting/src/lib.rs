@@ -33,15 +33,15 @@ pub struct ScanResultFile {
     pub sha256: String,
 }
 
-pub struct ClearVaultReportExporter;
+pub struct SoleCopyReportExporter;
 
-impl ClearVaultReportExporter {
+impl SoleCopyReportExporter {
     pub fn new() -> Self {
         Self
     }
 }
 
-impl Default for ClearVaultReportExporter {
+impl Default for SoleCopyReportExporter {
     fn default() -> Self {
         Self::new()
     }
@@ -62,7 +62,7 @@ fn temp_path_for(target: &Path) -> PathBuf {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "report".into());
-    target.with_file_name(format!(".{name}.clearvault-tmp"))
+    target.with_file_name(format!(".{name}.solecopy-tmp"))
 }
 
 /// Writes through `write` to a temporary file and renames it over `target`.
@@ -193,7 +193,7 @@ pub fn write_summary_bytes(bytes: &[u8], dir: &Path) -> Result<PathBuf, String> 
     Ok(target)
 }
 
-impl ReportExporter for ClearVaultReportExporter {
+impl ReportExporter for SoleCopyReportExporter {
     fn export_diagnostic_logs(&self, _log_dir: &Path, _output_zip: &Path) -> DomainResult<()> {
         Err(DomainError::Report(
             "Diagnostic log ZIP export pending logging setup.".into(),

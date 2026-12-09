@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const KEEP: usize = 20;
 /// Folder name under Local AppData (`%LOCALAPPDATA%\<identifier>`); must match tauri.conf.json.
-const IDENTIFIER: &str = "com.innovizta.clearvault-ca";
+const IDENTIFIER: &str = "com.innovizta.solecopy";
 
 /// Redacts one log line but keeps its first token (the timestamp), which would look like a file name.
 pub fn redact_log_line(line: &str) -> String {
@@ -163,7 +163,7 @@ pub fn crash_note(
     backtrace_text: &str,
 ) -> String {
     let mut s = format!(
-        "ClearVault CA crash note\nVersion: {version}\nTime (UTC): {time}\nThread: {thread_name}\nLocation: {}\nMessage: {}\nBacktrace:\n",
+        "SoleCopy crash note\nVersion: {version}\nTime (UTC): {time}\nThread: {thread_name}\nLocation: {}\nMessage: {}\nBacktrace:\n",
         relative_location(location),
         redact(message)
     );
@@ -216,7 +216,7 @@ fn prune(dir: &Path, keep: usize) {
     }
 }
 
-/// The per-user app folder `%LOCALAPPDATA%\com.innovizta.clearvault-ca` (settings, results,
+/// The per-user app folder `%LOCALAPPDATA%\com.innovizta.solecopy` (settings, results,
 /// logs). Single source for every per-user path. Never creates folders and never panics (the
 /// panic hook calls it).
 pub fn app_dir() -> Option<PathBuf> {
@@ -262,7 +262,7 @@ fn write_note(info: &std::panic::PanicHookInfo<'_>) {
     prune(&dir, KEEP);
 }
 
-const FATAL_TEXT: &str = "ClearVault CA stopped unexpectedly and needs to close. Please restart the app. If this keeps happening, restart your computer, or reinstall ClearVault CA (this also repairs the Microsoft Edge WebView2 component it needs), and contact support.";
+const FATAL_TEXT: &str = "SoleCopy stopped unexpectedly and needs to close. Please restart the app. If this keeps happening, restart your computer, or reinstall SoleCopy (this also repairs the Microsoft Edge WebView2 component it needs), and contact support.";
 
 /// Set once the fatal box has been shown, so nested panics never show it twice.
 static FATAL_SHOWN: AtomicBool = AtomicBool::new(false);
@@ -282,7 +282,7 @@ pub fn install() {
         previous(info);
         let name = std::thread::current().name().map(str::to_owned);
         if should_show_fatal(name.as_deref()) && !FATAL_SHOWN.swap(true, Ordering::SeqCst) {
-            let _ = std::panic::catch_unwind(|| platform::fatal::show("ClearVault CA", FATAL_TEXT));
+            let _ = std::panic::catch_unwind(|| platform::fatal::show("SoleCopy", FATAL_TEXT));
         }
     }));
 }

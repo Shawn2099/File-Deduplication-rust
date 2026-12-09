@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use testkit::{make_junction, Fixture, Subst};
 
-const PAYLOAD: &[u8] = b"ClearVault alias test payload 0123456789 0123456789";
+const PAYLOAD: &[u8] = b"SoleCopy alias test payload 0123456789 0123456789";
 
 fn scan(roots: Vec<PathBuf>) -> ScanResult {
     let config = ScanConfig {
@@ -36,7 +36,7 @@ fn all_paths(r: &ScanResult) -> Vec<PathBuf> {
 /// A protection set that matches nothing, built through the public constructor.
 fn nothing_protected() -> ProtectionSet {
     ProtectionSet::from_entries(vec![(
-        PathBuf::from(r"Z:\clearvault_never_exists"),
+        PathBuf::from(r"Z:\solecopy_never_exists"),
         ProtectionReason::Protected,
     )])
 }

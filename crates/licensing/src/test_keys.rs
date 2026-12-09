@@ -7,7 +7,7 @@
 use ed25519_dalek::SigningKey;
 use sha2::{Digest, Sha256};
 
-pub const TEST_KEY_LABEL: &[u8] = b"ClearVault CA TEST signing key - NOT FOR RELEASE";
+pub const TEST_KEY_LABEL: &[u8] = b"SoleCopy TEST signing key - NOT FOR RELEASE";
 
 /// The test private key (anyone can derive it; see the module note).
 pub fn test_signing_key() -> SigningKey {

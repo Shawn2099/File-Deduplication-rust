@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trial Scans Used — ClearVault CA</title>
+  <title>Trial Scans Used — SoleCopy</title>
   <link href="vendor/material-symbols.css" rel="stylesheet">
   <link href="app.css" rel="stylesheet">
   <link href="vendor/tailwind.css" rel="stylesheet">
@@ -18,7 +18,7 @@
           <div class="w-7 h-7 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center">
             <span class="material-symbols-outlined text-[17px]" aria-hidden="true">folder_managed</span>
           </div>
-          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">ClearVault CA</span>
+          <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">SoleCopy</span>
         </div>
 
         <div class="flex items-center gap-gutter-sm">
@@ -45,9 +45,9 @@
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified_user</span>
                 <span data-design-text-token="body-sm">Licence Management</span>
               </a>
-              <a href="about_clearvault.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
+              <a href="about_solecopy.html" role="menuitem" class="flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm">
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
-                <span data-design-text-token="body-sm">About ClearVault</span>
+                <span data-design-text-token="body-sm">About SoleCopy</span>
               </a>
               <div class="my-1 border-t border-light-outline-variant"></div>
               <button type="button" data-on-click="window.close()" role="menuitem" class="w-full flex items-center gap-gutter-sm px-3.5 py-2.5 text-light-on-surface hover:bg-light-surface-container-low font-body text-body-sm text-left">
@@ -81,7 +81,7 @@
               <span class="self-start px-2.5 py-1 rounded bg-light-surface-variant text-light-primary font-label text-label-sm tracking-wide" data-design-text-token="label-sm">TRIAL VERSION</span>
               <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Your Trial Scans Have Been Used</h1>
               <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                You have completed both scans available in the ClearVault CA trial.
+                You have completed both scans available in the SoleCopy trial.
               </p>
             </div>
 
@@ -126,11 +126,11 @@
       <footer class="shrink-0 border-t border-light-outline-variant bg-light-surface px-gutter-xl py-gutter-md">
         <div class="max-w-[780px] w-full mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
           <a href="scan_history.html" class="h-11 inline-flex items-center justify-center px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
-            <span data-design-text-token="body-md">Continue to ClearVault CA</span>
+            <span data-design-text-token="body-md">Continue to SoleCopy</span>
           </a>
 
           <div class="flex flex-wrap items-center gap-gutter-sm">
-            <button type="button" data-on-click="showToast(&#39;Contact our sales team at support@innoviztatechnologies.com&#39;)" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
+            <button type="button" data-on-click="showBuyDialog()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-body text-body-md transition-colors duration-state-change whitespace-nowrap">
               <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span>
               <span data-design-text-token="body-md">Contact Us to Purchase</span>
             </button>
@@ -157,5 +157,6 @@
 
   <script src="app.js"></script>
   <script src="wire/launch.js"></script>
+  <script src="wire/buy_dialog.js"></script>
   <script src="wire/licence_info.js"></script>
 </body></html>

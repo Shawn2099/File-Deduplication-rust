@@ -84,7 +84,7 @@
       if (isOn) {
         pendingProtectedToggleId = id;
         document.getElementById('admin-dialog-desc').textContent =
-          `Disabling "${label}" allows ClearVault to scan critical system or application folders, which may slow down scans and surface sensitive files. Administrator approval is required to continue.`;
+          `Disabling "${label}" allows SoleCopy to scan critical system or application folders, which may slow down scans and surface sensitive files. Administrator approval is required to continue.`;
         document.getElementById('admin-warning-dialog').classList.remove('hidden');
       } else {
         setSwitchState(id, true);

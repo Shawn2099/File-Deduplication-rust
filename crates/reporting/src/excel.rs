@@ -48,6 +48,8 @@ fn clean(s: &str) -> String {
 struct Styles {
     head: Format,
     count: Format,
+    /// Share % columns: one decimal, same right alignment as the counts.
+    percent: Format,
     title: Format,
     label: Format,
     wrap: Format,
@@ -62,6 +64,9 @@ fn styles() -> Styles {
             .set_background_color(Color::RGB(0x0037B0)),
         count: Format::new()
             .set_num_format(INDIAN_FMT)
+            .set_align(FormatAlign::Right),
+        percent: Format::new()
+            .set_num_format("0.0")
             .set_align(FormatAlign::Right),
         title: Format::new().set_bold().set_font_size(14),
         label: Format::new().set_bold(),
@@ -121,7 +126,7 @@ fn summary_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(),
     ws.set_name("Summary")?;
     ws.set_column_width(0, 36)?;
     ws.set_column_width(1, 90)?;
-    ws.write_string_with_format(0, 0, "ClearVault CA - Duplicate Files Report", &st.title)?;
+    ws.write_string_with_format(0, 0, "SoleCopy - Duplicate Files Report", &st.title)?;
     let mut row = 2u32;
     let mut text = |ws: &mut Worksheet, label: &str, value: &str| -> Result<(), XlsxError> {
         ws.write_string_with_format(row, 0, label, &st.label)?;
@@ -298,14 +303,19 @@ fn type_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(), Xl
         ws.write_number_with_format(row, 1, r.groups as f64, &st.count)?;
         ws.write_number_with_format(row, 2, r.extra_bytes as f64, &st.count)?;
         ws.write_string(row, 3, human_size(r.extra_bytes))?;
-        ws.write_number(row, 4, pct(r.extra_bytes, m.extra_bytes))?;
+        ws.write_number_with_format(row, 4, pct(r.extra_bytes, m.extra_bytes), &st.percent)?;
         row += 1;
     }
     ws.write_string_with_format(row, 0, "Total", &st.bold)?;
     ws.write_number_with_format(row, 1, m.groups as f64, &st.count)?;
     ws.write_number_with_format(row, 2, m.extra_bytes as f64, &st.count)?;
     ws.write_string(row, 3, human_size(m.extra_bytes))?;
-    ws.write_number(row, 4, if m.extra_bytes == 0 { 0.0 } else { 100.0 })?;
+    ws.write_number_with_format(
+        row,
+        4,
+        if m.extra_bytes == 0 { 0.0 } else { 100.0 },
+        &st.percent,
+    )?;
     ws.set_freeze_panes(1, 0)?;
     Ok(())
 }
@@ -331,7 +341,7 @@ fn location_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<()
         ws.write_number_with_format(row, 1, d.files as f64, &st.count)?;
         ws.write_number_with_format(row, 2, d.bytes as f64, &st.count)?;
         ws.write_string(row, 3, human_size(d.bytes))?;
-        ws.write_number(row, 4, pct(d.bytes, m.total_bytes))?;
+        ws.write_number_with_format(row, 4, pct(d.bytes, m.total_bytes), &st.percent)?;
         row += 1;
     }
     ws.write_string_with_format(row, 0, "Total", &st.bold)?;
@@ -346,7 +356,7 @@ fn location_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<()
         ws.write_number_with_format(row, 1, f.files as f64, &st.count)?;
         ws.write_number_with_format(row, 2, f.bytes as f64, &st.count)?;
         ws.write_string(row, 3, human_size(f.bytes))?;
-        ws.write_number(row, 4, pct(f.bytes, m.total_bytes))?;
+        ws.write_number_with_format(row, 4, pct(f.bytes, m.total_bytes), &st.percent)?;
         row += 1;
     }
     Ok(())
@@ -424,11 +434,14 @@ pub(crate) fn write_scan_workbook_with_limit(
     }
     wb.read_only_recommended();
     // The same data gives the same document date (the scan finish time).
-    if let Some(t) = model.scan_unix {
-        if let Some(created) = utc_excel_time(t) {
-            wb.set_properties(&DocProperties::new().set_creation_datetime(&created));
-        }
+    let mut props = DocProperties::new()
+        .set_title("SoleCopy scan result")
+        .set_author("SoleCopy")
+        .set_company(company(model));
+    if let Some(created) = model.scan_unix.and_then(utc_excel_time) {
+        props = props.set_creation_datetime(&created);
     }
+    wb.set_properties(&props);
 
     // About comes first but needs the sheet names, so it is filled in at the end.
     wb.add_worksheet().set_name("About").map_err(err)?;
@@ -468,6 +481,16 @@ pub(crate) fn write_scan_workbook_with_limit(
 
     wb.save(path).map_err(err)?;
     Ok(stats)
+}
+
+/// The licensed organisation, else "SoleCopy" (not the trial label).
+fn company<'a>(m: &'a ReportModel<'_>) -> &'a str {
+    let org = m.organisation.trim();
+    if org.is_empty() || org == domain::TRIAL_REPORT_LABEL {
+        "SoleCopy"
+    } else {
+        org
+    }
 }
 
 fn utc_excel_time(unix: i64) -> Option<ExcelDateTime> {
@@ -515,7 +538,7 @@ fn about_sheet(
 ) -> Result<(), XlsxError> {
     ws.set_column_width(0, 36)?;
     ws.set_column_width(1, 90)?;
-    ws.write_string_with_format(0, 0, "ClearVault CA - Scan result", &st.title)?;
+    ws.write_string_with_format(0, 0, "SoleCopy - Scan result", &st.title)?;
     let row = &mut 2u32;
     let org = if m.organisation.is_empty() {
         "TRIAL VERSION"
@@ -562,14 +585,14 @@ fn about_sheet(
         .map(|(n, r)| format!("{n} ({} rows)", indian(u64::from(*r))))
         .collect();
     put_text(ws, st, row, "File rows are on", &holders.join("; "))?;
-    put_text(ws, st, row, "ClearVault CA version", &m.app_version)?;
+    put_text(ws, st, row, "SoleCopy version", &m.app_version)?;
     *row += 1;
     put_text(
         ws,
         st,
         row,
         "About this workbook",
-        "This workbook shows the duplicate files found when the scan finished. ClearVault does \
+        "This workbook shows the duplicate files found when the scan finished. SoleCopy does \
          not change it after deletions; see Deletion log.csv in the same folder.",
     )?;
     put_text(
@@ -595,7 +618,7 @@ fn about_sheet(
             st,
             row,
             "Earlier version",
-            "Scan made with an earlier version; files deleted before 0.9.4 are not listed.",
+            "Scan made with an earlier version; files deleted with an earlier version are not listed.",
         )?;
     }
     if let Some(on) = &m.facts.xlsx_recreated_at {
@@ -604,7 +627,7 @@ fn about_sheet(
             st,
             row,
             "Re-created",
-            &format!("Re-created on {on} from ClearVault's copy of the scan."),
+            &format!("Re-created on {on} from SoleCopy's copy of the scan."),
         )?;
     }
     Ok(())

@@ -34,6 +34,7 @@
   let selBytes = 0;
   let running = false;
   let lastMode = "recycle";
+  let leftAloneCount = 0; // files the last preview refused ("will be left alone")
   let runId = ""; // delete_status keeps the last run, so only a status with this run_id counts
 
   // ---- Footer bar -------------------------------------------------------------------------
@@ -381,6 +382,7 @@
   async function preview(ids, mode) {
     const token = ++flowToken;
     lastMode = mode;
+    leftAloneCount = 0;
     const card = showModal({
       title: "Checking files…", icon: "hourglass_top",
       body: para("Nothing is changed yet."),
@@ -417,7 +419,7 @@
     box.className = "mt-0.5 h-5 w-5 rounded border-light-outline text-light-error focus:ring-light-error shrink-0";
     box.addEventListener("change", () => onChange(box.checked));
     const span = document.createElement("span");
-    span.textContent = `I understand these ${n(count)} files cannot be recovered`;
+    span.textContent = count === 1 ? "I understand this file cannot be recovered" : `I understand these ${n(count)} files cannot be recovered`;
     label.append(box, span);
     return label;
   }
@@ -426,6 +428,7 @@
     const rc = p.recyclable.count;
     const nb = p.no_bin.count;
     const alone = leftAlone(p);
+    leftAloneCount = p.blocked.length; // counted as Skipped in the result (never sent to the backend)
     if (rc + nb === 0) {
       const card = showModal({
         title: "No files can be deleted", icon: "info",
@@ -439,7 +442,7 @@
     if (mode === "recycle" && nb === 0) { // 2a
       const card = showModal({
         title: `Move ${files(rc)} to the Recycle Bin?`, icon: "delete",
-        body: stack(para(`Total size ${cv.formatBytes(p.recyclable.bytes)}. You can restore them from the Recycle Bin.`), alone),
+        body: stack(para(`Total size ${cv.formatBytes(p.recyclable.bytes)}. ${rc === 1 ? "You can restore it" : "You can restore them"} from the Recycle Bin.`), alone),
         buttons: [{ act: "cancel", label: "Cancel" }, { act: "confirm", label: "Confirm", kind: "primary" }],
         escape: closeModal,
       });
@@ -455,9 +458,9 @@
         understandBox(nb, (v) => { ok = v; card.querySelector('button[data-act="confirm"]').disabled = !v; }),
         alone);
       const buttons = [{ act: "cancel", label: "Cancel" }];
-      if (rc > 0) buttons.push({ act: "skip", label: `Skip these ${n(nb)}`, kind: "plain" });
+      if (rc > 0) buttons.push({ act: "skip", label: nb === 1 ? "Skip this file" : `Skip these ${n(nb)}`, kind: "plain" });
       buttons.push({ act: "confirm", label: "Confirm", kind: "danger", disabled: true });
-      const card = showModal({ title: "Some files cannot go to the Recycle Bin", icon: "warning", danger: true, body, buttons, escape: closeModal });
+      const card = showModal({ title: nb === 1 ? "A file cannot go to the Recycle Bin" : "Some files cannot go to the Recycle Bin", icon: "warning", danger: true, body, buttons, escape: closeModal });
       return wire(card, {
         cancel: closeModal,
         skip: () => { const skip = new Set(p.no_bin.ids); start(ids.filter((id) => !skip.has(id)), []); },
@@ -468,7 +471,7 @@
     // 2c: permanent
     let ok = false;
     const body = stack(
-      para(`These ${files(nb)} will be deleted permanently. They will not go to the Recycle Bin and cannot be restored.`, "font-body text-body-md text-light-on-surface"),
+      para(nb === 1 ? "This file will be deleted permanently. It will not go to the Recycle Bin and cannot be restored." : `These ${files(nb)} will be deleted permanently. They will not go to the Recycle Bin and cannot be restored.`, "font-body text-body-md text-light-on-surface"),
       para(`Total size ${cv.formatBytes(p.no_bin.bytes)}.`),
       understandBox(nb, (v) => { ok = v; card.querySelector('button[data-act="confirm"]').disabled = !v; }),
       alone);
@@ -494,7 +497,7 @@
     try {
       started = await callDelete("start_delete", { fileIds, mode, confirmedPermanentIds: confirmed });
     } catch (e) {
-      return failModal(e); // record_unavailable / no Recycle Bin session: the backend's message
+      return failModal(e); // no Recycle Bin session: the backend's message
     } finally {
       starting = false;
     }
@@ -565,6 +568,7 @@
     const gen = ++pollGen;
     const stopBtn = { act: "stop", label: stopping ? "Stopping…" : "Stop", kind: "plain", disabled: stopping };
     line = para("Starting…", "font-body text-body-md text-light-on-surface");
+    samples = [];
     const track = document.createElement("div");
     track.className = "w-full h-2 rounded-full bg-light-surface-variant overflow-hidden";
     bar2 = document.createElement("div");
@@ -587,6 +591,25 @@
     poll(gen);
   }
 
+  // Time left from the rate over the last ~20 s of polls. Empty until >= 10 files and >= 3 s.
+  let samples = [];
+  function timeLeft(st) {
+    const now = Date.now();
+    samples.push({ t: now, done: st.done });
+    while (samples.length > 2 && now - samples[0].t > 20000) samples.shift();
+    const first = samples[0];
+    const elapsed = (now - samples[0].t) / 1000;
+    const total = (now - (samples.startT || (samples.startT = first.t))) / 1000;
+    if (st.done < 10 || total < 3 || elapsed < 3) return "";
+    const rate = (st.done - first.done) / elapsed;
+    if (!(rate > 0)) return "";
+    const secs = (st.total - st.done) / rate;
+    if (!Number.isFinite(secs) || secs < 0) return "";
+    if (secs < 60) return " · less than a minute left";
+    const mins = Math.round(secs / 60);
+    return ` · about ${n(mins)} min left`;
+  }
+
   async function poll(gen) {
     let st;
     try { st = await cv.invoke("delete_status"); } catch (_) { if (gen === pollGen) pollTimer = setTimeout(() => poll(gen), 500); return; }
@@ -596,7 +619,7 @@
       return;
     }
     if (!st.finished) {
-      if (line) line.textContent = `Deleting files… ${n(st.done)} of ${n(st.total)}`;
+      if (line) line.textContent = `Deleting files… ${n(st.done)} of ${n(st.total)}${stopping ? "" : timeLeft(st)}`;
       if (bar2) bar2.style.width = st.total ? `${Math.min(100, Math.round((st.done / st.total) * 100))}%` : "0%";
       pollTimer = setTimeout(() => poll(gen), POLL_MS);
       return;
@@ -633,7 +656,7 @@
     const count = (r) => out.filter((o) => o.result === r).length;
     const skipped = out.filter((o) => o.result === "skipped");
     const stoppedBefore = skipped.filter((o) => o.reason === "not_attempted").length;
-    const otherSkipped = skipped.length - stoppedBefore;
+    const otherSkipped = skipped.length - stoppedBefore + leftAloneCount;
     const byWindows = count("deleted_permanently_by_windows");
     const unconfirmed = count("deleted_unconfirmed");
     const byUser = out.length ? count("deleted") : st.deleted;
@@ -657,10 +680,10 @@
     };
     if (st.halted) {
       notice(byWindows || !unconfirmed
-        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. ClearVault CA stopped, and the remaining files were not touched. The file is listed in Deletion log.csv."
-        : "A file disappeared and could not be confirmed as deleted. ClearVault CA stopped, and the remaining files were not touched. It is listed in Deletion log.csv.");
+        ? "Windows deleted a file permanently instead of moving it to the Recycle Bin. SoleCopy stopped, and the remaining files were not touched. The file is listed in Deletion log.csv."
+        : "A file disappeared and could not be confirmed as deleted. SoleCopy stopped, and the remaining files were not touched. It is listed in Deletion log.csv.");
     }
-    if (st.record_failed) notice("The deletion log could not be saved in ClearVault's database, so ClearVault CA stopped after that file.");
+    if (st.record_failed) notice("The deletion log could not be saved in SoleCopy's database, so SoleCopy stopped after that file.");
     if (st.log_message) {
       const d = document.createElement("div");
       d.className = "rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant p-gutter-sm font-body text-body-sm";
@@ -676,18 +699,22 @@
       r.className = "px-gutter-sm py-2 flex flex-col gap-0.5";
       const path = document.createElement("span");
       path.className = "font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]";
-      path.textContent = o.path;
+      path.textContent = cv.displayPath(o.path);
       const what = document.createElement("span");
       what.className = "font-body text-body-sm text-light-on-surface-variant";
       what.textContent = `${cv.formatBytes(o.size)} · ${o.result === "skipped" ? o.reason_text || "Skipped" : LABEL[o.result] || o.result}`;
       r.append(path, what);
       rowsWrap.appendChild(r);
     });
-    const more = out.length > MAX_ROWS ? para("The full list is in Deletion log.csv in the scan folder.", "font-body text-body-sm text-light-on-surface-variant") : null;
+    const more = out.length > MAX_ROWS ? para("The full list is in Deletion log.csv in the scan's reports folder.", "font-body text-body-sm text-light-on-surface-variant") : null;
 
-    const buttons = [{ act: "record", label: "Open folder" }];
-    if (again.length) buttons.push({ act: "again", label: "Try again" });
-    if (refused.length) buttons.push({ act: "perm", label: "Delete these permanently…", kind: "dangerOutline" });
+    const buttons = [{ act: "record", label: "Open Reports Folder" }];
+    // After a deliberate Stop (not a halt or a log failure) the retry list is just the files
+    // not yet tried: say "continue".
+    const continuing = st.stopped && !st.halted && !st.record_failed && again.length > 0 && again.length === stoppedBefore;
+    const continueLabel = again.length === 1 ? "Continue with the remaining file" : `Continue with the remaining ${n(again.length)}`;
+    if (again.length) buttons.push({ act: "again", label: continuing ? continueLabel : "Try again" });
+    if (refused.length) buttons.push({ act: "perm", label: refused.length === 1 ? "Delete this permanently…" : "Delete these permanently…", kind: "dangerOutline" });
     buttons.push({ act: "done", label: "Done", kind: "primary" });
 
     const title = st.halted ? "Deleting stopped: Windows deleted a file permanently"
@@ -696,7 +723,7 @@
     const card = showModal({
       title, icon: st.halted || st.record_failed ? "warning" : "check_circle", danger: !!(st.halted || st.record_failed), wide: true,
       body: stack(...notices, counts, out.length ? rowsWrap : null, more),
-      buttons, focus: "done", escape: null,
+      buttons, focus: "done", escape: finish, // Esc is Done, never Continue or Try again
     });
     wire(card, {
       record: async () => { try { await cv.invoke("open_reports_folder", { scan: true }); } catch (e) { showToast(String(e)); } },

@@ -262,6 +262,7 @@
         folder = ((await cv.invoke("pick_folders", { title: "Choose a folder for the deletion log" })) || [])[0] || "";
         if (!folder) continue; // nothing picked: ask again
         await cv.invoke("save_scan_report_to", { folder });
+        await cv.offerReportFolder(folder);
       } catch (e) {
         reset();
         return setError((e && e.message) || String(e));

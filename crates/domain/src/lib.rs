@@ -1,4 +1,4 @@
-//! Shared domain models, error types, and decoupled service traits for ClearVault CA.
+//! Shared domain models, error types, and decoupled service traits for SoleCopy.
 //!
 //! This crate has zero dependencies on UI frameworks, Tauri, or specific scan/export engines.
 //! Every type that crosses the IPC boundary is mirrored in `ui/src/types/domain.ts`
@@ -84,7 +84,7 @@ pub struct AppSettings {
     pub allow_file_deletion: bool,
     pub custom_excluded_folders: Vec<PathBuf>,
     /// Parent folder for the per-scan report folders; `None` means the default
-    /// (`Documents\ClearVault Reports`).
+    /// (`Documents\SoleCopy Reports`).
     #[serde(default)]
     pub report_folder: Option<PathBuf>,
     /// The user kept a reports folder that is inside a cloud-sync folder (warned once).
@@ -700,6 +700,12 @@ pub struct FileRow {
     pub id: u64,
     pub path: PathBuf,
     pub file_name: String,
+    /// The search text matched this copy's file name. `false` when there is no search.
+    #[serde(default)]
+    pub name_match: bool,
+    /// The folder name(s), in the copy's own case, that matched the search rule on this copy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_match: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -796,7 +802,7 @@ impl LicenceInfo {
 /// Why a licence action failed. The UI maps each to its own dialog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LicenceError {
-    /// The licence key is not in the `CVCA-XXXX-XXXX-XXXX-XXXX` form or its check digit fails.
+    /// The licence key is not in the `SC-XXXX-XXXX-XXXX-XXXX` form or its check digit fails.
     InvalidKey,
     /// The organisation name is empty, too long or has control characters.
     InvalidOrganisation,
@@ -1149,7 +1155,7 @@ mod tests {
             diagnostic_logging_enabled: true,
             allow_file_deletion: false,
             custom_excluded_folders: vec![PathBuf::from(r"D:\Archive")],
-            report_folder: Some(PathBuf::from(r"D:\Reports\ClearVault Reports")),
+            report_folder: Some(PathBuf::from(r"D:\Reports\SoleCopy Reports")),
             report_folder_cloud_ok: true,
         };
         let text = serde_json::to_string(&s).unwrap();
@@ -1349,11 +1355,15 @@ mod tests {
                         id: 1,
                         path: PathBuf::from(r"C:\x\a.pdf"),
                         file_name: "a.pdf".into(),
+                        name_match: false,
+                        folder_match: None,
                     },
                     FileRow {
                         id: 2,
                         path: PathBuf::from(r"D:\y\a.pdf"),
                         file_name: "a.pdf".into(),
+                        name_match: false,
+                        folder_match: None,
                     },
                 ],
             }],

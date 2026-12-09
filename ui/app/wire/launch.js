@@ -57,14 +57,14 @@
     // The window was reloaded while a scan runs: go back to its progress.
     // (Not right after the user cancelled: the scan may still be stopping.)
     let justCancelled = false;
-    try { justCancelled = Date.now() - Number(sessionStorage.getItem("cvCancelledAt") || 0) < 15000; } catch (_) {}
+    try { justCancelled = Date.now() - Number(sessionStorage.getItem("scCancelledAt") || 0) < 15000; } catch (_) {}
     if (s.scan_running && !justCancelled) { location.replace("scan_progress.html"); return; }
     if (s.interrupted_previous) showInterrupted();
     const notes = [];
     if (s.settings_recovered) notes.push("Your settings could not be read, so the defaults were restored.");
     if (s.snapshot_recovered) notes.push("Your previous scan results could not be read and were reset.");
     // Not one-shot: reported on every launch while the results database cannot be opened.
-    if (s.persistence_unavailable) notes.push("Scan results can't be saved on this computer right now. Restart ClearVault CA; if this keeps happening, contact support.");
+    if (s.persistence_unavailable) notes.push("Scan results can't be saved on this computer right now. Restart SoleCopy; if this keeps happening, contact support.");
     if (notes.length) toast(notes.join(" "), !!s.persistence_unavailable);
   }).catch(() => { /* notices are optional: never block the page */ });
 })();

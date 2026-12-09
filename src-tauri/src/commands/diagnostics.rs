@@ -21,9 +21,9 @@ pub fn open_logs_folder() -> IpcResult<()> {
         .map_err(|_| err())
 }
 
-/// True for the daily log files (`clearvault.*.log`) and crash notes (`crash-*.txt`).
+/// True for the daily log files (`solecopy.*.log`) and crash notes (`crash-*.txt`).
 fn is_log_file(name: &str) -> bool {
-    (name.starts_with("clearvault.") && name.ends_with(".log"))
+    (name.starts_with("solecopy.") && name.ends_with(".log"))
         || (name.starts_with("crash-") && name.ends_with(".txt"))
 }
 
@@ -36,7 +36,7 @@ pub fn build_log_zip(logs_dir: &Path, version: &str) -> std::io::Result<Vec<u8>>
     zip.start_file("README.txt", options)?;
     write!(
         zip,
-        "ClearVault CA {version} diagnostic logs. File names and paths are removed."
+        "SoleCopy {version} diagnostic logs. File names and paths are removed."
     )?;
     let mut names: Vec<String> = std::fs::read_dir(logs_dir)
         .into_iter()
@@ -69,7 +69,7 @@ pub async fn export_diagnostic_logs(app: AppHandle) -> IpcResult<Option<String>>
             .dialog()
             .file()
             .set_title("Save diagnostic logs")
-            .set_file_name("ClearVault_Logs.zip")
+            .set_file_name("SoleCopy_Logs.zip")
             .add_filter("ZIP file", &["zip"])
             .blocking_save_file()
     })
@@ -113,7 +113,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
-            dir.join("clearvault.2026-12-01.log"),
+            dir.join("solecopy.2026-12-01.log"),
             "2026-12-07T10:15:30.123456Z  INFO x: failed on C:\\Users\\a\\secret.pdf and \"Q1 Report.xlsx\"\n",
         )
         .unwrap();
@@ -133,8 +133,8 @@ mod tests {
             names,
             [
                 "README.txt",
-                "clearvault.2026-12-01.log",
-                "crash-20261201-101010-000.txt"
+                "crash-20261201-101010-000.txt",
+                "solecopy.2026-12-01.log"
             ]
         );
         for name in &names {
@@ -149,7 +149,7 @@ mod tests {
             );
         }
         let mut log = String::new();
-        zip.by_name("clearvault.2026-12-01.log")
+        zip.by_name("solecopy.2026-12-01.log")
             .unwrap()
             .read_to_string(&mut log)
             .unwrap();

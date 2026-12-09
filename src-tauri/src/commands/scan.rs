@@ -384,7 +384,7 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
     // Protections and roots are resolved together (a typed root can be an alias of another
     // volume), and every scan root must be readable, before anything starts. Listing a
     // network share can be slow, so this runs off the UI thread.
-    // D4: the reports folder is protected like ClearVault's own data folder (not saved).
+    // D4: the reports folder is protected like SoleCopy's own data folder (not saved).
     let resolve_settings = crate::reports::with_reports_excluded(&settings);
     let prepared = tauri::async_runtime::spawn_blocking(move || {
         let prepared = prepare_scan(&roots, &resolve_settings, &own_data).map_err(|e| match e {
@@ -455,6 +455,7 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
         }
     }
 
+    let exclusions = config.excluded_folders.len();
     std::thread::spawn(move || {
         let started = Instant::now();
         let elapsed = move || started.elapsed().as_millis() as u64;
@@ -466,6 +467,7 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
             started,
             published: false,
         };
+        crate::events::system_facts_once();
         if crate::logging::is_enabled() {
             // Only the log needs the drive list; a failure just means folders are not told apart.
             let drives = scanner.list_drives().unwrap_or_default();
@@ -474,9 +476,12 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
                 performance,
                 core_engine::scan_pool::threads(),
                 core_engine::scan_pool::background(),
+                exclusions,
             );
         }
         let last_step = std::sync::atomic::AtomicU8::new(0);
+        // Per-step timings for the diagnostic log; only filled while logging is on.
+        let timings = std::sync::Mutex::new(crate::events::ScanTimings::default());
         // Per-thread; released on every exit path, including a panic unwind.
         let _keep_awake = platform::power::KeepAwake::new();
         let shared = app.state::<Shared>();
@@ -486,6 +491,14 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
             let mut tracker = tracker.lock().unwrap_or_else(|e| e.into_inner());
             let view = tracker.update(&p);
             crate::events::scan_stage(&last_step, &view, p.stage, elapsed());
+            if crate::logging::is_enabled() && p.step == view.step {
+                timings.lock().unwrap_or_else(|e| e.into_inner()).record(
+                    view.step,
+                    p.files_processed,
+                    p.done,
+                    elapsed(),
+                );
+            }
             let mut slot = shared.lock();
             if slot.generation != generation {
                 return;
@@ -521,6 +534,10 @@ async fn start_scan_inner(app: AppHandle, roots: Vec<String>, discard_log: bool)
                 },
             )
         });
+        if crate::logging::is_enabled() {
+            let t = timings.lock().unwrap_or_else(|e| e.into_inner());
+            crate::events::scan_steps(&t, elapsed());
+        }
         let mut totals = None;
         let end = match (end, pending.into_inner().unwrap_or_else(|e| e.into_inner())) {
             (
@@ -635,13 +652,15 @@ pub fn deletion_log_unsaved(path: &std::path::Path, locked: bool) -> IpcError {
 /// the scan pool). A problem is stored in the scan status, once, if this scan still owns it.
 fn spawn_report_thread(app: AppHandle, generation: u64) {
     let spawned = std::thread::Builder::new()
-        .name("clearvault-report".into())
+        .name("solecopy-report".into())
         .spawn(move || {
+            let xlsx_started = std::time::Instant::now();
             let outcome = {
                 let lock = app.state::<crate::reports::ReportLock>();
                 let guard = lock.lock();
                 crate::reports::ensure_scan_folder_app(&app, &guard)
             };
+            crate::events::report_xlsx(outcome.is_ok(), xlsx_started.elapsed().as_millis() as u64);
             if let Err(problem) = outcome {
                 tracing::warn!("scan report could not be saved");
                 let shared = app.state::<Shared>();
