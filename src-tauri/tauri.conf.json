@@ -50,6 +50,8 @@
       "webviewInstallMode": { "type": "offlineInstaller", "silent": true },
       "wix": {
         "upgradeCode": "1a83bf6a-4e13-584a-8a23-eba10ab37532",
+        "bannerPath": "wix/banner.bmp",
+        "dialogImagePath": "wix/dialog.bmp",
         "fragmentPaths": [
           "wix/programdata.wxs"
         ],
