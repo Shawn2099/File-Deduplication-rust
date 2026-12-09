@@ -9,7 +9,7 @@ SoleCopy finds exact duplicate files on your PC, on USB drives and on network dr
 - **Delete with your say-so.** Tick the copies you want to remove and confirm. They go to the Recycle Bin where Windows allows it, or are deleted permanently after you confirm. At least one copy of every file is always kept.
 - **Reports.** `Scan result.xlsx` is written when a scan finishes. **Create Report** makes a one-page `Summary report.pdf`. `Deletion log.csv` records every deletion. All are saved in `Documents\SoleCopy Reports`.
 - **Trial and licence.** The trial allows 2 scans, each showing the first 50 duplicate groups. A lifetime licence is activated offline with a text code or a file.
-- **Settings.** Scan protections, scan speed (Low, Balanced, High), Light or Dark appearance, and your own excluded folders.
+- **Settings.** Scan protections, scan speed (Low, Balanced, High), diagnostic logging, and your own excluded folders.
 
 ## What is new since the beta
 - **Activation by code.** Copy a request code, email it, and paste the activation code you get back. Files still work too.
