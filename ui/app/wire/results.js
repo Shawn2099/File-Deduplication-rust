@@ -513,7 +513,17 @@
     openPathContextMenu(e, filePaths.get(id) || "");
   });
 
-  window.locateInExplorer = (id) => revealFile(Number(id));
+  // Esc closes the row's right-click menu (it already closes on an outside click).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const menu = $("path-context-menu");
+    if (menu && !menu.classList.contains("hidden")) {
+      menu.classList.add("hidden");
+      e.preventDefault();
+    }
+  });
+
+  window.locateInExplorer =(id) => revealFile(Number(id));
   window.handleContextAction = function (action) {
     $("path-context-menu").classList.add("hidden");
     const id = contextFileId;
