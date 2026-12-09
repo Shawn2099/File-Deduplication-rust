@@ -726,6 +726,10 @@ mod tests {
         let dir = scratch("alias");
         let sys = dir.join("Windows");
         std::fs::create_dir_all(sys.join("System32")).unwrap();
+        // Long-form path, as Windows gives for real protected folders (CI temp dirs are 8.3).
+        let sys = std::fs::canonicalize(&sys)
+            .map(|p| PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\").to_string()))
+            .unwrap();
         let Some(alias) = testkit::Subst::new(&sys) else {
             return; // no free drive letter or no `subst`: skip
         };
