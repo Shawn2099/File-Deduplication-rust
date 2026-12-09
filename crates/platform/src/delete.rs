@@ -1024,6 +1024,23 @@ mod tests {
         assert!(!is_drive_root(Path::new(r"\\server\share\")));
     }
 
+    /// A share path never goes to the Recycle Bin (decided from the path alone, no I/O), so
+    /// network files always land in the permanent group with the "Network drive" reason.
+    #[cfg(windows)]
+    #[test]
+    fn share_paths_have_no_recycle_bin() {
+        for p in [
+            r"\\10.10.153.208\SoleCopyTest\Archive\a.txt",
+            r"\\?\UNC\srv\share\a.txt",
+        ] {
+            assert_eq!(
+                bin_check(Path::new(p), 1),
+                BinCheck::NoBin(NoBinReason::Network),
+                "{p}"
+            );
+        }
+    }
+
     fn obs() -> RecycleObservation {
         RecycleObservation {
             guard_aborted: false,

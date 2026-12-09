@@ -31,7 +31,9 @@ pub(crate) fn build_groups(
                 .into_iter()
                 .filter_map(|entry| {
                     // czkawka lowercases Windows paths; restore the real casing.
-                    let path = dunce::canonicalize(&entry.path).unwrap_or(entry.path.clone());
+                    let path = dunce::canonicalize(&entry.path)
+                        .map(|p| crate::plain_path::plain_form(&p))
+                        .unwrap_or(entry.path.clone());
                     if is_excluded(&path) || is_excluded(&entry.path) {
                         return None;
                     }
