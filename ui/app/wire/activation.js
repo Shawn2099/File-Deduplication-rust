@@ -199,7 +199,10 @@
     let title = "", text = "";
     if (e === "empty") text = "Paste the activation code, or choose the response file.";
     else if (e.code === "invalid_activation_response") {
-      if (fromText) {
+      if (fromText && /^\s*scr1/i.test(fromText)) {
+        title = "This is your request code";
+        text = "Send it to " + EMAIL + ". Paste the activation code they send back here (it starts with SCA1-).";
+      } else if (fromText) {
         title = "This activation code is not valid";
         text = "Check you copied all of it.";
       } else {
@@ -255,7 +258,7 @@
       render("activated", info);
       success(info);
     } catch (e) {
-      showImportError(e, !!text);
+      showImportError(e, text || "");
     } finally {
       setImporting(false);
     }
