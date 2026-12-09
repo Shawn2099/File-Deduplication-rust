@@ -11,7 +11,7 @@ SoleCopy finds exact duplicate files on your PC, on USB drives and on network dr
 - **Trial and licence.** The trial allows 2 scans, each showing the first 50 duplicate groups. A lifetime licence is activated offline with a text code or a file.
 - **Settings.** Scan protections, scan speed (Low, Balanced, High), diagnostic logging, and your own excluded folders.
 
-## What is new since the beta
+## What is new in 1.0
 - **Activation by code.** Copy a request code, email it, and paste the activation code you get back. Files still work too.
 - **Better search.** Search by part of a file name, a whole folder name, a folder sequence such as `Clients\2023`, or a pasted folder path (including Explorer's "Copy as path"). Each group shows why it matched.
 - **Faster results.** Opening or closing a group no longer redraws the whole list, and search is quicker on large scans.

@@ -36,16 +36,15 @@ Each group shows why it matched. Paths are matched as scanned. A mapped drive (`
 
 ## Deleting duplicate files
 You can delete ticked duplicate copies from the results. At least one copy of each file is always kept.
-- Choose **Recycle Bin** or **permanent delete**. Permanent delete asks you to confirm and cannot be undone.
+- Choose **Move to Recycle Bin** or **Delete permanently**. Deleting permanently asks you to confirm and cannot be undone.
 - Files on USB drives and network drives usually cannot go to the Recycle Bin. SoleCopy lists them and asks you to confirm before they are deleted permanently.
 - Moving files to the Recycle Bin works as it does in Explorer. If that drive's Recycle Bin is full, Windows removes its oldest items to make room.
 - Each scan has its own folder, `Documents\SoleCopy Reports\Scan <date> <time>`. It holds `Scan result.xlsx` (written when the scan finishes), `Deletion log.csv` (after you delete) and `Summary report.pdf` (when you click Create Report). You can change the parent folder in Settings.
 - A second scan in the same minute gets a folder ending in ` (2)`. Clicking Create Report again saves `Summary report (2).pdf`. Nothing is overwritten.
 - `Scan result.xlsx` is protected against accidental changes. To work on it, save a copy. The PDF prints the workbook's SHA-256 fingerprint so you can check it was not changed.
 - If `Deletion log.csv` is open in Excel during a delete, the delete still finishes. Close the file and SoleCopy adds the missing rows.
-- If the scan folder was deleted or moved, SoleCopy creates it again with the full log. If the folder cannot be reached (for example a USB drive is unplugged), SoleCopy asks before the next scan: choose another folder (it saves a new `Scan <date> <time>` folder there) or start the scan without saving the log.
+- If the scan folder was deleted or moved, SoleCopy creates it again with the full log. If the folder cannot be reached (for example a USB drive is unplugged), SoleCopy asks before the next scan: choose another folder (it saves a new `Scan <date> <time>` folder there) or choose **Start scan without saving**.
 - Keep the scan folder if you need the records: SoleCopy keeps deletion records only until the next scan.
-- Folders from older versions in `%LOCALAPPDATA%\com.innovizta.solecopy\deletion-records` are left as they were.
 - If Documents is inside OneDrive, SoleCopy warns you once. Files marked online-only still work, but keep the folder on this PC if you want it always available.
 - To switch deleting off, go to Settings > Deleting Files and turn off **Allow deleting files**.
 
