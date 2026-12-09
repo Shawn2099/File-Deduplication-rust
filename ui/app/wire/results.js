@@ -78,9 +78,9 @@
       <span class="material-symbols-outlined text-[26px]" aria-hidden="true">check_circle</span>
     </div>
     <div class="flex flex-col gap-1.5 max-w-[420px]">
-      <h2 class="font-headline text-headline-md text-light-on-surface">No Duplicate Files Found</h2>
-      <p class="font-body text-body-md text-light-on-surface-variant">Your scan is complete. No duplicate files were found in the selected locations.</p>
-    </div>${(() => { const n = noteRows(s); return n.length ? `<div class="flex flex-col gap-1 w-full text-left">${n.join("")}</div>` : ""; })()}${startLink}`);
+      <h2 class="font-headline text-headline-md text-light-on-surface">${s.trial_limited ? "All Trial Duplicates Handled" : "No Duplicate Files Found"}</h2>
+      <p class="font-body text-body-md text-light-on-surface-variant">${s.trial_limited ? "All duplicates shown in the trial have been handled. This scan found more duplicate groups than the trial shows. Activate SoleCopy to see them all." : "Your scan is complete. No duplicate files were found in the selected locations."}</p>
+    </div>${s.trial_limited ? '<a href="activate_lifetime_licence.html" class="h-10 inline-flex items-center px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Activate SoleCopy</a>' : ""}${(() => { const n = noteRows(s); return n.length ? `<div class="flex flex-col gap-1 w-full text-left">${n.join("")}</div>` : ""; })()}${startLink}`);
 
   // state_search_returned_no_results (sits inside the list)
   const noMatchCard = () => `

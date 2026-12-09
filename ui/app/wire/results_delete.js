@@ -417,7 +417,7 @@
     box.className = "mt-0.5 h-5 w-5 rounded border-light-outline text-light-error focus:ring-light-error shrink-0";
     box.addEventListener("change", () => onChange(box.checked));
     const span = document.createElement("span");
-    span.textContent = `I understand these ${n(count)} files cannot be recovered`;
+    span.textContent = count === 1 ? "I understand this file cannot be recovered" : `I understand these ${n(count)} files cannot be recovered`;
     label.append(box, span);
     return label;
   }
