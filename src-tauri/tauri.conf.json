@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "SoleCopy",
-  "version": "0.9.5",
+  "version": "1.0.0",
   "identifier": "com.innovizta.solecopy",
   "build": {
     "frontendDist": "../ui/app"
@@ -31,8 +31,10 @@
     "publisher": "Innovizta Technologies",
     "copyright": "Copyright (c) 2026 Innovizta Technologies",
     "shortDescription": "Find duplicate files on Windows PCs and servers",
+    "licenseFile": "../ui/app/eula.txt",
     "resources": {
-      "../ui/app/third_party_notices.txt": "THIRD_PARTY_NOTICES.txt"
+      "../ui/app/third_party_notices.txt": "THIRD_PARTY_NOTICES.txt",
+      "../ui/app/eula.txt": "EULA.txt"
     },
     "targets": [
       "msi"
@@ -44,9 +46,12 @@
       "icons/icon.ico"
     ],
     "windows": {
+      "allowDowngrades": false,
       "webviewInstallMode": { "type": "offlineInstaller", "silent": true },
       "wix": {
         "upgradeCode": "1a83bf6a-4e13-584a-8a23-eba10ab37532",
+        "bannerPath": "wix/banner.bmp",
+        "dialogImagePath": "wix/dialog.bmp",
         "fragmentPaths": [
           "wix/programdata.wxs"
         ],

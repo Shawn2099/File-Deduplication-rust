@@ -755,6 +755,7 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
     let run_started = Instant::now();
     let mut log_time = std::time::Duration::ZERO;
     let mut pending_ids: Vec<u64> = Vec::new();
+    let mut tail: Vec<DeletionRecord> = Vec::new();
     let mut handled: usize = 0;
     let mut roots: HashMap<String, bool> = HashMap::new();
     let end = run(
@@ -770,28 +771,34 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
             let rec = to_record(&o, hash, inp.mode, inp.run_id, inp.user, inp.pc);
             handled += 1;
             let mut record_failed = false;
-            let appended = inp.store.lock().append_deletion(&rec);
-            match appended {
-                Ok(id) => {
+            if matches!(o.result, FileResult::Skipped(Reason::NotAttempted)) {
+                // The not-attempted tail after Stop or a halt: no file is touched any more,
+                // so these rows are written in one transaction after the run ends.
+                tail.push(rec);
+            } else {
+                let appended = inp.store.lock().append_deletion(&rec);
+                match appended {
+                    Ok(id) => {
+                        let t = Instant::now();
+                        log.write(id, &rec);
+                        log_time += t.elapsed();
+                    }
+                    Err(e) => {
+                        // The database is the user's proof: stop after this file.
+                        tracing::warn!("deletion log row not saved: {e}");
+                        record_failed = true;
+                        inp.cancel.store(true, Ordering::Relaxed);
+                    }
+                }
+                if rec.is_gone() || missing_and_reachable(&o, &mut roots, inp.root_present) {
+                    pending_ids.push(o.id);
+                }
+                if pending_ids.len() >= STORE_BATCH || handled.is_multiple_of(STORE_BATCH) {
+                    flush(inp.store, &mut pending_ids);
                     let t = Instant::now();
-                    log.write(id, &rec);
+                    log.checkpoint(inp.store);
                     log_time += t.elapsed();
                 }
-                Err(e) => {
-                    // The database is the user's proof: stop after this file.
-                    tracing::warn!("deletion log row not saved: {e}");
-                    record_failed = true;
-                    inp.cancel.store(true, Ordering::Relaxed);
-                }
-            }
-            if rec.is_gone() || missing_and_reachable(&o, &mut roots, inp.root_present) {
-                pending_ids.push(o.id);
-            }
-            if pending_ids.len() >= STORE_BATCH || handled.is_multiple_of(STORE_BATCH) {
-                flush(inp.store, &mut pending_ids);
-                let t = Instant::now();
-                log.checkpoint(inp.store);
-                log_time += t.elapsed();
             }
             let mut d = inp.slot.lock();
             d.status.done += 1;
@@ -806,6 +813,21 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
     );
     flush(inp.store, &mut pending_ids);
     let t = Instant::now();
+    let mut tail_failed = false;
+    if !tail.is_empty() {
+        let saved = inp.store.lock().append_deletions(&tail);
+        match saved {
+            Ok(ids) => {
+                for (id, rec) in ids.into_iter().zip(&tail) {
+                    log.write(id, rec);
+                }
+            }
+            Err(e) => {
+                tracing::warn!("not-attempted log rows not saved: {e}");
+                tail_failed = true;
+            }
+        }
+    }
     log.checkpoint(inp.store);
     let log_pending = log.is_pending();
     let log_message = log.finish(inp.ctx, inp.lock);
@@ -819,6 +841,7 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
         .and_then(|f| f.report_dir)
         .map(|p| p.to_string_lossy().into_owned());
     let mut d = inp.slot.lock();
+    d.status.record_failed |= tail_failed;
     d.status.running = false;
     d.status.finished = true;
     d.status.halted = end == RunEnd::HaltedUnexpectedPermanent;
@@ -1770,6 +1793,103 @@ mod tests {
         assert_eq!(counting.touched.load(Ordering::SeqCst), 1);
         assert_eq!((s.recycled, s.skipped), (1, 2));
         assert_eq!(h.lock().deletion_counts().unwrap().rows, 0);
+    }
+
+    /// Raises the stop flag the first time a file is recycled, like a click on Stop.
+    struct StopAfterFirst {
+        cancel: std::sync::Mutex<Option<Arc<AtomicBool>>>,
+        touched: std::sync::atomic::AtomicUsize,
+    }
+
+    impl DeleteFs for StopAfterFirst {
+        fn same_size_and_mtime(&self, p: &Path, s: u64, m: i64) -> Result<bool, Missing> {
+            Fake.same_size_and_mtime(p, s, m)
+        }
+        fn identity(&self, p: &Path) -> Option<FileIdentity> {
+            Fake.identity(p)
+        }
+        fn bin_check(&self, p: &Path, s: u64) -> BinCheck {
+            Fake.bin_check(p, s)
+        }
+        fn recycle(&self, p: &Path) -> RecycleOutcome {
+            self.touched.fetch_add(1, Ordering::SeqCst);
+            if let Some(c) = self.cancel.lock().unwrap().as_ref() {
+                c.store(true, Ordering::Relaxed);
+            }
+            Fake.recycle(p)
+        }
+        fn delete_permanently(&self, p: &Path) -> PermanentOutcome {
+            Fake.delete_permanently(p)
+        }
+    }
+
+    #[test]
+    fn stop_mid_run_logs_every_not_attempted_file_exactly_once() {
+        let h = four_groups();
+        let env = Env::new();
+        let req = [
+            id_of(&h, "a.txt"),
+            id_of(&h, "b.txt"),
+            id_of(&h, "c.txt"),
+            id_of(&h, "y.txt"),
+            id_of(&h, "w.txt"),
+        ];
+        let loaded = load_groups(&h.lock(), &req).unwrap();
+        let (shared, slot) = (Shared::default(), DeleteSlot::default());
+        let cancel = slot.claim(&shared, 0, "run1", req.len() as u64).unwrap();
+        let fs = StopAfterFirst {
+            cancel: std::sync::Mutex::new(Some(cancel.clone())),
+            touched: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let ffs = real();
+        let ctx = env.ctx(&h, &ffs);
+        let log = RunLog::start(&ctx, &env.lock);
+        let confirmed = HashSet::new();
+        let prot = no_protections();
+        let end = execute(
+            &RunInput {
+                run_id: "run1",
+                req: &req,
+                mode: Mode::Recycle,
+                confirmed: &confirmed,
+                groups: &loaded.groups,
+                hashes: &loaded.hashes,
+                protections: &prot,
+                fs: &fs,
+                store: &h,
+                slot: &slot,
+                cancel: &cancel,
+                ctx: &ctx,
+                lock: &env.lock,
+                user: "me",
+                pc: "pc",
+                root_present: &|_| true,
+            },
+            log,
+        );
+        let s = slot.lock().status.clone();
+        assert_eq!(end, RunEnd::Stopped);
+        assert!(s.stopped && s.finished && !s.record_failed && !s.log_pending);
+        // Exactly one file was touched; the other four were not attempted.
+        assert_eq!(fs.touched.load(Ordering::SeqCst), 1);
+        assert_eq!((s.done, s.recycled, s.skipped), (5, 1, 4));
+        let counts = h.lock().deletion_counts().unwrap();
+        assert_eq!(
+            (counts.rows, counts.recycled, counts.not_attempted),
+            (5, 1, 4)
+        );
+        // Each tail file appears once in the CSV too.
+        let rows = csv_rows(&csv_path(&h));
+        assert_eq!(rows.len(), 6);
+        let text = std::fs::read_to_string(csv_path(&h)).unwrap();
+        assert_eq!(text.matches("Stopped before this file").count(), 4);
+        for name in ["b.txt", "c.txt", "y.txt", "w.txt"] {
+            let n = rows
+                .iter()
+                .filter(|r| r.iter().any(|c| c.ends_with(name)))
+                .count();
+            assert_eq!(n, 1, "{name}");
+        }
     }
 
     #[test]

@@ -684,6 +684,19 @@ impl Store {
         Ok(id)
     }
 
+    /// Adds many rows to the deletion log in ONE transaction (all or none) and returns their
+    /// ids in the same order. Used for the not-attempted tail of a stopped run, where no file
+    /// is touched any more, so a single flush replaces one per row.
+    pub fn append_deletions(&mut self, recs: &[DeletionRecord]) -> Result<Vec<i64>, StorageError> {
+        let tx = self.conn.transaction()?;
+        let mut ids = Vec::with_capacity(recs.len());
+        for rec in recs {
+            ids.push(Self::insert_deletion(&tx, rec)?);
+        }
+        tx.commit()?;
+        Ok(ids)
+    }
+
     fn insert_deletion(
         tx: &rusqlite::Transaction<'_>,
         rec: &DeletionRecord,

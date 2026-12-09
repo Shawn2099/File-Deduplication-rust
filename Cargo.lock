@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "core-engine"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "crossbeam-channel",
  "czkawka_core",
@@ -1574,7 +1574,7 @@ dependencies = [
 
 [[package]]
 name = "domain"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3500,7 +3500,7 @@ dependencies = [
 
 [[package]]
 name = "keygen-cli"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "domain",
  "ed25519-dalek",
@@ -3512,7 +3512,7 @@ dependencies = [
 
 [[package]]
 name = "keygen-web"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "domain",
  "ed25519-dalek",
@@ -3690,7 +3690,7 @@ dependencies = [
 
 [[package]]
 name = "licensing"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "domain",
  "ed25519-dalek",
@@ -4682,7 +4682,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "platform"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "windows 0.101.0",
  "windows-core 0.101.0",
@@ -5215,7 +5215,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "reporting"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "calamine",
  "domain",
@@ -5958,7 +5958,7 @@ dependencies = [
 
 [[package]]
 name = "solecopy"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "calamine",
  "core-engine",
@@ -6041,7 +6041,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "storage"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "domain",
  "rusqlite",
@@ -6839,7 +6839,7 @@ dependencies = [
 
 [[package]]
 name = "testkit"
-version = "0.9.5"
+version = "1.0.0"
 dependencies = [
  "sha2 0.10.9",
  "tempfile",
