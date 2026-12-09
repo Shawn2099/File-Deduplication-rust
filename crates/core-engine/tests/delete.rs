@@ -666,3 +666,176 @@ fn path_requested_in_another_group_is_never_the_kept_copy() {
         assert_eq!(fs.called("recycle"), 1);
     }
 }
+
+// ---- Network shares (SoleCopy 1.0.0 blocker: every share file was "Cannot be checked") ----
+
+const NET_A: &str = r"\\10.10.153.208\SoleCopyTest\Archive\a.txt";
+const NET_B: &str = r"\\10.10.153.208\SoleCopyTest\Archive\b.txt";
+const NET_C: &str = r"\\10.10.153.208\SoleCopyTest\Backup\c.txt";
+
+/// A share file as the real `bin_check` sees it: no Recycle Bin on a network path.
+fn add_net(fs: &Fake, path: &str, n: u8) {
+    fs.add(path, n);
+    fs.edit(path, |e| {
+        e.bin = BinCheck::NoBin(NoBinReason::Network);
+        e.identity = e.identity.map(|i| FileIdentity {
+            volume_serial: 7,
+            ..i
+        });
+    });
+}
+
+/// Group 1: two share copies (ids 1, 2) and one local copy (id 3).
+fn mixed_group() -> (Fake, Vec<GroupCopies>) {
+    let fs = Fake::new();
+    add_net(&fs, NET_A, 1);
+    add_net(&fs, NET_B, 2);
+    fs.add(r"C:\d\c.txt", 3);
+    let g = group(
+        1,
+        vec![file(1, NET_A), file(2, NET_B), file(3, r"C:\d\c.txt")],
+    );
+    (fs, vec![g])
+}
+
+#[test]
+fn share_files_go_to_the_permanent_group_with_the_network_reason() {
+    let (fs, groups) = mixed_group();
+    let p = preview(&[1, 2], Mode::Recycle, &groups, &none(), &fs);
+    assert!(p.blocked.is_empty(), "{:?}", p.blocked);
+    assert_eq!(p.recyclable.count, 0);
+    assert_eq!(p.no_bin.ids, vec![1, 2]);
+    assert_eq!(
+        p.no_bin.by_reason,
+        vec![ReasonCount {
+            reason: NoBinReason::Network,
+            count: 2,
+            bytes: 200
+        }]
+    );
+    // Not confirmed: nothing is touched, and nothing is ever recycled.
+    let d = go(&[1, 2], Mode::Recycle, &[], &groups, &none(), &fs);
+    assert_eq!(skipped(&d, 1), Reason::RecycleBinNotAvailable);
+    assert_eq!(fs.called("recycle") + fs.called("perm"), 0);
+    // Confirmed in pop-up 2b: deleted permanently, the local copy stays.
+    let d = go(&[1, 2], Mode::Recycle, &[1, 2], &groups, &none(), &fs);
+    assert_eq!(result(&d, 1), FileResult::DeletedPermanently);
+    assert_eq!(result(&d, 2), FileResult::DeletedPermanently);
+    for o in &d.out {
+        assert_eq!(o.kept_path.as_deref(), Some(Path::new(r"C:\d\c.txt")));
+    }
+    assert_eq!(fs.called("recycle"), 0);
+    assert_eq!(fs.called("perm"), 2);
+}
+
+#[test]
+fn local_copy_deleted_while_a_share_copy_stays() {
+    let (fs, groups) = mixed_group();
+    let d = go(&[3], Mode::Recycle, &[], &groups, &none(), &fs);
+    assert_eq!(result(&d, 3), FileResult::Recycled);
+    // Path order: the first share copy is the verified one that stays.
+    assert_eq!(d.out[0].kept_path.as_deref(), Some(Path::new(NET_A)));
+}
+
+#[test]
+fn share_copy_deleted_while_another_share_copy_stays() {
+    let fs = Fake::new();
+    add_net(&fs, NET_A, 1);
+    add_net(&fs, NET_C, 2);
+    let groups = vec![group(1, vec![file(1, NET_A), file(2, NET_C)])];
+    let d = go(&[1], Mode::Permanent, &[1], &groups, &none(), &fs);
+    assert_eq!(result(&d, 1), FileResult::DeletedPermanently);
+    assert_eq!(d.out[0].kept_path.as_deref(), Some(Path::new(NET_C)));
+}
+
+#[test]
+fn share_file_identity_checks_still_fail_closed() {
+    // No file id from the server: refused, never deleted.
+    let (fs, groups) = mixed_group();
+    fs.edit(NET_A, |e| e.identity = None);
+    let d = go(&[1], Mode::Permanent, &[1], &groups, &none(), &fs);
+    assert_eq!(skipped(&d, 1), Reason::CannotVerify);
+    // The only kept copy is the same file as the selected one (or a server that reports one
+    // id for every file): refused.
+    let (fs, groups) = mixed_group();
+    fs.edit(r"C:\d\c.txt", |e| e.identity = Some(ident(1)));
+    fs.edit(NET_A, |e| e.identity = Some(ident(1)));
+    let d = go(&[1, 2], Mode::Permanent, &[1, 2], &groups, &none(), &fs);
+    assert_eq!(skipped(&d, 1), Reason::SameFileAsOtherCopy);
+    // The kept local copy cannot be identified and the other share copy is requested too.
+    let (fs, groups) = mixed_group();
+    fs.edit(r"C:\d\c.txt", |e| e.identity = None);
+    let d = go(&[1, 2], Mode::Permanent, &[1, 2], &groups, &none(), &fs);
+    assert_eq!(skipped(&d, 1), Reason::NoVerifiedCopyLeft);
+    assert_eq!(skipped(&d, 2), Reason::NoVerifiedCopyLeft);
+    assert_eq!(fs.called("perm"), 0);
+}
+
+/// What an older scan stored: `\\?\UNC\...` paths. Read through `plain_form` (as the app's
+/// `load_groups` does) they delete like new scans; passed on unchanged they are refused.
+#[test]
+fn verbatim_share_paths_from_older_scans() {
+    use core_engine::plain_path::plain_form;
+    let verbatim = |p: &str| format!(r"\\?\UNC\{}", &p[2..]);
+    let stored = |id: u64, p: &str| FileRef {
+        id,
+        path: plain_form(Path::new(&verbatim(p))),
+        size: 100,
+        modified: Some(1000),
+    };
+    let (fs, _) = mixed_group();
+    let groups = vec![group(
+        1,
+        vec![stored(1, NET_A), stored(2, NET_B), file(3, r"C:\d\c.txt")],
+    )];
+    assert_eq!(groups[0].files[0].path, PathBuf::from(NET_A));
+    let p = preview(&[1, 3], Mode::Recycle, &groups, &none(), &fs);
+    assert!(p.blocked.is_empty(), "{:?}", p.blocked);
+    assert_eq!(p.recyclable.ids, vec![3]);
+    assert_eq!(p.no_bin.ids, vec![1]);
+
+    // Without the read-side normalisation the verbatim form is refused before any check.
+    let raw = vec![group(
+        1,
+        vec![file(1, &verbatim(NET_A)), file(3, r"C:\d\c.txt")],
+    )];
+    let p = preview(&[1], Mode::Permanent, &raw, &none(), &fs);
+    assert_eq!(p.blocked, vec![(1, Reason::CannotVerify)]);
+    // And a local copy whose only other copy is a raw verbatim share path has no kept copy.
+    let p = preview(&[3], Mode::Recycle, &raw, &none(), &fs);
+    assert_eq!(p.blocked, vec![(3, Reason::NoVerifiedCopyLeft)]);
+}
+
+/// One share file stored in two groups, once verbatim (older scan root form) and once plain:
+/// after `plain_form` both are one path, so requesting it in one group means it never counts
+/// as the copy that stays in the other.
+#[test]
+fn same_share_file_in_two_forms_is_one_path_for_rule_7() {
+    use core_engine::plain_path::plain_form;
+    let fs = Fake::new();
+    add_net(&fs, NET_A, 1);
+    add_net(&fs, NET_B, 2);
+    add_net(&fs, NET_C, 4);
+    let verbatim_a = plain_form(Path::new(&format!(r"\\?\UNC\{}", &NET_A[2..])));
+    let g1 = group(
+        1,
+        vec![
+            FileRef {
+                id: 1,
+                path: verbatim_a,
+                size: 100,
+                modified: Some(1000),
+            },
+            file(2, NET_B),
+        ],
+    );
+    let g2 = group(2, vec![file(3, NET_A), file(4, NET_C)]);
+    let groups = vec![g1, g2];
+    assert_eq!(
+        validate(&[2, 3], &groups, 10),
+        Err(RequestError::KeepOneCopy { group: 1 })
+    );
+    let p = preview(&[2, 3], Mode::Permanent, &groups, &none(), &fs);
+    assert_eq!(p.blocked, vec![(2, Reason::NoVerifiedCopyLeft)]);
+    assert_eq!(p.no_bin.ids, vec![3]);
+}

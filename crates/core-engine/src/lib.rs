@@ -14,6 +14,7 @@ pub mod delete;
 pub mod drives;
 pub mod engine;
 pub mod params;
+pub mod plain_path;
 pub mod prepare;
 pub mod progress;
 pub mod protections;

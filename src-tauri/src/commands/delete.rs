@@ -187,7 +187,7 @@ pub fn load_groups(store: &storage::Store, ids: &[u64]) -> Result<Loaded, storag
             .files
             .push(FileRef {
                 id: d.id,
-                path: d.path,
+                path: core_engine::plain_path::plain_form(&d.path),
                 size: d.size_bytes,
                 modified: d.modified,
             });
@@ -995,6 +995,36 @@ mod tests {
         assert_eq!(check_groups(&[1], &loaded.groups), Ok(()));
         let e = check_groups(&[1, 99], &loaded.groups).unwrap_err();
         assert_eq!(e.code, ErrorCode::InvalidInput);
+    }
+
+    /// A snapshot saved before the network fix holds `\\?\UNC\` paths: they load in the plain
+    /// form the delete checks accept. Unsafe names stay verbatim (and are refused).
+    #[cfg(windows)]
+    #[test]
+    fn older_scans_with_verbatim_share_paths_load_as_plain_paths() {
+        let h = store_with(vec![group(
+            "h",
+            &[
+                r"\\?\UNC\10.10.153.208\SoleCopyTest\Archive\a.txt",
+                r"\\?\C:\d\b.txt",
+                r"\\?\UNC\srv\share\x.txt.",
+            ],
+        )]);
+        let loaded = load_groups(&h.lock(), &[1]).unwrap();
+        let mut paths: Vec<PathBuf> = loaded.groups[0]
+            .files
+            .iter()
+            .map(|f| f.path.clone())
+            .collect();
+        paths.sort_by_key(|p| p.to_string_lossy().into_owned());
+        assert_eq!(
+            paths,
+            vec![
+                PathBuf::from(r"C:\d\b.txt"),
+                PathBuf::from(r"\\10.10.153.208\SoleCopyTest\Archive\a.txt"),
+                PathBuf::from(r"\\?\UNC\srv\share\x.txt."),
+            ]
+        );
     }
 
     #[test]

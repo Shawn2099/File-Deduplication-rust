@@ -173,7 +173,7 @@ impl DuplicateScanner for CzkawkaEngineAdapter {
             scanned_roots: config
                 .roots
                 .iter()
-                .map(|r| dunce::simplified(r).to_path_buf())
+                .map(|r| crate::plain_path::plain_form(r))
                 .collect(),
             total_files_scanned: files_scanned_estimate(
                 files_seen_while_collecting,
