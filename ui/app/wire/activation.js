@@ -218,6 +218,12 @@
     importResponse(text);
   };
 
+  // Esc closes the activation pop-up, same as its close (X) button.
+  document.addEventListener("keydown", (e) => {
+    const m = $("activation-modal-backdrop");
+    if (e.key === "Escape" && m && !m.classList.contains("hidden")) window.closeModal();
+  });
+
   // ---- on load: render from storage first, then switch to "activated" if licensed ----
   clearErrors();
   show("step3-error", false);

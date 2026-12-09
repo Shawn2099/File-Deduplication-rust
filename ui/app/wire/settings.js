@@ -252,6 +252,14 @@
     cv.invoke("get_protection_state").then(showProtection).catch((e) => showToast(`Could not check built-in protection: ${e}`));
   }
 
+  // Esc acts as the dialog's Cancel button.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const open = (id) => { const d = document.getElementById(id); return !!d && !d.classList.contains("hidden"); };
+    if (open("admin-warning-dialog")) cancelProtectedDisable();
+    else if (open("restore-dialog")) closeRestoreDialog();
+  });
+
   Promise.all([cv.invoke("get_settings"), cv.invoke("get_protection_state")]).then(([s, state]) => {
     loaded = s;
     apply(s);
