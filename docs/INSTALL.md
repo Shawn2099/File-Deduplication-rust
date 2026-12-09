@@ -6,7 +6,7 @@
 - About 300 MB of disk space during install. No internet connection is needed.
 
 ## Install
-1. Download `SoleCopy_0.9.5_x64.msi`.
+1. Download `SoleCopy_0.9.5_x64_en-US.msi`.
 2. Double-click it.
 3. Windows may show **"Windows protected your PC"**. The installer is not code-signed yet, so Windows does not recognise the publisher. Click **More info**, then **Run anyway**.
 4. Approve the administrator prompt and follow the installer.

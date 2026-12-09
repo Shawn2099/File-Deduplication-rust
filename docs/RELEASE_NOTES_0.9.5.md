@@ -1,6 +1,6 @@
 # SoleCopy 0.9.5 release notes
 
-Installer: `SoleCopy_0.9.5_x64.msi`. See [INSTALL.md](INSTALL.md).
+Installer: `SoleCopy_0.9.5_x64_en-US.msi`. See [INSTALL.md](INSTALL.md).
 
 ## What is new
 - **New name.** ClearVault CA is now **SoleCopy**. Licence keys now look like `SC-XXXX-XXXX-XXXX-XXXX`. The program is `solecopy.exe`, and reports go to `Documents\SoleCopy Reports` by default.
