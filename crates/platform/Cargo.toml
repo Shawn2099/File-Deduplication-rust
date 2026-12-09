@@ -10,6 +10,7 @@ description = "Safe wrappers around Windows APIs used by SoleCopy."
 [dependencies]
 windows = { version = "0.101", features = [
     "Win32_Foundation",
+    "Win32_NetworkManagement_WNet",
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
