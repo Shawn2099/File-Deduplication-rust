@@ -20,8 +20,11 @@ SoleCopy finds exact duplicate files on your PC, on USB drives and on network dr
 - **Clearer messages.** Report errors, delete progress (with a time-left estimate), stopping and continuing a delete, and the permanent-delete warning are clearer. The number of groups is called **Duplicate groups** everywhere.
 - **Buy and licence information.** **Contact Us to Purchase** shows the email address with a Copy button. About shows the Licence Agreement.
 - **Right-click menu.** Right-click a file path for **Show in Windows Explorer** and **Copy Full Path**. Double-clicking a path opens Explorer.
+- **Network drives.** Duplicates on network shares and mapped drives can be deleted (permanently, with a warning). Searching a mapped-drive path such as `Z:\Clients` finds the files on the share.
+- **Scan speed change.** Changing Low, Balanced or High asks to restart SoleCopy, so the new speed is used straight away.
 
 ## Known limitations
 - The installer is not code-signed yet. Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**.
-- Search matches paths as scanned. A mapped drive (`Z:\Share`) and the same folder as a network path (`\\server\share`) are different text, so search the way the scan listed it.
+- Files on network drives cannot go to the Recycle Bin, so SoleCopy deletes them permanently after you tick the warning.
+- A read-only file is skipped and never deleted. Remove the read-only setting in Windows first if you want it gone.
 - Activation codes are long (about 400 and 700 characters). Copy and paste them rather than typing.
