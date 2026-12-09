@@ -48,6 +48,8 @@ fn clean(s: &str) -> String {
 struct Styles {
     head: Format,
     count: Format,
+    /// Share % columns: one decimal, same right alignment as the counts.
+    percent: Format,
     title: Format,
     label: Format,
     wrap: Format,
@@ -62,6 +64,9 @@ fn styles() -> Styles {
             .set_background_color(Color::RGB(0x0037B0)),
         count: Format::new()
             .set_num_format(INDIAN_FMT)
+            .set_align(FormatAlign::Right),
+        percent: Format::new()
+            .set_num_format("0.0")
             .set_align(FormatAlign::Right),
         title: Format::new().set_bold().set_font_size(14),
         label: Format::new().set_bold(),
@@ -298,14 +303,19 @@ fn type_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<(), Xl
         ws.write_number_with_format(row, 1, r.groups as f64, &st.count)?;
         ws.write_number_with_format(row, 2, r.extra_bytes as f64, &st.count)?;
         ws.write_string(row, 3, human_size(r.extra_bytes))?;
-        ws.write_number(row, 4, pct(r.extra_bytes, m.extra_bytes))?;
+        ws.write_number_with_format(row, 4, pct(r.extra_bytes, m.extra_bytes), &st.percent)?;
         row += 1;
     }
     ws.write_string_with_format(row, 0, "Total", &st.bold)?;
     ws.write_number_with_format(row, 1, m.groups as f64, &st.count)?;
     ws.write_number_with_format(row, 2, m.extra_bytes as f64, &st.count)?;
     ws.write_string(row, 3, human_size(m.extra_bytes))?;
-    ws.write_number(row, 4, if m.extra_bytes == 0 { 0.0 } else { 100.0 })?;
+    ws.write_number_with_format(
+        row,
+        4,
+        if m.extra_bytes == 0 { 0.0 } else { 100.0 },
+        &st.percent,
+    )?;
     ws.set_freeze_panes(1, 0)?;
     Ok(())
 }
@@ -331,7 +341,7 @@ fn location_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<()
         ws.write_number_with_format(row, 1, d.files as f64, &st.count)?;
         ws.write_number_with_format(row, 2, d.bytes as f64, &st.count)?;
         ws.write_string(row, 3, human_size(d.bytes))?;
-        ws.write_number(row, 4, pct(d.bytes, m.total_bytes))?;
+        ws.write_number_with_format(row, 4, pct(d.bytes, m.total_bytes), &st.percent)?;
         row += 1;
     }
     ws.write_string_with_format(row, 0, "Total", &st.bold)?;
@@ -346,7 +356,7 @@ fn location_sheet(ws: &mut Worksheet, m: &ReportModel, st: &Styles) -> Result<()
         ws.write_number_with_format(row, 1, f.files as f64, &st.count)?;
         ws.write_number_with_format(row, 2, f.bytes as f64, &st.count)?;
         ws.write_string(row, 3, human_size(f.bytes))?;
-        ws.write_number(row, 4, pct(f.bytes, m.total_bytes))?;
+        ws.write_number_with_format(row, 4, pct(f.bytes, m.total_bytes), &st.percent)?;
         row += 1;
     }
     Ok(())
@@ -424,11 +434,14 @@ pub(crate) fn write_scan_workbook_with_limit(
     }
     wb.read_only_recommended();
     // The same data gives the same document date (the scan finish time).
-    if let Some(t) = model.scan_unix {
-        if let Some(created) = utc_excel_time(t) {
-            wb.set_properties(&DocProperties::new().set_creation_datetime(&created));
-        }
+    let mut props = DocProperties::new()
+        .set_title("SoleCopy scan result")
+        .set_author("SoleCopy")
+        .set_company(company(model));
+    if let Some(created) = model.scan_unix.and_then(utc_excel_time) {
+        props = props.set_creation_datetime(&created);
     }
+    wb.set_properties(&props);
 
     // About comes first but needs the sheet names, so it is filled in at the end.
     wb.add_worksheet().set_name("About").map_err(err)?;
@@ -468,6 +481,16 @@ pub(crate) fn write_scan_workbook_with_limit(
 
     wb.save(path).map_err(err)?;
     Ok(stats)
+}
+
+/// The licensed organisation, else "SoleCopy" (not the trial label).
+fn company<'a>(m: &'a ReportModel<'_>) -> &'a str {
+    let org = m.organisation.trim();
+    if org.is_empty() || org == domain::TRIAL_REPORT_LABEL {
+        "SoleCopy"
+    } else {
+        org
+    }
 }
 
 fn utc_excel_time(unix: i64) -> Option<ExcelDateTime> {

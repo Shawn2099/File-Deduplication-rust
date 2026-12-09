@@ -235,6 +235,38 @@ fn every_sheet_is_protected_and_read_only_is_recommended() {
 }
 
 #[test]
+fn document_properties_and_share_format_are_set() {
+    let r = sample();
+    let dir = tempfile::tempdir().unwrap();
+    for (org, company) in [("T", "T"), ("TRIAL VERSION", "SoleCopy")] {
+        let sub = dir.path().join(company);
+        std::fs::create_dir(&sub).unwrap();
+        let file = write(&r, org, facts(), &sub);
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&file.path).unwrap()).unwrap();
+        let mut read = |name: &str| -> String {
+            let mut s = String::new();
+            zip.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+            s
+        };
+        let core = read("docProps/core.xml");
+        assert!(
+            core.contains("<dc:title>SoleCopy scan result</dc:title>"),
+            "{core}"
+        );
+        assert!(core.contains("<dc:creator>SoleCopy</dc:creator>"), "{core}");
+        let app = read("docProps/app.xml");
+        assert!(
+            app.contains(&format!("<Company>{company}</Company>")),
+            "{app}"
+        );
+        // The Share % columns carry an explicit number format, and so do the counts.
+        let styles = read("xl/styles.xml");
+        assert!(styles.contains(r#"formatCode="0.0""#), "{styles}");
+        assert!(styles.contains("[&gt;=10000000]"), "{styles}");
+    }
+}
+
+#[test]
 fn write_scan_result_hashes_sets_read_only_and_never_overwrites() {
     let r = sample();
     let dir = tempfile::tempdir().unwrap();
