@@ -618,7 +618,7 @@ fn about_sheet(
             st,
             row,
             "Earlier version",
-            "Scan made with an earlier version; files deleted before 0.9.4 are not listed.",
+            "Scan made with an earlier version; files deleted with an earlier version are not listed.",
         )?;
     }
     if let Some(on) = &m.facts.xlsx_recreated_at {

@@ -146,9 +146,9 @@ fn estimated_totals_carry_the_earlier_version_line() {
         ..facts()
     };
     let t = flat(&render(&model(&r, "Acme", &f, &counts())));
-    assert!(
-        t.contains("Scan made with an earlier version; files deleted before 0.9.4 are not listed.")
-    );
+    assert!(t.contains(
+        "Scan made with an earlier version; files deleted with an earlier version are not listed."
+    ));
     let t = flat(&render(&model(&r, "Acme", &facts(), &counts())));
     assert!(!t.contains("earlier version"));
 }

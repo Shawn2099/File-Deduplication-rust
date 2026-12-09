@@ -413,7 +413,7 @@ impl<'e, 'a> Layout<'e, 'a> {
         if m.found_estimated {
             self.y += 2.0;
             self.para(
-                "Scan made with an earlier version; files deleted before 0.9.4 are not listed.",
+                "Scan made with an earlier version; files deleted with an earlier version are not listed.",
                 10.5,
                 false,
                 MUTED,
