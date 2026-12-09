@@ -17,6 +17,9 @@ readme = "README.md"
 license = "MIT"
 repository = "https://github.com/qarmin/czkawka"
 
+# Standalone workspace root, so the crate is never treated as a member of the SoleCopy workspace.
+[workspace]
+
 [lib]
 name = "czkawka_core"
 path = "src/lib.rs"

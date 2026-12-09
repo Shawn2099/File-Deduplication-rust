@@ -52,15 +52,28 @@ fn main() {
             let _ = writeln!(
                 dump,
                 "files_scanned={} groups={} extra_copies={} extra_bytes={} skipped={}",
-                r.total_files_scanned, r.total_groups, r.extra_copies, r.extra_copies_bytes, out.skipped_count
+                r.total_files_scanned,
+                r.total_groups,
+                r.extra_copies,
+                r.extra_copies_bytes,
+                out.skipped_count
             );
             let mut groups: Vec<String> = r
                 .groups
                 .iter()
                 .map(|g| {
-                    let mut s = format!("{} size={} extra={}\n", g.hash, g.file_size_bytes, g.extra_copies_bytes);
+                    let mut s = format!(
+                        "{} size={} extra={}\n",
+                        g.hash, g.file_size_bytes, g.extra_copies_bytes
+                    );
                     for f in &g.files {
-                        let _ = writeln!(s, "  {} | {} | {}", f.path.display(), f.size_bytes, f.modified_timestamp.unwrap_or(0));
+                        let _ = writeln!(
+                            s,
+                            "  {} | {} | {}",
+                            f.path.display(),
+                            f.size_bytes,
+                            f.modified_timestamp.unwrap_or(0)
+                        );
                     }
                     s
                 })
@@ -72,6 +85,11 @@ fn main() {
         }
     }
     times.sort_unstable();
-    println!("threads={threads} runs={runs} min_ms={} median_ms={} max_ms={}", times[0], times[times.len() / 2], times[times.len() - 1]);
+    println!(
+        "threads={threads} runs={runs} min_ms={} median_ms={} max_ms={}",
+        times[0],
+        times[times.len() / 2],
+        times[times.len() - 1]
+    );
     std::fs::write(&args[1], dump).unwrap();
 }
