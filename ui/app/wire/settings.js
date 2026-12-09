@@ -3,6 +3,7 @@
   if (!cv.inTauri) return;
   const esc = cv.escapeHtml;
   let loaded = null; // last settings known to be stored
+  let snapshot = null; // page state (see stateKey) when last loaded or saved; null until settings load
 
   // Drop the page's demo excluded folders until real settings load.
   customExcludedFolders = [];
@@ -168,6 +169,7 @@
     }
     const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
+    snapshot = stateKey();
     refreshProtection();
     showToast(perfChanged ? "Applies the next time you start SoleCopy." : okMessage);
     return true;
@@ -252,11 +254,70 @@
     cv.invoke("get_protection_state").then(showProtection).catch((e) => showToast(`Could not check built-in protection: ${e}`));
   }
 
+  // ---- Unsaved changes ---------------------------------------------------------------------
+  // The protection switches save themselves, so only the Save Changes fields count here.
+  function stateKey() {
+    return JSON.stringify([
+      selected(".perf-card", "data-perf") || "balanced",
+      selected(".theme-card", "data-theme") || "light",
+      isOn("toggle-diagnostics"),
+      isOn("toggle-allow-delete"),
+      customExcludedFolders.slice(),
+      reportFolder || null,
+      reportCloudOk,
+    ]);
+  }
+  const isDirty = () => snapshot !== null && stateKey() !== snapshot;
+
+  const discard = document.createElement("div");
+  discard.id = "discard-dialog";
+  discard.setAttribute("role", "dialog");
+  discard.setAttribute("aria-modal", "true");
+  discard.setAttribute("aria-labelledby", "discard-dialog-title");
+  discard.className = "hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md";
+  discard.innerHTML =
+    '<div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">' +
+      '<div class="flex items-start gap-gutter-md">' +
+        '<div class="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">edit_note</span></div>' +
+        '<div class="flex flex-col gap-gutter-sm">' +
+          '<h2 id="discard-dialog-title" class="font-headline text-headline-md text-light-on-surface">Discard Changes?</h2>' +
+          '<p class="font-body text-body-md text-light-on-surface-variant">You have unsaved changes. Do you want to discard them?</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">' +
+        '<button type="button" id="discard-leave" class="h-11 whitespace-nowrap px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg">Discard Changes</button>' +
+        '<button type="button" id="discard-stay" class="h-11 whitespace-nowrap px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg">Continue Editing</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(discard);
+  let leaveTo = null;
+  const closeDiscard = () => { discard.classList.add("hidden"); leaveTo = null; };
+  document.getElementById("discard-stay").addEventListener("click", closeDiscard);
+  document.getElementById("discard-leave").addEventListener("click", () => {
+    const href = leaveTo;
+    snapshot = null; // nothing left to protect
+    closeDiscard();
+    if (href) window.location.href = href;
+  });
+
+  // Links to another page: ask first when there are unsaved changes.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || !isDirty()) return;
+    const url = new URL(a.href, window.location.href);
+    if (url.protocol === "javascript:" || url.pathname === window.location.pathname) return; // same page (e.g. #anchor)
+    e.preventDefault();
+    leaveTo = url.href;
+    discard.classList.remove("hidden");
+    document.getElementById("discard-stay").focus();
+  }, true);
+
   // Esc acts as the dialog's Cancel button.
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const open = (id) => { const d = document.getElementById(id); return !!d && !d.classList.contains("hidden"); };
-    if (open("admin-warning-dialog")) cancelProtectedDisable();
+    if (open("discard-dialog")) closeDiscard();
+    else if (open("admin-warning-dialog")) cancelProtectedDisable();
     else if (open("restore-dialog")) closeRestoreDialog();
   });
 
@@ -264,5 +325,6 @@
     loaded = s;
     apply(s);
     showProtection(state);
+    snapshot = stateKey();
   }).catch((e) => showToast(`Could not load settings: ${e}`));
 })();
