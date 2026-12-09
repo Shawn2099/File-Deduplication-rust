@@ -34,6 +34,7 @@
   let selBytes = 0;
   let running = false;
   let lastMode = "recycle";
+  let leftAloneCount = 0; // files the last preview refused ("will be left alone")
   let runId = ""; // delete_status keeps the last run, so only a status with this run_id counts
 
   // ---- Footer bar -------------------------------------------------------------------------
@@ -381,6 +382,7 @@
   async function preview(ids, mode) {
     const token = ++flowToken;
     lastMode = mode;
+    leftAloneCount = 0;
     const card = showModal({
       title: "Checking files…", icon: "hourglass_top",
       body: para("Nothing is changed yet."),
@@ -426,6 +428,7 @@
     const rc = p.recyclable.count;
     const nb = p.no_bin.count;
     const alone = leftAlone(p);
+    leftAloneCount = p.blocked.length; // counted as Skipped in the result (never sent to the backend)
     if (rc + nb === 0) {
       const card = showModal({
         title: "No files can be deleted", icon: "info",
@@ -653,7 +656,7 @@
     const count = (r) => out.filter((o) => o.result === r).length;
     const skipped = out.filter((o) => o.result === "skipped");
     const stoppedBefore = skipped.filter((o) => o.reason === "not_attempted").length;
-    const otherSkipped = skipped.length - stoppedBefore;
+    const otherSkipped = skipped.length - stoppedBefore + leftAloneCount;
     const byWindows = count("deleted_permanently_by_windows");
     const unconfirmed = count("deleted_unconfirmed");
     const byUser = out.length ? count("deleted") : st.deleted;
