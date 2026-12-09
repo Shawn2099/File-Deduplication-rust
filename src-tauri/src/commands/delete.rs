@@ -752,6 +752,8 @@ fn flush(store: &StoreHandle, ids: &mut Vec<u64>) {
 /// that file), then the CSV row (a CSV failure only marks the CSV pending and never stops
 /// the run). The live results are updated every `STORE_BATCH` files and at the end.
 pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
+    let run_started = Instant::now();
+    let mut log_time = std::time::Duration::ZERO;
     let mut pending_ids: Vec<u64> = Vec::new();
     let mut handled: usize = 0;
     let mut roots: HashMap<String, bool> = HashMap::new();
@@ -770,7 +772,11 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
             let mut record_failed = false;
             let appended = inp.store.lock().append_deletion(&rec);
             match appended {
-                Ok(id) => log.write(id, &rec),
+                Ok(id) => {
+                    let t = Instant::now();
+                    log.write(id, &rec);
+                    log_time += t.elapsed();
+                }
                 Err(e) => {
                     // The database is the user's proof: stop after this file.
                     tracing::warn!("deletion log row not saved: {e}");
@@ -783,7 +789,9 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
             }
             if pending_ids.len() >= STORE_BATCH || handled.is_multiple_of(STORE_BATCH) {
                 flush(inp.store, &mut pending_ids);
+                let t = Instant::now();
                 log.checkpoint(inp.store);
+                log_time += t.elapsed();
             }
             let mut d = inp.slot.lock();
             d.status.done += 1;
@@ -797,9 +805,11 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
         },
     );
     flush(inp.store, &mut pending_ids);
+    let t = Instant::now();
     log.checkpoint(inp.store);
     let log_pending = log.is_pending();
     let log_message = log.finish(inp.ctx, inp.lock);
+    log_time += t.elapsed();
     let scan_folder = inp
         .store
         .lock()
@@ -818,6 +828,13 @@ pub fn execute(inp: &RunInput, mut log: RunLog) -> RunEnd {
     d.status.scan_folder = scan_folder;
     d.status.outcomes = Some(std::mem::take(&mut d.outcomes));
     crate::events::delete_finished(&d.status);
+    if crate::logging::is_enabled() {
+        crate::events::delete_timing(
+            handled as u64,
+            run_started.elapsed().as_millis() as u64,
+            log_time.as_millis() as u64,
+        );
+    }
     end
 }
 

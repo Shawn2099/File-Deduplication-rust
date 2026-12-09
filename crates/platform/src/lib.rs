@@ -13,6 +13,7 @@ pub mod power;
 pub mod priority;
 pub mod registry;
 pub mod shell;
+pub mod sysinfo;
 
 use std::fmt;
 

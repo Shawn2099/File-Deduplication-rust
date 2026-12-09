@@ -216,13 +216,22 @@ mod tests {
                 ScanPerformance::Balanced,
                 Some(2),
                 Some(false),
+                config.excluded_folders.len(),
             );
             let totals = std::sync::Mutex::new(None);
+            let timings = std::sync::Mutex::new(ScanTimings::default());
             let end = run_scan(
                 &CzkawkaEngineAdapter::new(),
                 &config,
                 std::sync::Arc::new(AtomicBool::new(false)),
-                &|_| {},
+                &|p| {
+                    timings.lock().unwrap().record(
+                        p.step,
+                        p.files_processed,
+                        p.done,
+                        started.elapsed().as_millis() as u64,
+                    );
+                },
                 &REAL_CHECKS,
                 &|r, _| {
                     *totals.lock().unwrap() = Some(ScanTotals::from(r));
@@ -230,6 +239,13 @@ mod tests {
                 },
             );
             assert!(matches!(end, ScanEnd::Completed { .. }));
+            scan_steps(
+                &timings.lock().unwrap(),
+                started.elapsed().as_millis() as u64,
+            );
+            system_facts();
+            delete_timing(2, 5, 1);
+            report_xlsx(true, 7);
             let skipped = [domain::SkippedLocation {
                 path: data.clone(),
                 reason: "protected".into(),
@@ -257,6 +273,15 @@ mod tests {
         assert!(text.contains("groups=1 extra_copies=1"), "{text}");
         assert!(text.contains("skipped_locations=protected=1"), "{text}");
         assert!(text.contains("<path>"), "{text}");
+        assert!(text.contains("scan step name="), "{text}");
+        assert!(text.contains("system windows_build="), "{text}");
+        assert!(text.contains("delete_timing files=2"), "{text}");
+        assert!(text.contains("report xlsx outcome=saved"), "{text}");
+        // No path separators anywhere except the one deliberate "oops" line (shown as <path>):
+        // every other line has none of the test files' separators.
+        for line in text.lines().filter(|l| !l.contains("oops")) {
+            assert!(!line.contains('\\') && !line.contains('/'), "{line}");
+        }
         for bad in ["SECRETNAME", ":\\", "invoice", "Smith"] {
             assert!(!text.contains(bad), "{bad} leaked: {text}");
         }
