@@ -16,6 +16,8 @@
     "allow-get-app-state",
     "allow-app-version",
     "allow-exit-app",
+    "allow-active-scan-performance",
+    "allow-restart-app",
     "allow-list-drives",
     "allow-pick-folders",
     "allow-start-scan",

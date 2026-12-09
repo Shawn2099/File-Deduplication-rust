@@ -4,6 +4,8 @@ fn main() {
             "get_app_state",
             "app_version",
             "exit_app",
+            "active_scan_performance",
+            "restart_app",
             "list_drives",
             "pick_folders",
             "start_scan",

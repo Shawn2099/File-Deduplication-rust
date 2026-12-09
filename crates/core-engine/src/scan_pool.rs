@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 
 static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
 static BACKGROUND: OnceLock<bool> = OnceLock::new();
+static ACTIVE: OnceLock<ScanPerformance> = OnceLock::new();
 
 /// A pool of `thread_count_for(performance, cores)` threads, in background mode only for Low.
 pub fn build(
@@ -32,6 +33,7 @@ pub fn build(
 /// Builds the scan pool once per process; later calls do nothing. If building fails the
 /// pool stays empty and scans run at normal priority.
 pub fn init(performance: ScanPerformance) {
+    let _ = ACTIVE.set(performance);
     if POOL.get().is_some() {
         return;
     }
@@ -44,6 +46,12 @@ pub fn init(performance: ScanPerformance) {
         }
         Err(e) => tracing::warn!("scan pool could not be built, scans run at normal priority: {e}"),
     }
+}
+
+/// The performance setting this process started with (what `init` was given); `None` before
+/// `init`. A later change to the setting only applies after a restart.
+pub fn active_performance() -> Option<ScanPerformance> {
+    ACTIVE.get().copied()
 }
 
 /// Threads in the scan pool; `None` when there is no pool (scans run at normal priority).
