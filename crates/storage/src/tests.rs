@@ -1956,6 +1956,31 @@ fn append_deletion_stores_skips_and_counts_only_gone_rows() {
 }
 
 #[test]
+fn append_deletions_writes_a_batch_in_order_and_empty_is_fine() {
+    let mut s = loaded(&sample());
+    assert!(s.append_deletions(&[]).unwrap().is_empty());
+    let recs = [
+        gone(r"C:\x\alpha.PDF", "not_attempted", 100),
+        gone(r"D:\y\alpha.pdf", "not_attempted", 100),
+        gone(r"D:\z\alpha.pdf", "not_attempted", 100),
+    ];
+    let ids = s.append_deletions(&recs).unwrap();
+    assert_eq!(ids.len(), 3);
+    assert!(ids[0] < ids[1] && ids[1] < ids[2]);
+    let counts = s.deletion_counts().unwrap();
+    assert_eq!((counts.rows, counts.not_attempted), (3, 3));
+    let name: String = s
+        .conn
+        .query_row(
+            "SELECT group_name FROM deletion WHERE id = ?1",
+            [ids[0]],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(name, "alpha.PDF");
+}
+
+#[test]
 fn deletion_rows_after_pages_in_id_order_with_all_fields() {
     let mut s = loaded(&sample());
     for i in 0..5 {
