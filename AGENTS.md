@@ -39,8 +39,8 @@ R&D experiments, benchmarks, and reports are archived on the **`experiments`** b
 ## Engineering Rules
 
 1. Scanning never modifies files (czkawka `DeleteMethod::None` always). Files are deleted only through `platform::delete`, after the user confirms. Never call czkawka's or the `trash` crate's delete functions.
-2. Use battle-tested libraries; never hand-write a duplicate engine. V1 uses `czkawka_core` 12.0.2 unmodified; verify its API and behaviour against its source in `~/.cargo/registry` — never guess.
+2. Use battle-tested libraries; never hand-write a duplicate engine. V1 uses `czkawka_core` 12.0.2, vendored and trimmed to the duplicate finder (the duplicate code paths are unmodified); verify its API and behaviour against its source in `vendor/czkawka_core` — never guess.
 3. Preserve completed scan results when starting, cancelling, or failing a new scan.
 4. Keep the UI and architecture simple, offline-first, and reliable for non-technical desktop users.
 5. One feature branch per phase (`feat/phaseN-<name>`) off `main`. Exception: Phase 8 (`feat/p8-delete`) branches off `feat/p6-hardening` by the user's decision. Phase 9 (`feat/p9-reports`) branches off `feat/p8-delete` by the user's decision.
-6. `czkawka_core` pulls in `rawler` (LGPL-2.1) and `symphonia` (MPL-2.0). Keep their notices in `THIRD_PARTY_NOTICES.md`; add no other copyleft dependencies.
+6. `czkawka_core` is vendored in `vendor/czkawka_core`, trimmed to the duplicate finder (see `vendor/VENDORED.md`), so `rawler` (LGPL-2.1) and `symphonia` (MPL-2.0) are no longer dependencies. Add no copyleft dependencies other than the MPL-2.0 Tauri crates already listed in `deny.toml` and `THIRD_PARTY_NOTICES.md`.

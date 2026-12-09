@@ -26,7 +26,6 @@ const outFile = join(root, "THIRD_PARTY_NOTICES.md");
 // Our own crates (local path dependencies, i.e. no registry source) are not
 // third-party code; they are recognised by having no source, not by name.
 const ownCrates = new Set();
-const LGPL_IDS = new Set(["LGPL-2.1", "LGPL-2.1-only"]);
 const MPL_ID = "MPL-2.0";
 
 function run(cmd, args, opts = {}) {
@@ -109,23 +108,29 @@ for (const line of treeOut.split("\n")) {
 }
 crates.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true }));
 
-const crateDir = (name) => {
-  const p = crates.find((c) => c.name === name);
-  if (!p) throw new Error(`crate ${name} not found in the dependency tree`);
-  return { pkg: p, dir: dirname(p.manifest_path) };
+// czkawka_core is vendored (trimmed) in vendor/czkawka_core, so cargo treats it as a local
+// path crate; add it to the third-party list by hand. Its licence text is in section 1.
+const czkawkaDir = join(root, "vendor", "czkawka_core");
+const czkawkaVersion = readFileSync(join(czkawkaDir, "Cargo.toml"), "utf8").match(/^version = "([^"]+)"/m)?.[1];
+if (!czkawkaVersion) throw new Error("cannot read the vendored czkawka_core version");
+const czkawka = {
+  name: "czkawka_core",
+  version: czkawkaVersion,
+  license: "MIT",
+  repository: "https://github.com/qarmin/czkawka",
+  manifest_path: null,
 };
+crates.push(czkawka);
+crates.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version, undefined, { numeric: true }));
+const czkawkaMit = readText(join(czkawkaDir, "LICENSE_MIT"));
+if (!czkawkaMit.startsWith("MIT License")) throw new Error("czkawka_core LICENSE_MIT is not the MIT text");
 
-const czkawka = crateDir("czkawka_core");
-const rawler = crateDir("rawler");
-const symphonia = crateDir("symphonia");
-const czkawkaMit = readText(join(czkawka.dir, "LICENSE_MIT"));
-const lgplText = readText(join(rawler.dir, "LICENSE"));
-const mplText = readText(join(symphonia.dir, "LICENSE"));
-if (!lgplText.includes("GNU LESSER GENERAL PUBLIC LICENSE") || !lgplText.includes("Version 2.1")) {
-  throw new Error("rawler LICENSE is not the LGPL-2.1 text; check the crate");
-}
+// The MPL-2.0 text comes from the cssparser crate (a Tauri dependency), which ships it unmodified.
+const mplSource = crates.find((c) => c.name === "cssparser");
+if (!mplSource) throw new Error("cssparser not found in the dependency tree; pick another MPL-2.0 crate for the licence text");
+const mplText = readText(join(dirname(mplSource.manifest_path), "LICENSE"));
 if (!mplText.startsWith("Mozilla Public License Version 2.0")) {
-  throw new Error("symphonia LICENSE is not the MPL-2.0 text; check the crate");
+  throw new Error("the cssparser LICENSE is not the MPL-2.0 text");
 }
 
 const tailwindDir = join(uiDir, "node_modules", "tailwindcss");
@@ -142,8 +147,6 @@ if (!/SIL OPEN FONT LICENSE/i.test(oflText) || !/^Copyright/m.test(oflText)) thr
 if (!symbolsText.includes("Apache License")) throw new Error("material-symbols.LICENSE.txt is not the Apache-2.0 text");
 
 const mplCrates = crates.filter((p) => /\bMPL-2\.0\b/.test(p.license || ""));
-const symphoniaCrates = mplCrates.filter((p) => p.name.startsWith("symphonia"));
-const otherMplCrates = mplCrates.filter((p) => !p.name.startsWith("symphonia"));
 
 // --------------------------------------------------------------- npm packages
 console.error("Reading npm production dependencies...");
@@ -201,76 +204,41 @@ w(
   "Contents:",
   "",
   "1. czkawka_core (MIT)",
-  "2. rawler (LGPL-2.1)",
-  "3. symphonia and other MPL-2.0 components",
-  "4. Rust crates",
-  "5. npm packages",
-  "6. Bundled fonts and styles",
-  "7. Licence texts",
+  "2. MPL-2.0 components",
+  "3. Rust crates",
+  "4. npm packages",
+  "5. Bundled fonts and styles",
+  "6. Licence texts",
   "",
 );
 
 w(
   "## 1. czkawka_core (MIT)",
   "",
-  `SoleCopy uses \`czkawka_core\` ${czkawka.pkg.version}, unmodified, as its duplicate-file engine.`,
+  "SoleCopy uses a trimmed copy of czkawka_core " + czkawka.version + " as its duplicate-file engine. Only the duplicate finder is included; the other tools were removed.",
   "",
   "Copyright (c) 2020-2026 Rafał Mikrut",
   "",
-  `Source: ${repoUrl(czkawka.pkg, "https://github.com/qarmin/czkawka")}`,
+  `Source: ${repoUrl(czkawka, "https://github.com/qarmin/czkawka")}`,
   "",
   fence(czkawkaMit),
   "",
 );
 
 w(
-  "## 2. rawler (LGPL-2.1)",
-  "",
-  `SoleCopy uses the library \`rawler\` ${rawler.pkg.version} (camera RAW decoding), a mandatory dependency of`,
-  "`czkawka_core`. rawler is free software, licensed under the GNU Lesser General Public License, version 2.1",
-  "(LGPL-2.1). The library is used unmodified and remains covered by the LGPL-2.1; SoleCopy's own code is not.",
-  "",
-  "rawler is statically linked into SoleCopy.",
-  "",
-  `Exact source of the version used: crates.io crate \`rawler\` ${rawler.pkg.version}, https://crates.io/crates/rawler/${rawler.pkg.version}`,
-  "(upstream repository: https://github.com/dnglab/dnglab).",
-  "",
-  "Your rights under the LGPL-2.1: you may modify rawler and relink it with SoleCopy.",
-  "To make this possible, the complete source code of SoleCopy, with its build instructions",
-  "and the exact versions of every library it uses (Cargo.lock), is published at",
-  "https://github.com/Shawn2099/File-Deduplication-rust. You can replace rawler with a modified",
-  "version and rebuild SoleCopy from that source (LGPL-2.1 section 6). Innovizta Technologies",
-  "does not prohibit modifying SoleCopy for your own use, or reverse engineering it to debug",
-  "such modifications. For at least three years from the date you received this copy,",
-  "Innovizta Technologies will also provide, on request to support@innoviztatechnologies.com and for no more than the cost of",
-  "physically performing the transfer, the source code and build files that correspond to it.",
-  "",
-  fence(lgplText),
-  "",
-);
-
-w(
-  "## 3. symphonia and other MPL-2.0 components",
+  "## 2. MPL-2.0 components",
   "",
   "The following components are used unmodified under the Mozilla Public License 2.0 (MPL-2.0).",
   "Their Source Code Form is available at the repositories below.",
   "",
-  "symphonia (audio decoding, a mandatory dependency of `czkawka_core`).",
-  `Exact source of the version used: crates.io crate \`symphonia\` ${symphonia.pkg.version}, https://crates.io/crates/symphonia/${symphonia.pkg.version}`,
-  "(upstream repository: https://github.com/pdeljanov/Symphonia).",
-  "",
-  ...symphoniaCrates.map((p) => `- ${p.name} ${p.version}`),
-  "",
-  "Other MPL-2.0 components (dependencies of Tauri):",
-  "",
-  ...otherMplCrates.map((p) => `- ${p.name} ${p.version}, source: ${repoUrl(p, `https://crates.io/crates/${p.name}`)}`),
+  ...mplCrates.map((p) => `- ${p.name} ${p.version}, source: ${repoUrl(p, `https://crates.io/crates/${p.name}`)}`),
   "",
   fence(mplText),
   "",
 );
 
 w(
-  "## 4. Rust crates",
+  "## 3. Rust crates",
   "",
   `${crates.length} crates in the runtime dependency tree of the shipped application (Windows x64).`,
   "",
@@ -283,7 +251,7 @@ w(
 );
 
 w(
-  "## 5. npm packages",
+  "## 4. npm packages",
   "",
   `${npmList.length} production packages bundled into the user interface.`,
   "",
@@ -294,29 +262,29 @@ w(
 );
 
 w(
-  "## 6. Bundled fonts and styles",
+  "## 5. Bundled fonts and styles",
   "",
   "These components ship in the application but are not Rust crates or runtime npm packages.",
   "",
-  `### 6.1 Tailwind CSS ${tailwindVer} (MIT)`,
+  `### 5.1 Tailwind CSS ${tailwindVer} (MIT)`,
   "",
   "Compiled into `vendor/tailwind.css`, together with the plugin below.",
   "",
   fence(tailwindText),
   "",
-  `### 6.2 @tailwindcss/forms ${formsVer} (MIT)`,
+  `### 5.2 @tailwindcss/forms ${formsVer} (MIT)`,
   "",
   "Tailwind plugin, compiled into `vendor/tailwind.css`.",
   "",
   fence(formsText),
   "",
-  "### 6.3 Material Symbols Outlined (Apache-2.0)",
+  "### 5.3 Material Symbols Outlined (Apache-2.0)",
   "",
   "Copyright Google LLC. The icon font is shipped as `vendor/material-symbols.woff2`.",
   "",
   fence(symbolsText),
   "",
-  "### 6.4 Noto fonts (SIL Open Font License 1.1)",
+  "### 5.4 Noto fonts (SIL Open Font License 1.1)",
   "",
   "The following Noto font files are embedded in the program for PDF reports. They are not sold separately.",
   "",
@@ -327,18 +295,18 @@ w(
 );
 
 w(
-  "## 7. Licence texts",
+  "## 6. Licence texts",
   "",
-  "The LGPL-2.1 and MPL-2.0 texts are reproduced in sections 2 and 3.",
+  "The MPL-2.0 text is reproduced in section 2.",
   "Each distinct licence text (including its copyright lines) is listed once, followed by the components that use it.",
   "",
-  "### 7.1 Rust crates",
+  "### 6.1 Rust crates",
   "",
 );
 
 const byId = new Map();
 for (const lic of about.licenses) {
-  if (LGPL_IDS.has(lic.id) || lic.id === MPL_ID) continue;
+  if (lic.id === MPL_ID) continue;
   const users = lic.used_by
     .map((u) => u.crate)
     .filter((c) => c.source != null)
@@ -366,7 +334,7 @@ if (treeOnly.length > 0) {
   );
 }
 
-w("### 7.2 npm packages", "");
+w("### 6.2 npm packages", "");
 for (const p of npmList) {
   w(`#### ${p.name} ${p.version} (${p.license})`, "");
   if (p.texts.length === 0) {
@@ -376,7 +344,7 @@ for (const p of npmList) {
 }
 
 // Every crate must have its licence text somewhere in this file.
-const covered = new Set([...mplCrates, ...treeOnly, rawler.pkg].map((p) => `${p.name} ${p.version}`));
+const covered = new Set([...mplCrates, ...treeOnly, czkawka].map((p) => `${p.name} ${p.version}`));
 for (const lic of about.licenses) for (const u of lic.used_by) covered.add(`${u.crate.name} ${u.crate.version}`);
 const missing = crates.filter((p) => !covered.has(`${p.name} ${p.version}`)).map((p) => `${p.name} ${p.version}`);
 if (missing.length > 0) {

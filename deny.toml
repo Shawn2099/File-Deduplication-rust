@@ -31,37 +31,11 @@ allow = [
     "Unicode-3.0",
     "BSL-1.0",
     "CC0-1.0",
-    "bzip2-1.0.6",
 ]
 confidence-threshold = 0.93
 
-# Copyleft crates that are explicitly accepted. Each entry is per crate name;
-# cargo-deny has no wildcard, so every symphonia crate is listed.
+# Copyleft crates that are explicitly accepted, per crate name.
 exceptions = [
-    # --- czkawka_core 12.0.2 mandatory dependencies --------------------------
-    # czkawka_core 12.0.2 (MIT) always pulls in rawler (camera RAW) and
-    # symphonia (audio); neither is used for duplicate finding. Accepted for
-    # V1 by the product owner, with full notices and licence texts in
-    # THIRD_PARTY_NOTICES.md. MUST be removed after V1 by vendoring
-    # czkawka_core trimmed to the duplicate finder.
-    { crate = "rawler", allow = ["LGPL-2.1"] },
-    { crate = "symphonia", allow = ["MPL-2.0"] },
-    { crate = "symphonia-bundle-flac", allow = ["MPL-2.0"] },
-    { crate = "symphonia-bundle-mp3", allow = ["MPL-2.0"] },
-    { crate = "symphonia-codec-aac", allow = ["MPL-2.0"] },
-    { crate = "symphonia-codec-adpcm", allow = ["MPL-2.0"] },
-    { crate = "symphonia-codec-alac", allow = ["MPL-2.0"] },
-    { crate = "symphonia-codec-pcm", allow = ["MPL-2.0"] },
-    { crate = "symphonia-codec-vorbis", allow = ["MPL-2.0"] },
-    { crate = "symphonia-common", allow = ["MPL-2.0"] },
-    { crate = "symphonia-core", allow = ["MPL-2.0"] },
-    { crate = "symphonia-format-caf", allow = ["MPL-2.0"] },
-    { crate = "symphonia-format-isomp4", allow = ["MPL-2.0"] },
-    { crate = "symphonia-format-mkv", allow = ["MPL-2.0"] },
-    { crate = "symphonia-format-ogg", allow = ["MPL-2.0"] },
-    { crate = "symphonia-format-riff", allow = ["MPL-2.0"] },
-    { crate = "symphonia-metadata", allow = ["MPL-2.0"] },
-
     # --- Tauri 2 transitive dependencies (MPL-2.0, file-level copyleft) ------
     # Pulled in by tauri-utils -> dom_query (Servo CSS crates) and by
     # dirs -> dirs-sys. Used unmodified; notices kept in THIRD_PARTY_NOTICES.md.
