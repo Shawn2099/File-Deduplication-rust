@@ -696,7 +696,7 @@
       r.className = "px-gutter-sm py-2 flex flex-col gap-0.5";
       const path = document.createElement("span");
       path.className = "font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]";
-      path.textContent = o.path;
+      path.textContent = cv.displayPath(o.path);
       const what = document.createElement("span");
       what.className = "font-body text-body-sm text-light-on-surface-variant";
       what.textContent = `${cv.formatBytes(o.size)} · ${o.result === "skipped" ? o.reason_text || "Skipped" : LABEL[o.result] || o.result}`;
