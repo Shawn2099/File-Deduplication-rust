@@ -15,8 +15,16 @@
       document.getElementById('third-party-modal').classList.add('hidden');
     }
 
+    function openEulaModal() {
+      document.getElementById('eula-modal').classList.remove('hidden');
+    }
+
+    function closeEulaModal() {
+      document.getElementById('eula-modal').classList.add('hidden');
+    }
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeThirdPartyModal();
+      if (e.key === 'Escape') { closeThirdPartyModal(); closeEulaModal(); }
     });
   
     // cvMenuListener

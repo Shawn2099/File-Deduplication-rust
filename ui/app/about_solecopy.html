@@ -121,7 +121,10 @@
           </section>
 
           <!-- Unobtrusive Third-Party Licences Link -->
-          <div class="pt-2 flex items-center justify-start">
+          <div class="pt-2 flex items-center justify-start gap-gutter-lg">
+            <button type="button" data-on-click="openEulaModal()" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm">
+              Licence Agreement
+            </button>
             <button type="button" data-on-click="openThirdPartyModal()" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-sm">
               Third-Party Licences
             </button>
@@ -160,6 +163,24 @@
       </div>
       <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end">
         <button type="button" data-on-click="closeThirdPartyModal()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Licence Agreement Modal -->
+  <div id="eula-modal" class="hidden fixed inset-0 z-50 bg-light-on-surface/35 flex items-center justify-center p-gutter-md">
+    <div role="dialog" aria-modal="true" aria-labelledby="eula-title" class="w-full max-w-[560px] bg-light-surface border border-light-outline-variant rounded-md shadow-lg overflow-hidden flex flex-col">
+      <div class="h-10 bg-light-surface-container-low border-b border-light-outline-variant px-4 flex items-center justify-between select-none">
+        <span id="eula-title" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Licence Agreement</span>
+        <button type="button" data-on-click="closeEulaModal()" aria-label="Close dialog" class="w-7 h-7 rounded-sm flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="p-gutter-lg max-h-[420px] overflow-y-auto flex flex-col gap-gutter-md bg-light-surface">
+        <pre id="eula-text" class="font-mono text-[12px] leading-5 text-light-on-surface-variant whitespace-pre-wrap bg-light-surface-container-low border border-light-outline-variant rounded p-gutter-md">Loading…</pre>
+      </div>
+      <div class="px-gutter-lg py-3.5 bg-light-surface-container-low border-t border-light-outline-variant flex items-center justify-end">
+        <button type="button" data-on-click="closeEulaModal()" class="h-10 px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm">Close</button>
       </div>
     </div>
   </div>
