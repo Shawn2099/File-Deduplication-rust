@@ -53,7 +53,7 @@ This agreement stays in force for as long as you use SoleCopy. It ends automatic
 
 9. General
 
-9.1 Governing law. This agreement is governed by the laws of India. The courts at [City], India have exclusive jurisdiction over any dispute arising from it.
+9.1 Governing law. This agreement is governed by the laws of India. The courts of India have exclusive jurisdiction over any dispute arising from it.
 
 9.2 Updates. We may release updates. Unless an update comes with its own terms, this agreement applies to it.
 
