@@ -1,4 +1,4 @@
-**DRAFT — to be reviewed before release.** Owner: have this reviewed by a lawyer, and replace "[City]" in section 9.1. Source of truth for the text customers see: `ui/app/eula.txt` (shown in About, and bundled as `EULA.txt`). The installer licence page is built by Tauri from the same file (`bundle.licenseFile` in `src-tauri/tauri.conf.json`). This file is a copy of that text; keep it in sync by hand. The copies customers see do not carry this note.
+**DRAFT — to be reviewed before release.** Owner: have this reviewed by a lawyer (section 9.1 names the courts of India; add a city if your lawyer advises). Source of truth for the text customers see: `ui/app/eula.txt` (shown in About, and bundled as `EULA.txt`). The installer licence page is built by Tauri from the same file (`bundle.licenseFile` in `src-tauri/tauri.conf.json`). This file is a copy of that text; keep it in sync by hand. The copies customers see do not carry this note.
 
 SoleCopy End-User Licence Agreement
 
