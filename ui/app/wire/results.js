@@ -208,7 +208,7 @@
       const head = `${plural(locs.length, "location was", "locations were")} skipped: ${parts}`;
       const items = locs.map((l) => `
           <li class="py-1">
-            <span class="font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]">${esc(String(l.path))}</span>
+            <span class="font-mono text-mono-sm text-light-on-surface [overflow-wrap:anywhere]">${esc(cv.displayPath(l.path))}</span>
             <span class="block text-light-on-surface-variant">${esc((REASONS[l.reason] || REASONS.other).why)}</span>
           </li>`).join("");
       notes.push(noteRow(`
@@ -327,9 +327,10 @@
   // The path as HTML. When the search matched the file name, only the name part is
   // highlighted. The raw path is split first and each part is escaped on its own.
   function pathHtml(f) {
-    const cut = f.path.lastIndexOf("\\") + 1;
-    const dir = esc(f.path.slice(0, cut)).replace(/\\/g, "\\<wbr>");
-    const name = esc(f.path.slice(cut));
+    const shown = cv.displayPath(f.path);
+    const cut = shown.lastIndexOf("\\") + 1;
+    const dir = esc(shown.slice(0, cut)).replace(/\\/g, "\\<wbr>");
+    const name = esc(shown.slice(cut));
     return f.nameMatch ? `${dir}<span class="font-semibold bg-amber-50 rounded px-0.5">${name}</span>` : dir + name;
   }
 
@@ -403,7 +404,7 @@
   window.renderGroups = function () {
     updateBars();
     filePaths.clear();
-    DUPLICATE_GROUPS.forEach((g) => g.files.forEach((f) => filePaths.set(f.id, f.path)));
+    DUPLICATE_GROUPS.forEach((g) => g.files.forEach((f) => filePaths.set(f.id, cv.displayPath(f.path))));
     container.innerHTML = DUPLICATE_GROUPS.length
       ? DUPLICATE_GROUPS.map(groupHtml).join("")
       : noMatchCard();
@@ -512,7 +513,17 @@
     openPathContextMenu(e, filePaths.get(id) || "");
   });
 
-  window.locateInExplorer = (id) => revealFile(Number(id));
+  // Esc closes the row's right-click menu (it already closes on an outside click).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const menu = $("path-context-menu");
+    if (menu && !menu.classList.contains("hidden")) {
+      menu.classList.add("hidden");
+      e.preventDefault();
+    }
+  });
+
+  window.locateInExplorer =(id) => revealFile(Number(id));
   window.handleContextAction = function (action) {
     $("path-context-menu").classList.add("hidden");
     const id = contextFileId;

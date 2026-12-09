@@ -44,6 +44,14 @@
         throw err;
       });
     },
+    // Display and copy only, never sent back to the backend: drops the verbatim prefix that
+    // Windows paths over 260 characters carry (UNC form becomes \\server\share, drive form C:\).
+    displayPath(p) {
+      const s = String(p);
+      if (/^\\\\\?\\UNC\\/i.test(s)) return "\\" + s.slice(7);
+      if (/^\\\\\?\\[A-Za-z]:\\/.test(s)) return s.slice(4);
+      return s;
+    },
     formatBytes(n) {
       if (!n) return "0 B";
       const u = ["B", "KB", "MB", "GB", "TB"];
