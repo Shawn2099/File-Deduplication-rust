@@ -720,7 +720,7 @@
     const card = showModal({
       title, icon: st.halted || st.record_failed ? "warning" : "check_circle", danger: !!(st.halted || st.record_failed), wide: true,
       body: stack(...notices, counts, out.length ? rowsWrap : null, more),
-      buttons, focus: "done", escape: null,
+      buttons, focus: "done", escape: finish, // Esc is Done, never Continue or Try again
     });
     wire(card, {
       record: async () => { try { await cv.invoke("open_reports_folder", { scan: true }); } catch (e) { showToast(String(e)); } },
