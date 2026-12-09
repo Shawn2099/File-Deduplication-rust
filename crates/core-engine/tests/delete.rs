@@ -299,6 +299,24 @@ fn protected_kept_copy_does_not_count_as_last_copy() {
 }
 
 #[test]
+fn cloud_kept_copy_still_counts_as_last_copy() {
+    let (fs, groups) = one_group();
+    // c.txt is the only copy outside the request; a cloud-folder copy is still the user's file.
+    let prot = ProtectionSet::from_entries(vec![(
+        PathBuf::from(r"C:\d\c.txt"),
+        ProtectionReason::Cloud,
+    )]);
+    let d = go(&[1, 2], Mode::Recycle, &[], &groups, &prot, &fs);
+    for id in [1, 2] {
+        assert!(
+            !matches!(result(&d, id), FileResult::Skipped(_)),
+            "id {id} was skipped"
+        );
+    }
+    assert_eq!(fs.called("recycle"), 2);
+}
+
+#[test]
 fn null_modified_long_path_and_path_form() {
     let (fs, mut groups) = one_group();
     groups[0].files[0].modified = None;
