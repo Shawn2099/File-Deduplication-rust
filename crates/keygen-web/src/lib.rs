@@ -215,12 +215,10 @@ fn register(state: &AppState) -> Response {
 fn sign_request(state: &AppState, body: SignRequestBody) -> Response {
     let req = match parse_request(&body.request_text) {
         Ok(r) => r,
-        Err(_) => {
-            return error(
-                400,
-                "This does not look like a SoleCopy activation request (.screq) file.",
-            )
-        }
+        Err(_) => return error(
+            400,
+            "This does not look like a SoleCopy activation request (.screq file or SCR1- code).",
+        ),
     };
     let org = body
         .org_override
@@ -271,6 +269,10 @@ fn issue(state: &AppState, result: Result<ActivationResponse, String>) -> Respon
         200,
         json!({
             "response_text": text,
+            "activation_code": match licensing::response_code(&resp) {
+                Ok(c) => c,
+                Err(_) => return error(500, "Could not make the activation code."),
+            },
             "file_name": file_name(&resp),
             "organisation": resp.organisation_name,
             "machine_id": resp.machine_id,
@@ -489,6 +491,26 @@ mod tests {
         assert_eq!(st["issued_count"], 2);
         assert_eq!(st["test_key"], true);
         assert_eq!(st["public_key_fingerprint"].as_str().unwrap().len(), 16);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_request_code_gives_an_activation_code_that_matches_the_file() {
+        let dir = temp("codes");
+        let s = state(&dir);
+        let key = make_key([6; 15]);
+        let text = screq(&key, M1, "Rao & Co");
+        let req_code = licensing::code::encode(licensing::code::REQUEST_PREFIX, text.as_bytes());
+        let (c, v) = sign(&s, &req_code, None);
+        assert_eq!(c, 200, "{v}");
+        let act = v["activation_code"].as_str().unwrap();
+        assert!(act.starts_with("SCA1-"));
+        let bytes = licensing::code::decode("SCA1", act).unwrap();
+        assert_eq!(bytes, v["response_text"].as_str().unwrap().as_bytes());
+        // The verify route accepts the code too.
+        let body = json!({ "response_text": act }).to_string();
+        let (_, vv) = call(&s, &req("POST", "/api/verify", &body));
+        assert_eq!(vv["valid"], true, "{vv}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

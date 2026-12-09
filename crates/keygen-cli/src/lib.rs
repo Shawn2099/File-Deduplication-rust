@@ -94,10 +94,15 @@ pub fn new_licence_key() -> Result<String, String> {
     Ok(make_key(random))
 }
 
-/// Parses the text of a `.screq` file.
+/// Parses the text of a `.screq` file, or a request code (`SCR1-...`).
 pub fn parse_request(text: &str) -> Result<ActivationRequest, String> {
-    serde_json::from_str(text.trim().trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("Invalid request file: {e}"))
+    licensing::parse_request(text)
+        .map_err(|_| "Invalid request: not a request file or a complete request code.".to_string())
+}
+
+/// The activation code (`SCA1-...`) for a response: the same bytes as the response file.
+pub fn response_code(resp: &ActivationResponse) -> Result<String, String> {
+    licensing::response_code(resp).map_err(|_| "Could not make the activation code.".to_string())
 }
 
 /// A request built by hand (manual activation).
@@ -130,8 +135,9 @@ pub fn verify_response_text(
     verifying_key: &VerifyingKey,
     text: &str,
 ) -> Result<ActivationResponse, String> {
-    let resp: ActivationResponse =
-        serde_json::from_str(text).map_err(|e| format!("Invalid response JSON: {e}"))?;
+    let resp: ActivationResponse = licensing::parse_response(text).map_err(|_| {
+        "Invalid response: not a response file or a complete activation code.".to_string()
+    })?;
     verify_activation_signature(verifying_key, &resp)
         .map_err(|_| "INVALID: the signature does not match.".to_string())?;
     Ok(resp)
@@ -375,6 +381,47 @@ mod tests {
         let info = mgr.activate(&parsed).unwrap();
         assert_eq!(info.status, LicenceStatus::Licensed);
         assert_eq!(info.organisation.as_deref(), Some("Iyer Associates"));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn request_code_to_activation_code_to_app_import() {
+        let (mgr, dir) = app("codes", MACHINE);
+        let key = make_key([8; 15]);
+        let request = mgr.create_request(&key, "Iyer Associates").unwrap();
+        // What the app shows, as the customer might paste it (wrapped by an email program).
+        let req_code = licensing::request_code(&request).unwrap();
+        assert!(req_code.starts_with("SCR1-"));
+        let wrapped = req_code.replace("-", "-\r\n ").to_lowercase();
+        let req = parse_request(&wrapped).unwrap();
+        assert_eq!(req.machine_id, request.machine_id);
+        let resp = issue_response(&test_signing_key(), &req, None).unwrap();
+        let act_code = response_code(&resp).unwrap();
+        assert!(act_code.starts_with("SCA1-"));
+        // The code and the file hold the same bytes.
+        assert_eq!(
+            licensing::code::decode("SCA1", &act_code).unwrap(),
+            response_json(&resp).unwrap().into_bytes()
+        );
+        let parsed = licensing::parse_response(&act_code.replace('-', "\n")).unwrap();
+        let info = mgr.activate(&parsed).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        assert_eq!(info.organisation.as_deref(), Some("Iyer Associates"));
+        // Changing a character in the middle breaks the signature or the format.
+        let mid = act_code.len() / 2;
+        let mut bytes = act_code.clone().into_bytes();
+        bytes[mid] = if bytes[mid] == b'7' { b'8' } else { b'7' };
+        let tampered = String::from_utf8(bytes).unwrap();
+        if tampered != act_code {
+            let (other, dir2) = app("codes2", MACHINE);
+            let bad = licensing::parse_response(&tampered)
+                .map_err(|_| ())
+                .and_then(|r| other.activate(&r).map_err(|_| ()));
+            assert!(bad.is_err());
+            let _ = fs::remove_dir_all(dir2);
+        }
+        // A cut-off code is refused outright.
+        assert!(licensing::parse_response(&act_code[..act_code.len() - 20]).is_err());
         let _ = fs::remove_dir_all(dir);
     }
 

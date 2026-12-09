@@ -23,7 +23,7 @@
 <main>
 <section id="tab-activate" class="panel">
   <h2>Activate a customer</h2>
-  <p class="hint">The customer sends you a <b>.screq</b> file from SoleCopy. Choose it here (or paste its text) to create their activation.</p>
+  <p class="hint">The customer sends you a request code (starts with <b>SCR1-</b>) or a <b>.screq</b> file from SoleCopy. Paste the code here, or choose the file, to create their activation code.</p>
   <div id="drop" class="drop" tabindex="0">
     <p><b>Drop the .screq file here</b></p>
     <p>or</p>
@@ -31,7 +31,7 @@
     <input id="file-input" type="file" accept=".screq,.json,.txt,text/plain,application/json" hidden>
     <p id="file-name" class="hint"></p>
   </div>
-  <label for="request-text">Or paste the request text</label>
+  <label for="request-text">Paste the request code (or the text of the .screq file)</label>
   <textarea id="request-text" rows="6" spellcheck="false"></textarea>
   <label for="org-override">Organisation name (override, optional)</label>
   <input id="org-override" type="text" maxlength="120" autocomplete="off">

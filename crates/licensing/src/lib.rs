@@ -6,6 +6,7 @@
 //! The signed response is kept as is and re-verified on every start. The trial (2 scans, 50
 //! groups each) is counted in `store.rs`.
 
+pub mod code;
 pub mod keys;
 pub mod machine;
 pub mod public_key;
@@ -121,13 +122,45 @@ pub fn licence_id(response: &ActivationResponse) -> String {
     hex::encode(&hasher.finalize()[..8]).to_uppercase()
 }
 
-/// Parses a response from a `.scresp` file or pasted text (any whitespace/line breaks).
+/// Parses a response from a `.scresp` file, pasted file text (any whitespace/line breaks) or an
+/// activation code (`SCA1-...`, the same file bytes written as text).
 pub fn parse_response(text: &str) -> Result<ActivationResponse, LicenceError> {
     if text.len() > MAX_FILE_BYTES {
         return Err(LicenceError::InvalidResponse);
     }
     let trimmed = text.trim().trim_start_matches('\u{feff}');
+    if !trimmed.starts_with('{') && code::has_prefix(code::RESPONSE_PREFIX, trimmed) {
+        let bytes =
+            code::decode(code::RESPONSE_PREFIX, trimmed).ok_or(LicenceError::InvalidResponse)?;
+        return serde_json::from_slice(&bytes).map_err(|_| LicenceError::InvalidResponse);
+    }
     serde_json::from_str(trimmed).map_err(|_| LicenceError::InvalidResponse)
+}
+
+/// Parses a request from a `.screq` file's text or a request code (`SCR1-...`).
+pub fn parse_request(text: &str) -> Result<ActivationRequest, LicenceError> {
+    if text.len() > MAX_FILE_BYTES {
+        return Err(LicenceError::InvalidResponse);
+    }
+    let trimmed = text.trim().trim_start_matches('\u{feff}');
+    if !trimmed.starts_with('{') && code::has_prefix(code::REQUEST_PREFIX, trimmed) {
+        let bytes =
+            code::decode(code::REQUEST_PREFIX, trimmed).ok_or(LicenceError::InvalidResponse)?;
+        return serde_json::from_slice(&bytes).map_err(|_| LicenceError::InvalidResponse);
+    }
+    serde_json::from_str(trimmed).map_err(|_| LicenceError::InvalidResponse)
+}
+
+/// The request as the text code: the exact bytes of the request file.
+pub fn request_code(request: &ActivationRequest) -> Result<String, LicenceError> {
+    let bytes = serde_json::to_vec_pretty(request).map_err(|_| LicenceError::Storage)?;
+    Ok(code::encode(code::REQUEST_PREFIX, &bytes))
+}
+
+/// The response as the text code: the exact bytes of the response file.
+pub fn response_code(response: &ActivationResponse) -> Result<String, LicenceError> {
+    let bytes = serde_json::to_vec_pretty(response).map_err(|_| LicenceError::Storage)?;
+    Ok(code::encode(code::RESPONSE_PREFIX, &bytes))
 }
 
 fn clean_organisation(org: &str) -> Result<String, LicenceError> {
