@@ -385,7 +385,11 @@ fn verify(
         }
     }
     // Rule 7: a verified copy that is not in the request at all (by id or by path).
+    // A copy in a protected or cloud location never counts as the one that stays.
     for other in group.iter().filter(|o| !req.covers(o)) {
+        if protections.classify(&other.path).is_some() {
+            continue;
+        }
         if !path_is_plain(&other.path) || !matches!(unchanged(fs, other), Ok(true)) {
             continue;
         }

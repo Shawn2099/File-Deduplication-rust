@@ -285,6 +285,20 @@ fn cloud_and_protected_are_blocked() {
 }
 
 #[test]
+fn protected_kept_copy_does_not_count_as_last_copy() {
+    let (fs, groups) = one_group();
+    // c.txt is the only copy outside the request, and it sits in a protected location.
+    let prot = ProtectionSet::from_entries(vec![(
+        PathBuf::from(r"C:\d\c.txt"),
+        ProtectionReason::Protected,
+    )]);
+    let d = go(&[1, 2], Mode::Recycle, &[], &groups, &prot, &fs);
+    assert_eq!(skipped(&d, 1), Reason::NoVerifiedCopyLeft);
+    assert_eq!(skipped(&d, 2), Reason::NoVerifiedCopyLeft);
+    assert_eq!(fs.called("recycle"), 0);
+}
+
+#[test]
 fn null_modified_long_path_and_path_form() {
     let (fs, mut groups) = one_group();
     groups[0].files[0].modified = None;
