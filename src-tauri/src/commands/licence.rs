@@ -215,9 +215,18 @@ mod tests {
         let mut bad = good.clone();
         let last = bad.pop().unwrap();
         bad.push(if last == '0' { '1' } else { '0' });
-        for key in [bad.as_str(), "SC-AAAA-BBBB-CCCC-DDDE", "SC-1234", "not a key"] {
+        for key in [
+            bad.as_str(),
+            "SC-AAAA-BBBB-CCCC-DDDE",
+            "SC-1234",
+            "not a key",
+        ] {
             let err = mgr.create_request(key, "Rao & Co").unwrap_err();
-            assert_eq!(licence_error(err).code, ErrorCode::InvalidLicenceKey, "{key}");
+            assert_eq!(
+                licence_error(err).code,
+                ErrorCode::InvalidLicenceKey,
+                "{key}"
+            );
         }
         let _ = std::fs::remove_dir_all(dir);
     }
