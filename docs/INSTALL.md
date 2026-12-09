@@ -6,27 +6,24 @@
 - About 300 MB of disk space during install. No internet connection is needed.
 
 ## Install
-1. Download `SoleCopy_0.9.5_x64_en-US.msi`.
+1. Download `SoleCopy_1.0.0_x64_en-US.msi`.
 2. Double-click it.
-3. Windows may show **"Windows protected your PC"**. The installer is not code-signed yet, so Windows does not recognise the publisher. Click **More info**, then **Run anyway**.
+3. Windows may show **"Windows protected your PC"** (SmartScreen). The installer is not code-signed yet, so Windows does not recognise the publisher. This is expected. Click **More info**, then **Run anyway**.
 4. Approve the administrator prompt and follow the installer.
 5. If the PC does not have Microsoft Edge WebView2, the installer adds it automatically (offline, nothing is downloaded).
 6. Start **SoleCopy** from the Start menu or the desktop shortcut.
 
-## Beta testers: read this first
-Uninstall the old **ClearVault CA** before installing SoleCopy (Windows Settings > Apps). SoleCopy does not carry over old settings, saved results or licences. A licence issued for ClearVault CA does not work in SoleCopy: you need a new licence.
-
 ## First run and trial
-The trial allows 2 scans. Each trial scan shows the first 50 duplicate groups, A to Z. To keep using the app, get a licence key (format `SC-XXXX-XXXX-XXXX-XXXX`) and activate it.
+The trial allows 2 scans. Each trial scan shows the first 50 duplicate groups, A to Z. To keep using SoleCopy, buy a licence: click **Contact Us to Purchase** to see the email address to write to. You receive a licence key (format `SC-XXXX-XXXX-XXXX-XXXX`) to activate.
 
 ## Activate a licence
-Activation works without internet.
+Activation works without internet. You can use a text code or a file.
 1. Menu > Licence Management > Activate Licence. Enter your licence key and organisation name.
 2. Click **Get request code**. A code starting `SCR1-` appears. Click **Copy**.
-3. Email that code to support@innoviztatechnologies.com. (Instead, you can click **Save request file instead** and send the `SoleCopy_Activation_Request.screq` file.)
+3. Email that code to support@innoviztatechnologies.com. (Instead, click **Save request file instead** and send the `SoleCopy_Activation_Request.screq` file.)
 4. You get an activation code starting `SCA1-`. Open the same page, paste it into **Paste the activation code you received** and click **Activate**. (If you were sent a `.scresp` file instead, use **Choose response file instead**.)
 
-The code can be pasted with line breaks, spaces or dashes in it, in capitals or small letters. Copy all of it. A licence works on one computer. For a new PC, send a new request code with the same key.
+The codes are long, so copy and paste them rather than typing. They can be pasted with line breaks, spaces or dashes in them, in capitals or small letters. Copy all of it. A licence works on one computer. For a new PC, send a new request code with the same key.
 
 ## Searching results
 The search box on the results pages accepts:
@@ -39,7 +36,7 @@ Each group shows why it matched. Paths are matched as scanned. A mapped drive (`
 
 ## Deleting duplicate files
 You can delete ticked duplicate copies from the results. At least one copy of each file is always kept.
-- Choose **Recycle Bin** or **permanent delete**. Permanent delete asks you to confirm and cannot be undone from SoleCopy.
+- Choose **Recycle Bin** or **permanent delete**. Permanent delete asks you to confirm and cannot be undone.
 - Files on USB drives and network drives usually cannot go to the Recycle Bin. SoleCopy lists them and asks you to confirm before they are deleted permanently.
 - Moving files to the Recycle Bin works as it does in Explorer. If that drive's Recycle Bin is full, Windows removes its oldest items to make room.
 - Each scan has its own folder, `Documents\SoleCopy Reports\Scan <date> <time>`. It holds `Scan result.xlsx` (written when the scan finishes), `Deletion log.csv` (after you delete) and `Summary report.pdf` (when you click Create Report). You can change the parent folder in Settings.
@@ -53,13 +50,19 @@ You can delete ticked duplicate copies from the results. At least one copy of ea
 - To switch deleting off, go to Settings > Deleting Files and turn off **Allow deleting files**.
 
 ## Logs
-Settings > Diagnostic Log Files > **Open Logs Folder** (also in Local AppData, `com.innovizta.solecopy\logs`). Licence state is kept in `%ProgramData%\SoleCopy`.
+Settings > Diagnostics > **Open Logs Folder** (also in `%LOCALAPPDATA%\com.innovizta.solecopy\logs`). If you contact support, turn on **Enable Diagnostic Logging**, repeat the problem, then click **Export Diagnostic Logs** and send the ZIP.
 
 ## Updating
 Install the new version over the old one. Settings, saved results and the trial or licence are kept.
 
-## Uninstall
-Windows Settings → Apps → SoleCopy → Uninstall (on Windows Server 2016: Control Panel → Programs and Features).
+## Uninstall: what stays and how to remove it
+Uninstall from Windows Settings > Apps > SoleCopy > Uninstall (on Windows Server 2016: Control Panel > Programs and Features). Uninstalling removes the program but leaves your data behind on purpose. Some of it lists the paths of files from your scans, so if the PC is being passed to someone else or disposed of, remove it as below.
 
-## Beta builds
-Beta builds (version 0.9.x) are the real product given to early users. A licence activated on a beta build stays valid after updating to 1.0. Please report problems with a screenshot and, if possible, a diagnostic log ZIP (Settings > Diagnostic Logging > turn on Enable Diagnostic Logging, repeat the problem, then Export Diagnostic Logs).
+| What | Where | Holds | Remove? |
+|---|---|---|---|
+| Scan data | `%LOCALAPPDATA%\com.innovizta.solecopy` | The last scan's results database (`snapshot.sqlite3`, which lists the path of every duplicate found), `settings.json`, `logs`, and the program's browser cache | Delete the folder to remove all file paths and settings. |
+| Licence and trial | `%ProgramData%\SoleCopy` | Your licence and trial count | Keep it if you reinstall, so SoleCopy stays activated. Deleting it means you must activate again. |
+| Licence mirror | Registry key `HKEY_CURRENT_USER\Software\SoleCopy` | A copy of the trial count | Keep it with the folder above. Remove only on a PC you are giving away. |
+| Reports | `Documents\SoleCopy Reports` | `Scan result.xlsx`, `Summary report.pdf` and `Deletion log.csv` for each scan | Your records, so they are kept. Delete the folder if you do not need them. |
+
+To open the first folder, press Windows + R, type `%LOCALAPPDATA%\com.innovizta.solecopy` and press Enter. Do the same with `%ProgramData%\SoleCopy`.
