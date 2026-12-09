@@ -494,7 +494,7 @@
     try {
       started = await callDelete("start_delete", { fileIds, mode, confirmedPermanentIds: confirmed });
     } catch (e) {
-      return failModal(e); // record_unavailable / no Recycle Bin session: the backend's message
+      return failModal(e); // no Recycle Bin session: the backend's message
     } finally {
       starting = false;
     }
