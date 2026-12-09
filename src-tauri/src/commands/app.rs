@@ -1,12 +1,13 @@
 //! Application-level commands: app state, version, exit.
 
+use crate::error::IpcError;
 use crate::error::IpcResult;
 use crate::state::AppServices;
 use crate::state::{
     shutdown_scan, take_interrupted_previous, take_settings_recovered, Shared, SHUTDOWN_GRACE,
 };
 use crate::store::{persistence_unavailable, take_snapshot_recovered, with_store};
-use domain::{AppState, LaunchScreen, LicenceStatus};
+use domain::{AppState, LaunchScreen, LicenceStatus, ScanPerformance};
 use tauri::{AppHandle, Manager};
 
 /// Launch state for the UI. `interrupted_previous`, `settings_recovered` and
@@ -50,4 +51,49 @@ pub async fn exit_app(app: AppHandle) {
     })
     .await;
     app.exit(0);
+}
+
+/// The scan performance this run of SoleCopy started with (its scan pool was built from it).
+/// `None` if the pool was never set up. The settings page compares it with the saved setting
+/// to tell whether a restart is needed.
+#[tauri::command(async)]
+pub fn active_scan_performance() -> Option<ScanPerformance> {
+    core_engine::scan_pool::active_performance()
+}
+
+/// Refuses while a scan or a delete is running.
+fn ensure_idle(shared: &Shared) -> Result<(), IpcError> {
+    let s = shared.lock();
+    if s.status.state == "running" || s.delete_running {
+        return Err(IpcError::from_code(crate::error::ErrorCode::Busy));
+    }
+    Ok(())
+}
+
+/// Restarts SoleCopy so a changed scan performance setting takes effect. Settings are already
+/// on disk (Save Changes writes them before the UI asks). Tauri ends this process through the
+/// normal exit path (the `RunEvent::Exit` handler stops scans and syncs logs), releases the
+/// single-instance lock, and only then starts the new process.
+#[tauri::command]
+pub async fn restart_app(app: AppHandle) -> IpcResult<()> {
+    ensure_idle(&app.state::<Shared>())?;
+    app.restart()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn restart_is_refused_while_busy() {
+        let shared = Shared::default();
+        assert!(ensure_idle(&shared).is_ok());
+        shared.lock().delete_running = true;
+        assert!(ensure_idle(&shared).is_err());
+        shared.lock().delete_running = false;
+        shared.lock().status.state = "running".to_owned();
+        assert!(ensure_idle(&shared).is_err());
+        shared.lock().status.state = "completed".to_owned();
+        assert!(ensure_idle(&shared).is_ok());
+    }
 }

@@ -204,7 +204,7 @@
         text = "Send it to " + EMAIL + ". Paste the activation code they send back here (it starts with SCA1-).";
       } else if (fromText) {
         title = "This activation code is not valid";
-        text = "Check you copied all of it.";
+        text = "Check that you copied all of it.";
       } else {
         title = "This reply could not be read";
         text = "Choose the file the SoleCopy team sent, or paste the activation code, then try again.";

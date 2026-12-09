@@ -126,7 +126,7 @@ fn trial_estimated_and_recreated_lines_appear_only_when_they_apply() {
     assert!(about_value(&mut wb, "Earlier version")
         .unwrap()
         .to_string()
-        .contains("before 0.9.4 are not listed"));
+        .contains("with an earlier version are not listed"));
     assert!(about_value(&mut wb, "Re-created")
         .unwrap()
         .to_string()

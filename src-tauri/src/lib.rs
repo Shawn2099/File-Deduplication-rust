@@ -63,6 +63,8 @@ pub fn run_with_services(services: AppServices) {
             commands::app::get_app_state,
             commands::app::app_version,
             commands::app::exit_app,
+            commands::app::active_scan_performance,
+            commands::app::restart_app,
             commands::scan::list_drives,
             commands::scan::pick_folders,
             commands::scan::start_scan,

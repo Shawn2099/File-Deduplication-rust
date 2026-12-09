@@ -385,7 +385,15 @@ fn verify(
         }
     }
     // Rule 7: a verified copy that is not in the request at all (by id or by path).
+    // A copy in a protected or app-data location (e.g. the Recycle Bin) never counts as the
+    // one that stays. A cloud-folder copy does: it is the user's own file and stays put.
     for other in group.iter().filter(|o| !req.covers(o)) {
+        if matches!(
+            protections.classify(&other.path),
+            Some(ProtectionReason::Protected | ProtectionReason::AppData)
+        ) {
+            continue;
+        }
         if !path_is_plain(&other.path) || !matches!(unchanged(fs, other), Ok(true)) {
             continue;
         }

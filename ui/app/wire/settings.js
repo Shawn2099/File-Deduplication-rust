@@ -2,6 +2,7 @@
 (function () {
   if (!cv.inTauri) return;
   const esc = cv.escapeHtml;
+  let activePerf = null; // scan performance this process started with (changes only after a restart)
   let loaded = null; // last settings known to be stored
   let snapshot = null; // page state (see stateKey) when last loaded or saved; null until settings load
 
@@ -167,12 +168,26 @@
       showToast(String(e));
       return false;
     }
-    const perfChanged = loaded && loaded.performance !== settings.performance;
     loaded = settings;
     snapshot = stateKey();
     refreshProtection();
-    showToast(perfChanged ? "Applies the next time you start SoleCopy." : okMessage);
+    showToast(okMessage);
+    updateRestartNote();
+    if (restartPending()) showRestartDialog();
     return true;
+  }
+
+  // A changed scan performance only applies after a restart.
+  const restartPending = () => !!activePerf && !!loaded && loaded.performance !== activePerf;
+  const PERF_NOTE = "Changes to scan performance apply after you restart SoleCopy.";
+  function updateRestartNote() {
+    const note = document.getElementById("perf-restart-note");
+    if (!note) return;
+    const pending = restartPending();
+    note.textContent = pending ? "Restart SoleCopy to use the new setting." : PERF_NOTE;
+    note.classList.toggle("text-light-primary", pending);
+    note.classList.toggle("font-semibold", pending);
+    note.setAttribute("role", pending ? "status" : "note");
   }
 
   window.renderCustomFolders = function () {
@@ -300,6 +315,42 @@
     if (href) window.location.href = href;
   });
 
+  const restart = document.createElement("div");
+  restart.id = "restart-dialog";
+  restart.setAttribute("role", "dialog");
+  restart.setAttribute("aria-modal", "true");
+  restart.setAttribute("aria-labelledby", "restart-dialog-title");
+  restart.className = "hidden fixed inset-0 z-50 bg-light-inverse-surface/40 flex items-center justify-center p-gutter-md";
+  restart.innerHTML =
+    '<div class="w-full max-w-md bg-light-surface border border-light-outline-variant rounded-md shadow-lg p-gutter-xl flex flex-col gap-gutter-lg">' +
+      '<div class="flex flex-col gap-gutter-sm">' +
+        '<h2 id="restart-dialog-title" class="font-headline text-headline-md text-light-on-surface">Restart SoleCopy?</h2>' +
+        '<p class="font-body text-body-md text-light-on-surface-variant">The new scan performance setting is used after SoleCopy restarts. Restart now?</p>' +
+      '</div>' +
+      '<div class="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">' +
+        '<button type="button" id="restart-later" class="h-11 whitespace-nowrap px-gutter-lg rounded border border-light-outline-variant bg-light-surface text-light-on-surface hover:bg-light-surface-container font-label text-label-lg">Later</button>' +
+        '<button type="button" id="restart-now" class="h-11 whitespace-nowrap px-gutter-lg rounded bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-lg">Restart Now</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(restart);
+  const closeRestart = () => restart.classList.add("hidden");
+  function showRestartDialog() {
+    restart.classList.remove("hidden");
+    document.getElementById("restart-now").focus();
+  }
+  document.getElementById("restart-later").addEventListener("click", closeRestart);
+  document.getElementById("restart-now").addEventListener("click", async () => {
+    const btn = document.getElementById("restart-now");
+    btn.disabled = true;
+    try {
+      await cv.invoke("restart_app"); // the app ends here; this only returns on failure
+    } catch (e) {
+      closeRestart();
+      showToast(String(e));
+    }
+    btn.disabled = false;
+  });
+
   // Links to another page: ask first when there are unsaved changes.
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest("a[href]");
@@ -316,13 +367,16 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const open = (id) => { const d = document.getElementById(id); return !!d && !d.classList.contains("hidden"); };
-    if (open("discard-dialog")) closeDiscard();
+    if (open("restart-dialog")) closeRestart();
+    else if (open("discard-dialog")) closeDiscard();
     else if (open("admin-warning-dialog")) cancelProtectedDisable();
     else if (open("restore-dialog")) closeRestoreDialog();
   });
 
-  Promise.all([cv.invoke("get_settings"), cv.invoke("get_protection_state")]).then(([s, state]) => {
+  Promise.all([cv.invoke("get_settings"), cv.invoke("get_protection_state"), cv.invoke("active_scan_performance").catch(() => null)]).then(([s, state, active]) => {
+    activePerf = active;
     loaded = s;
+    updateRestartNote();
     apply(s);
     showProtection(state);
     snapshot = stateKey();
