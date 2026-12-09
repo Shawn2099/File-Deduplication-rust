@@ -118,7 +118,7 @@
       if (e.code === "invalid_licence_key" || e.code === "invalid_input") {
         if (wasPending) window.startOver();
         if (e.code === "invalid_licence_key") {
-          $("key-error").textContent = "This licence key is not valid. Check it against your purchase email and try again.";
+          $("key-error").textContent = "This licence key is not valid. Check it and try again.";
           show("key-error", true);
         } else {
           $("org-error").textContent = e.message || "Please check the organisation name.";

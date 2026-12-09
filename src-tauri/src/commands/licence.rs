@@ -205,6 +205,23 @@ mod tests {
         );
     }
 
+    /// A key with the right shape but a wrong check character is refused before any request is
+    /// built (so `export_activation_request` never writes a file for it).
+    #[test]
+    fn request_refuses_a_key_with_a_bad_check_character() {
+        let (mgr, dir) = manager("badkey");
+        let good = keys::make_key([7; 15]);
+        assert!(mgr.create_request(&good, "Rao & Co").is_ok());
+        let mut bad = good.clone();
+        let last = bad.pop().unwrap();
+        bad.push(if last == '0' { '1' } else { '0' });
+        for key in [bad.as_str(), "SC-AAAA-BBBB-CCCC-DDDE", "SC-1234", "not a key"] {
+            let err = mgr.create_request(key, "Rao & Co").unwrap_err();
+            assert_eq!(licence_error(err).code, ErrorCode::InvalidLicenceKey, "{key}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn errors_map_to_stable_codes() {
         let code = |e| licence_error(e).code;
