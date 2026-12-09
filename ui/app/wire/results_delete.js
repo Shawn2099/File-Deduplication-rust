@@ -450,14 +450,14 @@
       let ok = false;
       const rows = p.no_bin.by_reason.map((r) => `${NO_BIN[r.reason] || "Cannot be checked"}: ${n(r.count)}`);
       const body = stack(
-        para(`${files(rc)} can go to the Recycle Bin. ${files(nb)} ${nb === 1 ? "cannot, and would be deleted permanently" : "cannot, and would be deleted permanently"}:`, "font-body text-body-md text-light-on-surface"),
+        para(`${files(rc)} can go to the Recycle Bin. ${files(nb)} cannot, and would be deleted permanently:`, "font-body text-body-md text-light-on-surface"),
         list(rows),
         understandBox(nb, (v) => { ok = v; card.querySelector('button[data-act="confirm"]').disabled = !v; }),
         alone);
       const buttons = [{ act: "cancel", label: "Cancel" }];
       if (rc > 0) buttons.push({ act: "skip", label: nb === 1 ? "Skip this file" : `Skip these ${n(nb)}`, kind: "plain" });
       buttons.push({ act: "confirm", label: "Confirm", kind: "danger", disabled: true });
-      const card = showModal({ title: "Some files cannot go to the Recycle Bin", icon: "warning", danger: true, body, buttons, escape: closeModal });
+      const card = showModal({ title: nb === 1 ? "A file cannot go to the Recycle Bin" : "Some files cannot go to the Recycle Bin", icon: "warning", danger: true, body, buttons, escape: closeModal });
       return wire(card, {
         cancel: closeModal,
         skip: () => { const skip = new Set(p.no_bin.ids); start(ids.filter((id) => !skip.has(id)), []); },
@@ -601,6 +601,7 @@
     const rate = (st.done - first.done) / elapsed;
     if (!(rate > 0)) return "";
     const secs = (st.total - st.done) / rate;
+    if (!Number.isFinite(secs) || secs < 0) return "";
     if (secs < 60) return " · less than a minute left";
     const mins = Math.round(secs / 60);
     return ` · about ${n(mins)} min left`;
@@ -615,7 +616,7 @@
       return;
     }
     if (!st.finished) {
-      if (line) line.textContent = `Deleting files… ${n(st.done)} of ${n(st.total)}${timeLeft(st)}`;
+      if (line) line.textContent = `Deleting files… ${n(st.done)} of ${n(st.total)}${stopping ? "" : timeLeft(st)}`;
       if (bar2) bar2.style.width = st.total ? `${Math.min(100, Math.round((st.done / st.total) * 100))}%` : "0%";
       pollTimer = setTimeout(() => poll(gen), POLL_MS);
       return;
@@ -705,9 +706,11 @@
     const more = out.length > MAX_ROWS ? para("The full list is in Deletion log.csv in the scan's reports folder.", "font-body text-body-sm text-light-on-surface-variant") : null;
 
     const buttons = [{ act: "record", label: "Open Reports Folder" }];
-    // After a deliberate Stop the retry list is just the files not yet tried: say "continue".
-    const continuing = again.length > 0 && again.length === stoppedBefore;
-    if (again.length) buttons.push({ act: "again", label: continuing ? `Continue with the remaining ${n(again.length)}` : "Try again" });
+    // After a deliberate Stop (not a halt or a log failure) the retry list is just the files
+    // not yet tried: say "continue".
+    const continuing = st.stopped && !st.halted && !st.record_failed && again.length > 0 && again.length === stoppedBefore;
+    const continueLabel = again.length === 1 ? "Continue with the remaining file" : `Continue with the remaining ${n(again.length)}`;
+    if (again.length) buttons.push({ act: "again", label: continuing ? continueLabel : "Try again" });
     if (refused.length) buttons.push({ act: "perm", label: refused.length === 1 ? "Delete this permanently…" : "Delete these permanently…", kind: "dangerOutline" });
     buttons.push({ act: "done", label: "Done", kind: "primary" });
 
