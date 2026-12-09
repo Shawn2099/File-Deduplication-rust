@@ -93,7 +93,7 @@
             <section class="flex flex-col gap-1 border-b border-light-outline-variant pb-gutter-md">
               <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Activate SoleCopy</h1>
               <p id="intro-text" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
-                Activation works without an internet connection. Follow the three steps below. You can stop after step 2 and come back when the SoleCopy team replies.
+                Activation works without an internet connection. Follow the three steps below. You can stop after step 2 and come back when the SoleCopy team sends your activation code.
               </p>
             </section>
 
@@ -150,27 +150,33 @@
                   <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Send the request</h2>
                 </div>
                 <div id="step2-empty" class="flex flex-col gap-gutter-sm">
-                  <div>
-                    <button id="save-request" type="button" data-on-click="saveRequestFile()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
+                  <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <button id="show-code" type="button" data-on-click="showRequestCode()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary font-label text-label-lg transition-colors duration-state-change">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">key</span>
+                      <span data-design-text-token="label-lg">Get request code</span>
+                    </button>
+                    <button id="save-request" type="button" data-on-click="saveRequestFile()" class="h-11 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
                       <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-                      <span data-design-text-token="label-lg">Save request file</span>
+                      <span data-design-text-token="label-sm">Save request file instead</span>
                     </button>
                   </div>
-                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">This saves a small file named SoleCopy_Activation_Request.screq on this computer.</p>
-                  <div class="flex flex-wrap items-center gap-gutter-sm font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                    <span>Then email the saved file to</span> <strong class="font-label text-label-sm text-light-on-surface">support@innoviztatechnologies.com</strong>
-                    <button type="button" data-on-click="copySupportEmail(this)" class="h-8 inline-flex items-center gap-1 px-2.5 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">
-                      <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
-                      <span data-design-text-token="label-sm">Copy</span>
-                    </button>
-                  </div>
-                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">You can close SoleCopy and come back when they reply.</p>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">You get a short code to send to the SoleCopy team. Or save a small file named SoleCopy_Activation_Request.screq and send that.</p>
                 </div>
                 <div id="step2-done" class="hidden flex flex-col gap-gutter-sm">
-                  <p class="font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Request file saved<span id="saved-date"></span>.</p>
+                  <div class="flex flex-col gap-1.5">
+                    <label for="request-code" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Request code</label>
+                    <textarea id="request-code" rows="5" readonly spellcheck="false" class="w-full rounded border border-light-outline-variant bg-light-surface-container-low px-3.5 py-2.5 font-mono text-mono-sm text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></textarea>
+                    <div>
+                      <button type="button" data-on-click="copyRequestCode(this)" class="h-8 inline-flex items-center gap-1 px-2.5 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
+                        <span data-design-text-token="label-sm">Copy</span>
+                      </button>
+                    </div>
+                  </div>
+                  <p id="saved-file-note" class="hidden font-body text-body-sm text-light-on-surface" data-design-text-token="body-sm">Request file saved<span id="saved-date"></span>.</p>
                   <p id="saved-path-row" class="hidden font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Saved to: <span id="saved-path" class="font-mono text-mono-sm text-light-on-surface break-all"></span></p>
                   <div class="flex flex-wrap items-center gap-gutter-sm font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">
-                    <span>Email this file to</span> <strong class="font-label text-label-sm text-light-on-surface">support@innoviztatechnologies.com</strong>
+                    <span>Send this code (or the request file) to</span> <strong class="font-label text-label-sm text-light-on-surface">support@innoviztatechnologies.com</strong>
                     <button type="button" data-on-click="copySupportEmail(this)" class="h-8 inline-flex items-center gap-1 px-2.5 rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm">
                       <span class="material-symbols-outlined text-[15px]" aria-hidden="true">content_copy</span>
                       <span data-design-text-token="label-sm">Copy</span>
@@ -178,7 +184,7 @@
                   </div>
                   <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">You can close SoleCopy and come back when they reply.</p>
                   <div>
-                    <button id="save-again" type="button" data-on-click="saveRequestFile()" class="h-10 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">Save request file again</button>
+                    <button id="save-again" type="button" data-on-click="saveRequestFile()" class="h-10 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">Save request file instead</button>
                   </div>
                 </div>
                 <div id="step2-error" class="hidden p-gutter-md rounded border border-red-200 bg-red-50 flex items-start gap-gutter-sm" role="alert">
@@ -191,18 +197,18 @@
               <section id="step3" class="border border-light-outline-variant rounded-md bg-light-surface p-gutter-lg flex flex-col gap-gutter-md">
                 <div class="flex items-center gap-gutter-sm">
                   <span id="badge3" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-variant text-light-on-surface-variant font-label text-label-sm">3</span>
-                  <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Import the reply</h2>
+                  <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">Enter the activation code</h2>
                 </div>
-                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">When the SoleCopy team replies, choose the response file they sent, or paste the reply text below and select Activate.</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">When the SoleCopy team sends your activation code, paste it below and select Activate. If they sent a file instead, choose it.</p>
                 <div>
                   <button id="choose-response-file" type="button" data-on-click="chooseResponseFile()" class="h-10 inline-flex items-center justify-center gap-gutter-sm px-gutter-md rounded border border-light-outline-variant bg-light-surface text-light-primary hover:bg-light-surface-variant font-label text-label-sm transition-colors duration-state-change">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
-                    <span data-design-text-token="label-sm">Choose response file</span>
+                    <span data-design-text-token="label-sm">Choose response file instead</span>
                   </button>
                 </div>
                 <div class="flex flex-col gap-1.5">
-                  <label for="response-text" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Or paste the reply text</label>
-                  <textarea id="response-text" rows="4" spellcheck="false" placeholder="Paste the whole reply here" class="w-full rounded border border-light-outline-variant bg-light-surface px-3.5 py-2.5 font-mono text-mono-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></textarea>
+                  <label for="response-text" class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Paste the activation code you received</label>
+                  <textarea id="response-text" rows="4" spellcheck="false" placeholder="SCA1-..." class="w-full rounded border border-light-outline-variant bg-light-surface px-3.5 py-2.5 font-mono text-mono-sm text-light-on-surface placeholder:text-light-outline focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></textarea>
                 </div>
                 <div id="step3-error" class="hidden p-gutter-md rounded border border-red-200 bg-red-50 flex items-start gap-gutter-sm" role="alert">
                   <span class="material-symbols-outlined text-[20px] text-red-700 mt-0.5 shrink-0" aria-hidden="true">error</span>

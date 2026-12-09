@@ -28,6 +28,7 @@ fn main() {
             "get_licence_info",
             "create_activation_request",
             "export_activation_request",
+            "create_activation_request_code",
             "import_activation_response",
             "open_logs_folder",
             "export_diagnostic_logs",

@@ -87,6 +87,7 @@ pub fn run_with_services(services: AppServices) {
             commands::licence::get_licence_info,
             commands::licence::create_activation_request,
             commands::licence::export_activation_request,
+            commands::licence::create_activation_request_code,
             commands::licence::import_activation_response,
             commands::diagnostics::open_logs_folder,
             commands::diagnostics::export_diagnostic_logs,

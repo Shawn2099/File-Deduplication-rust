@@ -70,6 +70,24 @@ pub fn create_activation_request(
     result
 }
 
+/// The activation request as a text code (`SCR1-...`): the same bytes as the request file,
+/// to paste into an email instead of sending the file.
+#[tauri::command(async)]
+pub fn create_activation_request_code(
+    services: State<'_, AppServices>,
+    licence_key: String,
+    organisation: String,
+) -> IpcResult<String> {
+    check_licence_input(&licence_key, &organisation)?;
+    let result = services
+        .licensing
+        .create_request(&licence_key, &organisation)
+        .map_err(licence_error)
+        .and_then(|r| licensing::request_code(&r).map_err(licence_error));
+    log_licence("activation request code created", &result);
+    result
+}
+
 /// Logs a licence step as `ok` or the IPC error code (never the key or organisation).
 fn log_licence<T>(what: &str, result: &IpcResult<T>) {
     let code = match result {
@@ -229,6 +247,40 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The activation code from the issuer imports like the file, whatever the line wrapping.
+    #[test]
+    fn an_activation_code_activates_like_the_file() {
+        let (mgr, dir) = manager("code");
+        let key = keys::make_key([7; 15]);
+        let req_code =
+            licensing::request_code(&mgr.create_request(&key, "Rao & Co").unwrap()).unwrap();
+        assert!(req_code.starts_with("SCR1-"));
+        let req = licensing::parse_request(&req_code).unwrap();
+        assert_eq!(req.licence_key, key);
+        let resp = licensing::sign_activation_response(
+            &test_signing_key(),
+            &req.machine_id,
+            &req.licence_key,
+            &req.organisation_name,
+            "2026-12-02T12:00:00Z",
+        );
+        let code = licensing::response_code(&resp).unwrap();
+        let wrapped = code
+            .replace(
+                '-', "
+",
+            )
+            .to_lowercase();
+        let info = apply_response_text(&mgr, &wrapped).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        // A cut-off code is refused with the usual code.
+        let (mgr2, dir2) = manager("code2");
+        let err = apply_response_text(&mgr2, &code[..code.len() - 30]).unwrap_err();
+        assert_eq!(err.code, ErrorCode::InvalidActivationResponse);
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(dir2);
     }
 
     #[test]
