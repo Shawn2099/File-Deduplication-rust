@@ -52,7 +52,9 @@ You can delete ticked duplicate copies from the results. At least one copy of ea
 Settings > Diagnostics > **Open Logs Folder** (also in `%LOCALAPPDATA%\com.innovizta.solecopy\logs`). If you contact support, turn on **Enable Diagnostic Logging**, repeat the problem, then click **Export Diagnostic Logs** and send the ZIP.
 
 ## Updating
-Install the new version over the old one. Settings, saved results and the trial or licence are kept.
+Install the new SoleCopy version over the old one. Settings, saved results and the licence are kept.
+
+If this PC had the earlier **ClearVault CA** test version, installing SoleCopy replaces it, but its activation and results do not carry over: activate SoleCopy with your SoleCopy licence key (it starts with `SC-`). The old ClearVault CA data can be deleted (see the table below).
 
 ## Uninstall: what stays and how to remove it
 Uninstall from Windows Settings > Apps > SoleCopy > Uninstall (on Windows Server 2016: Control Panel > Programs and Features). Uninstalling removes the program but leaves your data behind on purpose. Some of it lists the paths of files from your scans, so if the PC is being passed to someone else or disposed of, remove it as below.
@@ -62,6 +64,7 @@ Uninstall from Windows Settings > Apps > SoleCopy > Uninstall (on Windows Server
 | Scan data | `%LOCALAPPDATA%\com.innovizta.solecopy` | The last scan's results database (`snapshot.sqlite3`, which lists the path of every duplicate found), `settings.json`, `logs`, and the program's browser cache | Delete the folder to remove all file paths and settings. |
 | Licence and trial | `%ProgramData%\SoleCopy` | Your licence and trial count | Keep it if you reinstall, so SoleCopy stays activated. Deleting it means you must activate again. |
 | Licence mirror | Registry key `HKEY_CURRENT_USER\Software\SoleCopy` | A copy of the trial count | Keep it with the folder above. Remove only on a PC you are giving away. |
+| Old ClearVault CA data (only if that test version was used) | `%LOCALAPPDATA%\com.innovizta.clearvault-ca`, `%ProgramData%\ClearVaultCA`, registry key `HKEY_CURRENT_USER\Software\ClearVaultCA` | Results, settings and licence of the old test version | Not used by SoleCopy. Delete them. |
 | Reports | `Documents\SoleCopy Reports` | `Scan result.xlsx`, `Summary report.pdf` and `Deletion log.csv` for each scan | Your records, so they are kept. Delete the folder if you do not need them. |
 
 To open the first folder, press Windows + R, type `%LOCALAPPDATA%\com.innovizta.solecopy` and press Enter. Do the same with `%ProgramData%\SoleCopy`.
