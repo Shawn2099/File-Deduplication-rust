@@ -12,6 +12,8 @@ members = [
     "crates/storage",
     "src-tauri",
 ]
+# Vendored czkawka_core is a path dependency of core-engine, not a workspace member.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.9.5"

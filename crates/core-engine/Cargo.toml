@@ -11,7 +11,7 @@ tracing.workspace = true
 domain.workspace = true
 platform = { path = "../platform" }
 thiserror.workspace = true
-czkawka_core = "12.0.2"
+czkawka_core = { path = "../../vendor/czkawka_core" }
 crossbeam-channel = "0.5"
 dunce = "1"
 rayon = "1"
