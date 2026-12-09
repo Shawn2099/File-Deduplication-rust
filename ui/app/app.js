@@ -119,6 +119,28 @@
       s.report_folder_cloud_ok = !!cloudOk;
       await this.invoke("save_settings", { settings: s });
     },
+    // After reports were saved in a folder the user picked because the usual one was unreachable:
+    // ask whether to keep using it. Saves it as the reports folder only on "Use for all reports".
+    async offerReportFolder(folder) {
+      const c = await this.dialog({
+        title: "Use this folder for reports?",
+        message: "Use this folder for reports from now on?",
+        icon: "info",
+        buttons: [
+          { value: "once", label: "Just this time" },
+          { value: "all", label: "Use for all reports", primary: true },
+        ],
+        focus: "all",
+      });
+      if (c !== "all") return false;
+      try {
+        await this.saveReportFolder(folder, false);
+        return true;
+      } catch (e) {
+        this.toast((e && e.message) || "Could not save the reports folder.");
+        return false;
+      }
+    },
     toast(msg) {
       const t = document.getElementById("results-toast");
       if (t) {

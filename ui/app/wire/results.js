@@ -641,6 +641,7 @@
         const folder = ((await cv.invoke("pick_folders", { title: "Choose a folder for the reports" })) || [])[0];
         if (!folder) { $("results-toast").classList.add("hidden"); return; }
         await cv.invoke("save_scan_report_to", { folder });
+        await cv.offerReportFolder(folder);
         out = await cv.invoke("create_summary_report", { source });
       }
       const name = String(out.folder).split(/[\\/]/).filter(Boolean).pop() || out.folder;
