@@ -8,7 +8,7 @@ use std::path::Path;
 use std::{fs, mem};
 
 use bincode::Options;
-pub use cleaning::{CacheCleaningStatistics, CacheProgressCleaning, clean_all_cache_files};
+
 use fun_time::fun_time;
 use humansize::{BINARY, format_size};
 use indexmap::IndexMap;
