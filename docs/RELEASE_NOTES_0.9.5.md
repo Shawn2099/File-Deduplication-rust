@@ -15,7 +15,7 @@ Installer: `SoleCopy_0.9.5_x64.msi`. See [INSTALL.md](INSTALL.md).
 Uninstall ClearVault CA first. SoleCopy does not carry over old settings, saved results or licences. A licence issued for ClearVault CA does not work in SoleCopy. You need a new licence.
 
 ## Known limitations
-- Activation still uses a request file and a reply file, sent by email. A shorter activation code is planned for a later version.
+- Activation by text code: the app shows a request code (`SCR1-...`) to email, and you paste the activation code (`SCA1-...`) you get back. The request and reply files still work as an alternative. Codes are the same signed data as the files, written as text; they are long (about 400 and 700 characters) so copy and paste them rather than typing.
 - The installer is not code-signed. Windows shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 - Search matches paths as scanned. A mapped drive (`Z:\Share`) and the same folder as `\server\share` are different text.
 - #16 (file dialogs) could not be reproduced and is unchanged.

@@ -1,6 +1,6 @@
 # Licensing guide (for the person who issues licences)
 
-SoleCopy licences work offline. Licences issued for ClearVault CA do not work in SoleCopy; issue new ones (key format `SC-`). Never commit or print the private key. The customer sends a request file. You sign it. They import your reply.
+SoleCopy licences work offline. Licences issued for ClearVault CA do not work in SoleCopy; issue new ones (key format `SC-`). Never commit or print the private key. The customer sends a request code (or file). You sign it. They paste your activation code (or import your file).
 You sign with a private key. Only you have it.
 
 ## Getting keygen-cli
@@ -28,10 +28,11 @@ If the public key in the app changes, every old licence stops working. Generate 
 ## Issue a licence
 
 1. Make a licence key: `keygen-cli new-key`. It prints `SC-XXXX-XXXX-XXXX-XXXX`. Give it to the customer.
-2. The customer enters the key in the app and saves `SoleCopy_Activation_Request.screq`. They send it to you.
+2. The customer enters the key in the app and clicks **Get request code** (a `SCR1-...` code), or saves `SoleCopy_Activation_Request.screq`. They send it to you.
 3. Sign it:
    `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request customer.screq --out customer.scresp`
-4. Send `customer.scresp` back (the console names it `<org>_<last 4 of key>.scresp`) to the customer's email. They import it in the app.
+4. Send the activation code (`SCA1-...`, shown by the console and printed by `keygen-cli`) to the customer. They paste it in the app. You can send the `customer.scresp` file instead (the console names it `<org>_<last 4 of key>.scresp`); they choose it in the app.
+   With a request code: `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request-code SCR1-...`
 5. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.scresp`
 
 Each signing adds one line to `licence_register.csv`, next to the private key.
@@ -53,7 +54,7 @@ See [KEYGEN_WEB.md](KEYGEN_WEB.md).
 
 A licence works on one computer only. The new PC has a new machine ID.
 
-1. Ask the customer for a new `.screq` from the new PC. Use the same licence key.
+1. Ask the customer for a new request code (or `.screq`) from the new PC. Use the same licence key.
 2. Check the register. Confirm the old PC is retired.
 3. Sign the new request as usual.
 4. The tool warns that the key was issued to another computer. This is expected here.

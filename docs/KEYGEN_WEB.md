@@ -20,7 +20,7 @@ Options (all optional):
 | `--allow-test-key` | Lets `--private-key test` (the built-in TEST key) work. Testing only. The page shows a red banner. |
 
 If the key file is missing or invalid, the program prints why and exits without starting a server.
-The page has four tabs: Activate a customer (drop or paste a `.screq`), New licence key, Manual activation, Licence register.
+The page has four tabs: Activate a customer (paste the `SCR1-` request code, or drop/paste a `.screq`), New licence key, Manual activation, Licence register.
 
 ## Security model
 
@@ -47,7 +47,7 @@ All `/api/*` calls need the header `X-Keygen-Token`. Bodies are JSON. Errors are
 | --- | --- | --- |
 | `GET /api/status` | | `{public_key_fingerprint, test_key, register_path, issued_count}` |
 | `POST /api/new-key` | | `{licence_key}` |
-| `POST /api/sign-request` | `{request_text, org_override?}` (`request_text` is the `.screq` file content) | see below |
+| `POST /api/sign-request` | `{request_text, org_override?}` (`request_text` is the `SCR1-` request code or the `.screq` file content) | see below |
 | `POST /api/sign-manual` | `{machine_id, licence_key, organisation}` | see below |
 | `POST /api/verify` | `{response_text}` | `{valid, organisation?, machine_id?, message}` |
 | `GET /api/register` | | `{rows: [{issued_at_utc, licence_key, organisation_name, machine_id, licence_id}]}` newest first |
@@ -57,6 +57,7 @@ Signing response:
 ```json
 {
   "response_text": "<exact .scresp file content>",
+  "activation_code": "SCA1-... (the same bytes as the .scresp file, as text)",
   "file_name": "<org-safe>_<last 4 of key>.scresp",
   "organisation": "...", "machine_id": "...", "licence_key": "...", "licence_id": "...",
   "warnings": ["This licence key was already activated on 1 other computer(s): ..."]
