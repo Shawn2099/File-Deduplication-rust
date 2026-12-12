@@ -36,7 +36,7 @@ The server is for this computer only, but a web page from another site could sti
   `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. The page works fully offline.
 - The private key is never sent to the browser. The page shows only the key fingerprint (first 16 hex digits
   of the public key) and the register path. Page text is set with `textContent`, never as HTML.
-- Every issued licence is written to the register, and a licence key already issued to another computer produces a warning.
+- Every issued licence is written to the register, and a licence key already issued to another computer produces a warning. So does an organisation name (case and outer spaces ignored) that already has a licence on another computer under a different key.
 
 ## API contract
 
@@ -48,7 +48,7 @@ All `/api/*` calls need the header `X-Keygen-Token`. Bodies are JSON. Errors are
 | `GET /api/status` | | `{public_key_fingerprint, test_key, register_path, issued_count}` |
 | `POST /api/new-key` | | `{licence_key}` |
 | `POST /api/sign-request` | `{request_text, org_override?}` (`request_text` is the `SCR1-` request code or the `.screq` file content) | see below |
-| `POST /api/sign-manual` | `{machine_id, licence_key, organisation}` | see below |
+| `POST /api/sign-manual` | `{machine_id, licence_key, organisation}` (`licence_key` may be empty: the console then makes the key) | see below |
 | `POST /api/verify` | `{response_text}` | `{valid, organisation?, machine_id?, message}` |
 | `GET /api/register` | | `{rows: [{issued_at_utc, licence_key, organisation_name, machine_id, licence_id}]}` newest first |
 
@@ -73,7 +73,7 @@ shared `keygen_cli` library, so the CLI and the console cannot disagree.
 The handlers are pure functions (state and JSON in, status and JSON out), so a hosted site can reuse them:
 
 - Keep the private key in a server secret store, never on disk in the web root and never sent to a browser.
-- Put payment in front of `/api/new-key`: a key is created only after a successful payment.
+- Put payment in front of signing (`/api/sign-request`, `/api/sign-manual`): the key is now made when a request is signed, so sign only after a successful payment.
 - Expose only `sign-request` to customers (they upload their `.screq`; the organisation comes from the request).
   Do not expose `sign-manual`, `verify`, `register` or `status`.
 - Replace the local token with real customer authentication and TLS, and keep the register in a database

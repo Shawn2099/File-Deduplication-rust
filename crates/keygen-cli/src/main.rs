@@ -4,8 +4,9 @@
 use domain::ActivationResponse;
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use keygen_cli::{
-    append_register, generate_keys, issue_response, manual_request, new_licence_key, parse_request,
-    read_hex_32, register_path, response_code, response_json, verify_response_text,
+    append_register, generate_keys, issue_response, manual_request, new_licence_key,
+    org_other_machines, parse_request, read_hex_32, register_path, response_code, response_json,
+    verify_response_text,
 };
 use std::env;
 use std::fs;
@@ -48,9 +49,10 @@ USAGE:
   keygen-cli generate-keys [--out-dir <dir>]
   keygen-cli new-key
   keygen-cli sign-request --private-key <hex|path> (--request <file.screq> | --request-code <SCR1-code>) [--org <name>] [--out <file.scresp>] [--register <file.csv>]
-  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> --key <licence_key> --org <name> [--out <file.scresp>] [--register <file.csv>]
+  keygen-cli sign-manual  --private-key <hex|path> --machine-id <id> [--key <licence_key>] --org <name> [--out <file.scresp>] [--register <file.csv>]
   keygen-cli verify       --public-key <hex|path> --response <file.scresp>
 
+  A request with no licence key (SoleCopy 1.0.1 and later) gets a new key when it is signed.
   --org on sign-request overrides the organisation written in the request.
   --register: CSV log of issued licences (default: licence_register.csv next to the private key).
   --private-key test uses the built-in TEST key (matches the test public key in the app)."
@@ -108,6 +110,15 @@ fn record(path: &Path, resp: &ActivationResponse) -> Result<(), String> {
             others.join(", ")
         );
     }
+    let same_org = org_other_machines(path, resp);
+    if !same_org.is_empty() {
+        eprintln!(
+            "WARNING: organisation \"{}\" already has a licence on a different computer ({}). \
+             One computer per licence: check this is a second purchase or a genuine PC replacement.",
+            resp.organisation_name,
+            same_org.join(", ")
+        );
+    }
     println!("Recorded in licence register {}", path.display());
     Ok(())
 }
@@ -142,7 +153,7 @@ fn cmd_sign_manual(args: &[String]) -> Result<(), String> {
         flag_value(args, "--private-key").ok_or_else(|| "Missing --private-key".to_string())?;
     let machine_id =
         flag_value(args, "--machine-id").ok_or_else(|| "Missing --machine-id".to_string())?;
-    let key = flag_value(args, "--key").ok_or_else(|| "Missing --key".to_string())?;
+    let key = flag_value(args, "--key").unwrap_or_default();
     let org = flag_value(args, "--org").ok_or_else(|| "Missing --org".to_string())?;
 
     let req = manual_request(&machine_id, &key, &org);

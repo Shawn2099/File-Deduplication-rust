@@ -341,7 +341,12 @@ impl LicenseProvider for OfflineLicenseManager {
         licence_key: &str,
         organisation: &str,
     ) -> Result<ActivationRequest, LicenceError> {
-        let key = keys::normalise_key(licence_key).ok_or(LicenceError::InvalidKey)?;
+        // 1.0.1: the customer no longer types a key. An empty key means "the issuer makes one".
+        let key = if licence_key.trim().is_empty() {
+            String::new()
+        } else {
+            keys::normalise_key(licence_key).ok_or(LicenceError::InvalidKey)?
+        };
         let organisation_name = clean_organisation(organisation)?;
         let machine_id = self.machine_id.clone()?;
         Ok(ActivationRequest {
@@ -552,6 +557,23 @@ mod tests {
         std::fs::create_dir_all(&r.dir).unwrap();
         std::fs::write(r.dir.join(LICENCE_FILE), "{ not json").unwrap();
         assert_eq!(r.mgr.info().status, LicenceStatus::Invalid);
+        let _ = std::fs::remove_dir_all(r.dir);
+    }
+
+    #[test]
+    fn a_request_can_have_no_key() {
+        let r = rig("nokey", MACHINE);
+        for empty in ["", "   "] {
+            let req = r.mgr.create_request(empty, "Org").unwrap();
+            assert_eq!(req.licence_key, "");
+            let parsed = parse_request(&request_code(&req).unwrap()).unwrap();
+            assert_eq!(parsed.licence_key, "");
+            assert_eq!(parsed.organisation_name, "Org");
+        }
+        assert_eq!(
+            r.mgr.create_request("SC-ABCD-1234", "Org").unwrap_err(),
+            LicenceError::InvalidKey
+        );
         let _ = std::fs::remove_dir_all(r.dir);
     }
 

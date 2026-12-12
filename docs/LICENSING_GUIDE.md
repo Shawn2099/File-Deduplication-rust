@@ -27,20 +27,22 @@ If the public key in the app changes, every old licence stops working. Generate 
 
 ## Issue a licence
 
-1. Make a licence key: `keygen-cli new-key`. It prints `SC-XXXX-XXXX-XXXX-XXXX`. Give it to the customer.
-2. The customer enters the key in the app and clicks **Get request code** (a `SCR1-...` code), or saves `SoleCopy_Activation_Request.screq`. They send it to you.
-3. Sign it:
+1. The customer enters the organisation name in the app and clicks **Get request code** (a `SCR1-...` code), or saves `SoleCopy_Activation_Request.screq`. They send it to you.
+   Check that the firm has paid before you sign. The console makes the licence key.
+2. Sign it:
    `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request customer.screq --out customer.scresp`
-4. Send the activation code (`SCA1-...`, shown by the console and printed by `keygen-cli`) to the customer. They paste it in the app. You can send the `customer.scresp` file instead (the console names it `<org>_<last 4 of key>.scresp`); they choose it in the app.
+3. Send the activation code (`SCA1-...`, shown by the console and printed by `keygen-cli`) to the customer. They paste it in the app. You can send the `customer.scresp` file instead (the console names it `<org>_<last 4 of key>.scresp`); they choose it in the app.
    With a request code: `keygen-cli sign-request --private-key D:\solecopy-keys\private_key.hex --request-code SCR1-...`
-5. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.scresp`
+4. Optional check: `keygen-cli verify --public-key D:\solecopy-keys\public_key.hex --response customer.scresp`
+
+Use the 1.0.1 (or later) `keygen-cli` and Licence Console. Older copies refuse a 1.0.1 request with "The licence key in the request is not valid."
 
 Each signing adds one line to `licence_register.csv`, next to the private key.
 Use `--register <file>` to keep it somewhere else. It has the time, key, organisation, machine ID and licence ID.
 Back up the register too. It is your record of who has what.
 
 If the request has no organisation, add `--org "Firm name"`.
-If you have no request file, use `sign-manual` with `--machine-id`, `--key` and `--org`.
+If you have no request file, use `sign-manual` with `--machine-id` and `--org`. Add `--key` only if you need to give a key in advance.
 
 ## Licence Console (GUI)
 
@@ -54,10 +56,10 @@ See [KEYGEN_WEB.md](KEYGEN_WEB.md).
 
 A licence works on one computer only. The new PC has a new machine ID.
 
-1. Ask the customer for a new request code (or `.screq`) from the new PC. Use the same licence key.
+1. Ask the customer for a new request code (or `.screq`) from the new PC.
 2. Check the register. Confirm the old PC is retired.
 3. Sign the new request as usual.
-4. The tool warns that the key was issued to another computer. This is expected here.
+4. The tool warns that this organisation already has a licence on another computer. This is expected here.
    Make sure it is a real replacement, not a second copy.
 
 ## Never do this
@@ -66,4 +68,4 @@ A licence works on one computer only. The new PC has a new machine ID.
 - Never keep the private key on the build machine or in the repository.
 - Never sign a customer licence with `--private-key test`. Anyone can forge that key. The tool prints a warning when you use it.
 - Never ship a build made with `SOLECOPY_ALLOW_TEST_KEY=1`.
-- Never reuse one licence key on two computers at the same time.
+- Never activate two computers for one purchase.
