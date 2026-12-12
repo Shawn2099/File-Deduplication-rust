@@ -332,6 +332,7 @@ This register records the decisions added or clarified after the original PRD.
 | Deletion record | One CSV per run in Local AppData; not part of the diagnostic logs |
 | Reports | Section "Files deleted after the scan"; wording "supports", never "certifies" |
 | Licence activation (V1) | One page, three steps: your details, save the request file and email it to support@innoviztatechnologies.com, import the reply (file or pasted text). The page remembers a saved request across restarts. Replaces the PRD 4.4 two-stage screen, Copy Code and the online-activation dialogs |
+| Activation: organisation name only (2026-12-12) | Activation asks for the organisation name only. The licence key is made by the issuer and arrives inside the activation code. Supersedes the PRD's "one licence-key field" |
 
 ---
 

@@ -211,6 +211,41 @@ pub fn other_machines_for_key(
     found
 }
 
+/// Machine IDs in the register for the same organisation name (case and outer spaces ignored)
+/// under a different licence key, other than `machine_id`. With keys made at signing time,
+/// this is how a second computer for the same firm is noticed.
+pub fn other_machines_for_org(
+    register_text: &str,
+    organisation: &str,
+    licence_key: &str,
+    machine_id: &str,
+) -> Vec<String> {
+    let org = organisation.trim().to_lowercase();
+    let mut found: Vec<String> = Vec::new();
+    for row in parse_csv(register_text).iter().skip(1) {
+        if row.len() >= 4
+            && row[2].trim().to_lowercase() == org
+            && row[1] != licence_key
+            && row[3] != machine_id
+            && !found.contains(&row[3])
+        {
+            found.push(row[3].clone());
+        }
+    }
+    found
+}
+
+/// The same check against the register file. A missing file is an empty register.
+pub fn org_other_machines(path: &Path, resp: &ActivationResponse) -> Vec<String> {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    other_machines_for_org(
+        &text,
+        &resp.organisation_name,
+        &resp.licence_key,
+        &resp.machine_id,
+    )
+}
+
 /// Where the register goes: `register` if given, else next to the private key file, else the
 /// current folder (key given as hex or `test`).
 pub fn register_path(register: Option<&str>, private_key: Option<&str>) -> PathBuf {
@@ -291,15 +326,21 @@ pub fn read_register_rows(path: &Path) -> Result<Vec<RegisterRow>, String> {
         .collect())
 }
 
-/// Signs a request: the key must be a valid `SC-...` key; the organisation is the override
-/// if given, else the one written in the request.
+/// Signs a request. A request with no licence key (SoleCopy 1.0.1 and later) gets a new key
+/// made here; a request that has a key (1.0.0) keeps it, and it must be a valid `SC-...` key.
+/// The organisation is the override if given, else the one written in the request.
 pub fn issue_response(
     signing_key: &SigningKey,
     req: &ActivationRequest,
     org_override: Option<&str>,
 ) -> Result<ActivationResponse, String> {
-    let key = normalise_key(&req.licence_key)
-        .ok_or_else(|| "The licence key in the request is not valid.".to_string())?;
+    // A 1.0.1 request has no key: make one. A request that has a key (1.0.0) keeps it.
+    let key = if req.licence_key.trim().is_empty() {
+        new_licence_key()?
+    } else {
+        normalise_key(&req.licence_key)
+            .ok_or_else(|| "The licence key in the request is not valid.".to_string())?
+    };
     if !valid_machine_id(&req.machine_id) {
         return Err("The machine ID is not valid (expected four groups of 8 characters 0-9 A-F, as shown in the app).".into());
     }
@@ -538,6 +579,54 @@ mod tests {
         // Warning never blocks the write.
         append_register(&reg, &resp(&key, "Org", "OTHER-PC")).unwrap();
         assert_eq!(parse_csv(&fs::read_to_string(&reg).unwrap()).len(), 3);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_request_without_a_key_gets_a_new_key_and_activates() {
+        let (mgr, dir) = app("nokey", MACHINE);
+        let request = mgr.create_request("", "Org").unwrap();
+        assert_eq!(request.licence_key, "");
+        let resp = issue_response(&test_signing_key(), &request, None).unwrap();
+        assert_eq!(
+            normalise_key(&resp.licence_key),
+            Some(resp.licence_key.clone())
+        );
+        let info = mgr.activate(&resp).unwrap();
+        assert_eq!(info.status, LicenceStatus::Licensed);
+        assert!(info.licence_key_masked.is_some());
+        // Signing the same request again makes a different key.
+        let again = issue_response(&test_signing_key(), &request, None).unwrap();
+        assert_ne!(again.licence_key, resp.licence_key);
+        // A request that already has a key (1.0.0) keeps exactly that key.
+        let key = make_key([6; 15]);
+        let old = mgr.create_request(&key, "Org").unwrap();
+        let kept = issue_response(&test_signing_key(), &old, None).unwrap();
+        assert_eq!(kept.licence_key, key);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_second_computer_for_the_same_organisation_is_noticed() {
+        let dir = temp("org");
+        let reg = dir.join("r.csv");
+        let key = make_key([4; 15]);
+        append_register(&reg, &resp(&key, "Iyer Associates", MACHINE)).unwrap();
+        let text = fs::read_to_string(&reg).unwrap();
+        let other_key = make_key([5; 15]);
+        // Same firm (other case, outer spaces), different key, different computer: found.
+        assert_eq!(
+            other_machines_for_org(&text, "  IYER associates ", &other_key, "OTHER-PC"),
+            vec![MACHINE.to_string()]
+        );
+        // Same computer, same key, or another firm: not found.
+        assert!(other_machines_for_org(&text, "Iyer Associates", &other_key, MACHINE).is_empty());
+        assert!(other_machines_for_org(&text, "Iyer Associates", &key, "OTHER-PC").is_empty());
+        assert!(other_machines_for_org(&text, "Rao & Co", &other_key, "OTHER-PC").is_empty());
+        // The file version agrees, and a missing file is an empty register.
+        let r = resp(&other_key, "iyer associates", "OTHER-PC");
+        assert_eq!(org_other_machines(&reg, &r), vec![MACHINE.to_string()]);
+        assert!(org_other_machines(&dir.join("none.csv"), &r).is_empty());
         let _ = fs::remove_dir_all(dir);
     }
 

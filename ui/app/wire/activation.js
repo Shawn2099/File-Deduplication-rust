@@ -1,6 +1,7 @@
-// One-page offline activation (activate_lifetime_licence.html): save the request file, email it,
-// then import the signed reply. A saved request is remembered in localStorage so the page can
-// pick up at step 3 after a restart. Step 3 never depends on it: the reply carries everything.
+// One-page offline activation (activate_lifetime_licence.html): the customer enters the
+// organisation name only, saves the request file or copies the request code, sends it, then
+// imports the signed reply. The licence key is made by the issuer. A request is remembered in
+// localStorage so the page can pick up at step 3 after a restart. Step 3 never depends on it: the reply carries everything.
 (function () {
   if (!cv.inTauri) return;
 
@@ -9,7 +10,6 @@
   const PENDING = "cvActPending";
   const EMAIL = "support@innoviztatechnologies.com";
 
-  const mask = (key) => "****-****-****-" + String(key).replace(/[^A-Za-z0-9]/g, "").slice(-4).toUpperCase();
   const show = (id, on) => $(id).classList.toggle("hidden", !on);
   const formatDate = (iso) => {
     const d = new Date(iso);
@@ -19,9 +19,11 @@
   function readPending() {
     try {
       const p = JSON.parse(localStorage.getItem(PENDING));
-      return p && typeof p.org === "string" && p.org && typeof p.key === "string" && p.key ? p : null;
+      return p && typeof p.org === "string" && p.org ? p : null;
     } catch (_) { return null; }
   }
+  // The key of a request remembered by 1.0.0 (so that customer's pre-issued key still goes out).
+  const keyOf = (p) => (p && typeof p.key === "string" ? p.key : "");
   function writePending(p) { try { localStorage.setItem(PENDING, JSON.stringify(p)); } catch (_) {} }
   function clearPending() { try { localStorage.removeItem(PENDING); } catch (_) {} }
 
@@ -62,7 +64,6 @@
     show("step2-done", isPending);
     if (isPending) {
       $("sum-org").textContent = data.org;
-      $("sum-key").textContent = mask(data.key);
       const when = formatDate(data.savedAt);
       $("saved-date").textContent = when ? " on " + when : "";
       $("saved-path").textContent = data.path || "";
@@ -76,16 +77,15 @@
   }
 
   function clearErrors() {
-    ["org-error", "key-error", "step2-error"].forEach((id) => show(id, false));
+    ["org-error", "step2-error"].forEach((id) => show(id, false));
     $("org-error").textContent = "Please enter your organisation name.";
-    $("key-error").textContent = "Please enter your licence key.";
   }
 
   // The request as text, for the Request code box.
   async function loadRequestCode(p) {
     const box = $("request-code");
     box.value = "";
-    try { box.value = await cv.invoke("create_activation_request_code", { licenceKey: p.key, organisation: p.org }); }
+    try { box.value = await cv.invoke("create_activation_request_code", { licenceKey: keyOf(p), organisation: p.org }); }
     catch (_) { box.value = ""; }
   }
 
@@ -101,21 +101,15 @@
     codeTimer = setTimeout(() => { label.textContent = "Copy"; }, 2000);
   };
 
-  // Check the two fields; on success show the request code (nothing is saved to disk).
+  // Check the organisation name; on success show the request code (nothing is saved to disk).
   window.showRequestCode = async function () {
     clearErrors();
     const org = $("org-name").value.trim();
-    const key = $("licence-key").value.trim();
-    if (!org) { show("org-error", true); $("org-name").focus(); }
-    if (!key) { show("key-error", true); if (org) $("licence-key").focus(); }
-    if (!org || !key) return;
+    if (!org) { show("org-error", true); $("org-name").focus(); return; }
     try {
-      await cv.invoke("create_activation_request_code", { licenceKey: key, organisation: org });
+      await cv.invoke("create_activation_request_code", { licenceKey: "", organisation: org });
     } catch (e) {
-      if (e.code === "invalid_licence_key") {
-        $("key-error").textContent = "This licence key is not valid. Check it and try again.";
-        show("key-error", true);
-      } else if (e.code === "invalid_input") {
+      if (e.code === "invalid_input") {
         $("org-error").textContent = e.message || "Please check the organisation name.";
         show("org-error", true);
       } else {
@@ -124,7 +118,7 @@
       }
       return;
     }
-    const p = { org, key, path: null, savedAt: new Date().toISOString() };
+    const p = { org, path: null, savedAt: new Date().toISOString() };
     writePending(p);
     render("pending", p);
   };
@@ -142,38 +136,35 @@
     clearErrors();
     clearPending();
     render("empty");
-    if (old) { $("org-name").value = old.org; $("licence-key").value = old.key; }
+    if (old) $("org-name").value = old.org;
   };
 
   window.saveRequestFile = async function () {
     const wasPending = state === "pending";
     clearErrors();
-    let org, key;
-    if (wasPending) { org = pending.org; key = pending.key; }
-    else {
-      org = $("org-name").value.trim();
-      key = $("licence-key").value.trim();
-      if (!org) { show("org-error", true); $("org-name").focus(); }
-      if (!key) { show("key-error", true); if (org) $("licence-key").focus(); }
-      if (!org || !key) return;
-    }
+    const key = wasPending ? keyOf(pending) : "";
+    const org = wasPending ? pending.org : $("org-name").value.trim();
+    if (!wasPending && !org) { show("org-error", true); $("org-name").focus(); return; }
     setSaving(true);
     try {
       const path = await cv.invoke("export_activation_request", { licenceKey: key, organisation: org });
       if (!path) return; // Save dialog cancelled
-      const p = { org, key, path, savedAt: new Date().toISOString() };
+      const p = { org, path, savedAt: new Date().toISOString() };
+      if (key) p.key = key;
       writePending(p);
       render("pending", p);
     } catch (e) {
-      if (e.code === "invalid_licence_key" || e.code === "invalid_input") {
+      if (e.code === "invalid_input") {
         if (wasPending) window.startOver();
-        if (e.code === "invalid_licence_key") {
-          $("key-error").textContent = "This licence key is not valid. Check it and try again.";
-          show("key-error", true);
-        } else {
-          $("org-error").textContent = e.message || "Please check the organisation name.";
-          show("org-error", true);
-        }
+        $("org-error").textContent = e.message || "Please check the organisation name.";
+        show("org-error", true);
+      } else if (e.code === "invalid_licence_key") {
+        // Only possible from a damaged key remembered by 1.0.0: forget it; a retry sends no key.
+        clearPending();
+        render("empty");
+        $("org-name").value = org;
+        $("step2-error-text").textContent = "Something went wrong. Please try again.";
+        show("step2-error", true);
       } else {
         $("step2-error-text").textContent = e.code === "export_failed"
           ? "The request file could not be saved. Try saving it to another folder, such as Documents."

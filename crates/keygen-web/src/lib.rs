@@ -6,8 +6,8 @@
 use domain::ActivationResponse;
 use ed25519_dalek::SigningKey;
 use keygen_cli::{
-    append_register, issue_response, manual_request, new_licence_key, parse_request,
-    public_key_hex, read_register_rows, response_json, verify_response_text,
+    append_register, issue_response, manual_request, new_licence_key, org_other_machines,
+    parse_request, public_key_hex, read_register_rows, response_json, verify_response_text,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -265,6 +265,15 @@ fn issue(state: &AppState, result: Result<ActivationResponse, String>) -> Respon
             others.join(", ")
         ));
     }
+    let same_org = org_other_machines(&state.register_path, &resp);
+    if !same_org.is_empty() {
+        warnings.push(format!(
+            "This organisation already has a licence on {} other computer(s): {}. \
+             One computer per licence: check this is a second purchase or a genuine PC replacement.",
+            same_org.len(),
+            same_org.join(", ")
+        ));
+    }
     json_resp(
         200,
         json!({
@@ -491,6 +500,31 @@ mod tests {
         assert_eq!(st["issued_count"], 2);
         assert_eq!(st["test_key"], true);
         assert_eq!(st["public_key_fingerprint"].as_str().unwrap().len(), 16);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_request_without_a_key_is_signed_with_a_new_key() {
+        let dir = temp("nokey");
+        let s = state(&dir);
+        let (code, v) = sign(&s, &screq("", M1, "Iyer Associates"), None);
+        assert_eq!(code, 200, "{v}");
+        assert_eq!(v["warnings"].as_array().unwrap().len(), 0);
+        let key = v["licence_key"].as_str().unwrap();
+        assert_eq!(licensing::keys::normalise_key(key).as_deref(), Some(key));
+        assert!(v["activation_code"].as_str().unwrap().starts_with("SCA1-"));
+
+        // The same firm on a second computer is noticed by name, not by key.
+        let (code, v) = sign(&s, &screq("", M2, " iyer associates "), None);
+        assert_eq!(code, 200, "{v}");
+        let warnings = v["warnings"].as_array().unwrap();
+        assert_eq!(warnings.len(), 1);
+        let w = warnings[0].as_str().unwrap();
+        assert!(w.contains("organisation") && w.contains(M1));
+
+        let body = json!({"machine_id": M1, "licence_key": "", "organisation": "Rao & Co"});
+        let (c, v) = call(&s, &req("POST", "/api/sign-manual", &body.to_string()));
+        assert_eq!(c, 200, "{v}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

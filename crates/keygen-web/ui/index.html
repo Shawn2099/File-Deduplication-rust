@@ -42,7 +42,7 @@
 
 <section id="tab-newkey" class="panel" hidden>
   <h2>New licence key</h2>
-  <p class="hint">Make a fresh key to give to a customer after they have paid.</p>
+  <p class="hint">Not needed for normal activations: the console makes the key when it signs a request. Use this only if you need a key in advance.</p>
   <div class="actions"><button id="make-key" type="button">Make a new licence key</button></div>
   <div id="newkey-error" class="error" hidden></div>
   <div id="newkey-result" class="keybox" hidden>
@@ -56,7 +56,7 @@
   <p class="hint">Use this if the customer cannot send a file. Ask them to read out the machine ID shown in the app.</p>
   <label for="manual-machine">Machine ID</label>
   <input id="manual-machine" type="text" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" autocomplete="off" spellcheck="false">
-  <label for="manual-key">Licence key</label>
+  <label for="manual-key">Licence key (leave empty for a new customer)</label>
   <input id="manual-key" type="text" placeholder="SC-..." autocomplete="off" spellcheck="false">
   <label for="manual-org">Organisation</label>
   <input id="manual-org" type="text" maxlength="120" autocomplete="off">
